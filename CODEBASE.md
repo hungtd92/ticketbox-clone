@@ -1,0 +1,393 @@
+# CODEBASE — Ticketbox Clone
+
+> Bản đồ codebase: **file nào nằm ở đâu, thuộc module nào, được phép phụ thuộc vào đâu.**
+> Ký hiệu: `[gen]` = code sinh tự động, không sửa tay · `[P6]` = chỉ có từ Phase 6 · `[V2]` = từ V2.
+
+## 0. Hướng dẫn cho AI agent
+
+- **Đây là nguồn sự thật về vị trí file.** Trước khi tạo file mới, tìm đúng chỗ của nó trong mục 1–4. Không tự tạo thư mục cấp cao mới, không đổi tên thư mục đã có.
+- **Chỉ tạo những thư mục thuộc milestone đang làm** (xem bảng ở mục 7). Ví dụ: đang làm M0.2 thì không tạo `modules/queue/internal/QueueScheduler.java`.
+- **Không tạo trước `services/*-go`** khi chưa tới Phase 6.
+- Tên file trong cây thư mục là **gợi ý bắt buộc về vị trí và vai trò**. Được thêm file phụ (helper, test) trong cùng package; không được đặt logic vào package khác.
+- Cần thư mục hoặc module không có trong tài liệu này → ghi vào "Câu hỏi mở" của `IMPLEMENTATION_PLAN.md`, đề xuất vị trí, chờ duyệt rồi cập nhật file này.
+
+### Quyết định: một monorepo
+
+FE, BE, contract, hạ tầng và service Go nằm chung **một repo**. Lý do:
+
+- Một thay đổi API (`openapi.yaml` / `proto/` → `task gen` → BE + FE) nằm gọn trong một PR, và CI kiểm được tương thích chéo.
+- Agent thấy toàn bộ ngữ cảnh, làm trọn một tính năng end-to-end.
+- `proto/`, `scripts/redis/` và migration được Java, TypeScript và Go dùng chung tại chỗ.
+
+FE và BE vẫn build và deploy độc lập (CI tách theo `paths:`). **Không tách repo** khi chưa có ADR mới.
+
+---
+
+## 1. Cây thư mục toàn repo
+
+```text
+ticketbox-clone/
+├─ AGENTS.md                          # luật cho AI agent (Codex) — nguồn duy nhất
+├─ CLAUDE.md                          # @AGENTS.md + ghi chú riêng Claude Code
+├─ SPEC.md                            # làm gì, edge case, acceptance criteria, out of scope
+├─ ARCHITECTURE.md                    # kiến trúc, stack, schema, API, bảo mật
+├─ IMPLEMENTATION_PLAN.md             # milestone + trạng thái + nhật ký
+├─ CODEBASE.md                        # file này
+├─ README.md
+├─ Taskfile.yml                       # task dev | gen | test | lint | seed | load
+├─ .env.example
+├─ .gitignore  .editorconfig
+│
+├─ api/
+│  └─ openapi.yaml                    # contract REST cho client (spec-first)
+│
+├─ proto/                             # contract nội bộ của core nóng
+│  ├─ buf.yaml  buf.gen.yaml
+│  └─ ticketbox/
+│     ├─ queue/v1/queue.proto
+│     ├─ inventory/v1/inventory.proto
+│     └─ checkin/v1/checkin.proto
+│
+├─ scripts/
+│  ├─ redis/                          # Lua dùng chung cho Java và Go
+│  │  ├─ hold.lua
+│  │  ├─ release.lua
+│  │  └─ queue_admit.lua
+│  └─ dev/                            # script tiện ích: reset-db.sh, gen-keys.sh (Ed25519, JWT)
+│
+├─ docs/
+│  ├─ adr/
+│  │  └─ ADR-001-modular-monolith-and-go-extraction.md
+│  └─ loadtest/
+│     └─ baseline.md                  # kết quả k6 Phase 4, dùng so sánh Phase 6
+│
+├─ apps/                              # Frontend (pnpm workspace)
+│  ├─ web/                            # Next.js: buyer + organizer + admin
+│  └─ checkin/                        # PWA quét QR
+│
+├─ packages/                          # TS dùng chung (pnpm workspace)
+│  ├─ api-client/                     # [gen] client sinh từ api/openapi.yaml
+│  ├─ ui/                             # shadcn components dùng chung
+│  └─ config/                         # eslint, tsconfig, tailwind preset
+│
+├─ backend/                           # Gradle multi-project (Kotlin DSL)
+│  ├─ settings.gradle.kts
+│  ├─ build.gradle.kts                # cấu hình chung: Java 21, Spotless, test
+│  ├─ gradle/libs.versions.toml       # version catalog
+│  ├─ app/                            # Spring Boot main + wiring
+│  ├─ platform/                       # hạ tầng dùng chung (security, lỗi, redis, jobrunr, otel)
+│  ├─ contracts/                      # [gen] interface từ openapi + message từ proto
+│  ├─ modules/                        # CORE NÓNG — mỗi thư mục là 1 subproject
+│  │  ├─ queue/
+│  │  ├─ inventory/
+│  │  └─ checkin/
+│  ├─ core/                           # phần CRUD — 1 subproject, chia package Modulith
+│  ├─ mock-payment/                   # cổng thanh toán giả (app Spring nhỏ, chạy riêng)
+│  └─ architecture-tests/             # ArchUnit + ApplicationModules.verify()
+│
+├─ services/                          # [P6] bản Go của core nóng
+│  ├─ go.work
+│  ├─ queue-go/
+│  ├─ inventory-go/
+│  └─ checkin-go/
+│
+├─ infra/
+│  ├─ docker-compose.yml              # postgres, redis, mailpit, meilisearch, minio
+│  ├─ docker-compose.observability.yml# prometheus, loki, tempo, grafana
+│  ├─ docker-compose.kafka.yml        # [V2] redpanda
+│  ├─ caddy/Caddyfile
+│  ├─ grafana/dashboards/ticketbox.json
+│  └─ k6/
+│     ├─ spike.js
+│     ├─ booking.js
+│     ├─ webhook-storm.js
+│     └─ chaos-redis.js
+│
+├─ e2e/                               # Playwright: F1 mua vé, F2 hết hạn hold, F4 check-in
+│
+├─ package.json  pnpm-workspace.yaml  turbo.json
+└─ .github/workflows/
+   ├─ backend.yml                     # gradle test + architecture-tests
+   ├─ contracts.yml                   # buf lint, buf breaking, task gen không tạo diff
+   ├─ frontend.yml                    # lint, typecheck, build
+   └─ e2e.yml
+```
+
+---
+
+## 2. Backend chi tiết
+
+### 2.1 `backend/app` — điểm khởi động
+
+```text
+app/
+├─ build.gradle.kts                   # phụ thuộc: platform, core, modules:*
+└─ src/main/
+   ├─ java/vn/ticketbox/App.java      # @SpringBootApplication, @Modulithic
+   └─ resources/
+      ├─ application.yml              # cấu hình chung, chọn adapter core nóng
+      ├─ application-dev.yml
+      └─ application-loadtest.yml
+```
+
+```yaml
+# application.yml (trích)
+spring.threads.virtual.enabled: true
+ticketbox:
+  queue:     { mode: inprocess }      # Phase 6: grpc
+  inventory: { mode: inprocess, grpc-target: inventory-go:9090 }
+  checkin:   { mode: inprocess }
+  hold-ttl: 10m
+  queue-admit-rate: 200               # người/giây
+```
+
+### 2.2 `backend/platform` — hạ tầng dùng chung
+
+```text
+platform/src/main/java/vn/ticketbox/platform/
+├─ security/      # JwtIssuer, JwksController, SecurityConfig, QueueTokenVerifier
+├─ error/         # ProblemDetailsAdvice (RFC 9457), BusinessException, ErrorCode
+├─ idempotency/   # IdempotencyFilter (header Idempotency-Key, lưu Redis)
+├─ redis/         # RedisConfig, LuaScriptLoader (đọc scripts/redis/*.lua)
+├─ ratelimit/     # Bucket4j + Turnstile verifier
+├─ jobs/          # cấu hình JobRunr
+├─ crypto/        # Ed25519Signer (QR), KeyProvider
+├─ observability/ # cấu hình Micrometer/OTel, che PII trong log
+└─ id/            # UuidV7
+```
+
+### 2.3 `backend/contracts` — code sinh `[gen]`
+
+```text
+contracts/
+├─ build.gradle.kts                   # openapi-generator (spring, interfaceOnly) + protobuf plugin
+└─ build/generated/                   # không commit; sinh bởi task gen
+   ├─ openapi/vn/ticketbox/api/...    # interface controller + DTO REST
+   └─ proto/ticketbox/{queue,inventory,checkin}/v1/...  # message + gRPC stub
+```
+
+### 2.4 `backend/modules/<core>` — core nóng (ví dụ Inventory)
+
+```text
+modules/inventory/
+├─ build.gradle.kts                   # phụ thuộc: platform, contracts. KHÔNG phụ thuộc core
+└─ src/
+   ├─ main/java/vn/ticketbox/inventory/
+   │  ├─ api/                         # PUBLIC — duy nhất package module khác được thấy
+   │  │  ├─ InventoryPort.java
+   │  │  ├─ InventoryEvents.java      # HoldConfirmed, HoldReleased
+   │  │  ├─ SoldOutException.java
+   │  │  └─ HoldExpiredException.java
+   │  ├─ adapter/
+   │  │  ├─ inprocess/InProcessInventoryAdapter.java
+   │  │  ├─ grpc/GrpcInventoryAdapter.java          # [P6]
+   │  │  └─ web/HoldController.java                 # implement interface [gen]
+   │  └─ internal/                    # ẨN
+   │     ├─ HoldService.java          # Lua → jOOQ guard → hẹn JobRunr
+   │     ├─ HoldRepository.java       # jOOQ, chỉ schema inventory
+   │     ├─ TicketTypeRepository.java
+   │     ├─ InventoryScripts.java     # hold.lua, release.lua
+   │     ├─ ReleaseHoldJob.java       # JobRunr
+   │     ├─ RedisReconcileJob.java    # đồng bộ Redis từ DB mỗi phút
+   │     └─ OrderPaidListener.java    # @ApplicationModuleListener → confirm
+   ├─ main/resources/db/migration/inventory/
+   │  ├─ V1__ticket_types.sql
+   │  └─ V2__holds.sql
+   └─ test/java/vn/ticketbox/inventory/
+      ├─ HoldConcurrencyTest.java     # 500 virtual thread tranh 50 vé
+      ├─ E1_lastTickets_noOversellTest.java
+      ├─ E2_redisLost_dbGuardHoldsTest.java
+      ├─ E5_doubleSubmit_sameHoldTest.java
+      └─ E6_limitExceededTest.java
+```
+
+`modules/queue` và `modules/checkin` có cùng khuôn: `api/` · `adapter/{inprocess,grpc,web}` · `internal/` · migration theo schema riêng · test đồng thời.
+
+```java
+// modules/inventory/api/InventoryPort.java
+package vn.ticketbox.inventory.api;
+
+import ticketbox.inventory.v1.*;   // message sinh từ proto
+
+public interface InventoryPort {
+    HoldResponse hold(HoldRequest request);                  // ném SoldOutException
+    ReleaseResponse release(ReleaseRequest request);         // idempotent
+    ConfirmResponse confirm(ConfirmRequest request);         // idempotent
+    AvailabilityResponse getAvailability(AvailabilityRequest request);
+}
+```
+
+### 2.5 `backend/core` — phần CRUD (Spring Modulith)
+
+```text
+core/src/main/java/vn/ticketbox/
+├─ catalog/
+│  ├─ EventService.java  EventController.java           # public
+│  ├─ CatalogEvents.java                                 # EventPublished
+│  └─ internal/  (EventEntity, ShowtimeEntity, VenueEntity, repo JPA, SearchIndexer)
+├─ auth/
+│  ├─ OtpController.java  AuthService.java
+│  └─ internal/  (UserEntity, OtpStore → Redis)
+├─ ordering/
+│  ├─ OrderService.java  OrderController.java
+│  ├─ OrderEvents.java                                   # OrderCreated, OrderExpired
+│  └─ internal/  (OrderEntity, OrderItemEntity, OrderStateMachine)
+├─ payment/
+│  ├─ PaymentWebhookController.java
+│  ├─ PaymentEvents.java                                 # OrderPaid
+│  └─ internal/  (PaymentEntity, MockGatewayClient, VnPayClient [V2], SignatureVerifier)
+├─ ticketing/
+│  ├─ TicketService.java  MyTicketsController.java
+│  └─ internal/  (TicketEntity, QrIssuer, OrderPaidListener)
+├─ organizer/
+│  ├─ OrganizerService.java  OrgEventController.java  OrgStatsController.java
+│  └─ internal/  (OrganizerEntity, OrganizerMemberEntity, OrgAccessGuard)
+├─ admin/
+│  ├─ AdminController.java
+│  └─ internal/  (AuditLogEntity)
+└─ notification/
+   └─ internal/  (EmailSender, templates, listener cho OtpRequested/TicketsIssued)
+
+core/src/main/resources/db/migration/app/  V1__users.sql  V2__events.sql  V3__orders.sql ...
+```
+
+### 2.6 `backend/architecture-tests`
+
+```text
+architecture-tests/src/test/java/vn/ticketbox/arch/
+├─ ModulithStructureTest.java        # ApplicationModules.of(App.class).verify()
+├─ HotModulesIsolationTest.java      # cấm import *.internal.* của queue/inventory/checkin
+├─ NoJpaInHotModulesTest.java        # cấm jakarta.persistence trong modules/*
+└─ NoCrossSchemaAccessTest.java      # cấm jOOQ table của schema khác
+```
+
+### 2.7 Luồng phụ thuộc
+
+```text
+app ──► core ─────────► modules/*/api ◄── modules/*/internal
+ │       │                    ▲
+ └───────┴────► platform ─────┴────► contracts [gen]
+```
+
+- `core` chỉ thấy `modules/*/api`, không bao giờ thấy `internal`.
+- `modules/*` không phụ thuộc `core`. Muốn báo ngược thì phát domain event.
+- `contracts` không chứa logic. `platform` không chứa nghiệp vụ.
+
+---
+
+## 3. Frontend chi tiết
+
+### 3.1 `apps/web` — Next.js App Router
+
+```text
+apps/web/
+├─ next.config.ts  tailwind.config.ts  package.json
+└─ src/
+   ├─ app/
+   │  ├─ (buyer)/
+   │  │  ├─ page.tsx                         # trang chủ theo danh mục
+   │  │  ├─ search/page.tsx
+   │  │  ├─ events/[slug]/page.tsx           # ISR
+   │  │  ├─ queue/[showtimeId]/page.tsx      # phòng chờ ảo
+   │  │  ├─ checkout/[holdId]/page.tsx       # đồng hồ đếm ngược, tạo đơn
+   │  │  ├─ orders/[id]/result/page.tsx      # poll trạng thái đơn
+   │  │  └─ me/tickets/page.tsx              # vé của tôi + QR
+   │  ├─ (auth)/login/page.tsx
+   │  ├─ (organizer)/org/
+   │  │  ├─ events/page.tsx  events/new/page.tsx  events/[id]/page.tsx
+   │  │  └─ showtimes/[id]/stats/page.tsx
+   │  ├─ (admin)/admin/
+   │  │  ├─ organizers/page.tsx
+   │  │  └─ events/page.tsx
+   │  └─ api/auth/[...]/route.ts             # Google OAuth → đổi JWT backend
+   ├─ features/                              # theo nghiệp vụ: hook + component
+   │  ├─ catalog/  queue/  checkout/  tickets/
+   │  ├─ organizer/  admin/  auth/
+   ├─ lib/
+   │  ├─ api.ts                              # bọc packages/api-client + TanStack Query
+   │  ├─ auth.ts                             # lưu/refresh token
+   │  └─ problem.ts                          # map mã lỗi RFC 9457 → thông báo tiếng Việt
+   └─ components/                            # layout, header, footer
+```
+
+### 3.2 `apps/checkin` — PWA
+
+```text
+apps/checkin/src/
+├─ app/
+│  ├─ login/page.tsx
+│  ├─ showtimes/page.tsx                     # chọn suất, tải manifest
+│  └─ scan/[showtimeId]/page.tsx             # camera + kết quả
+├─ lib/
+│  ├─ db.ts                                  # IndexedDB: manifest, scans, publicKey
+│  ├─ verify.ts                              # xác thực JWS Ed25519 offline
+│  └─ sync.ts                                # đồng bộ theo lô khi có mạng
+└─ public/manifest.webmanifest  sw.js
+```
+
+---
+
+## 4. Service Go `[P6]`
+
+Mỗi service có cùng khuôn (ví dụ `inventory-go`):
+
+```text
+services/inventory-go/
+├─ go.mod
+├─ sqlc.yaml                          # đọc migration của schema inventory
+├─ cmd/server/main.go                 # chạy cả Gin (HTTP) và gRPC server
+├─ db/queries/inventory.sql           # SQL guard chép từ jOOQ
+├─ internal/
+│  ├─ gen/                            # [gen] sqlc + protoc-gen-go + oapi-codegen
+│  ├─ hold/service.go                 # logic giống HoldService.java
+│  ├─ grpcserver/server.go            # implement InventoryService
+│  ├─ httpserver/routes.go            # Gin: /holds, /showtimes/{id}/availability
+│  ├─ redisx/scripts.go               # nạp ../../scripts/redis/*.lua
+│  └─ auth/jwks.go                    # verify JWT bằng JWKS của Spring
+└─ internal/hold/service_test.go      # cùng kịch bản 500 goroutine tranh 50 vé, chạy -race
+```
+
+---
+
+## 5. File cấu hình chính
+
+| File | Nội dung |
+|---|---|
+| `Taskfile.yml` | `dev` (compose up + bootRun + next dev), `gen` (buf generate + openapi-generator + openapi-typescript), `test`, `lint`, `seed`, `load` |
+| `.env.example` | `DB_URL`, `REDIS_URL`, `JWT_PRIVATE_KEY_PATH`, `QR_SIGNING_KEY_PATH`, `GOOGLE_CLIENT_ID`, `TURNSTILE_SECRET`, `MOCK_PAYMENT_SECRET`, `MEILI_KEY`, `S3_*`, `SMTP_*` |
+| `backend/gradle/libs.versions.toml` | Spring Boot, Spring Modulith, jOOQ, Flyway, JobRunr, Bucket4j, protobuf, grpc, Testcontainers, ArchUnit |
+| `proto/buf.gen.yaml` | sinh Java (Phase 0) và Go (Phase 6) từ cùng file |
+| `pnpm-workspace.yaml` | `apps/*`, `packages/*` |
+| `infra/docker-compose.yml` | postgres:16, redis:7, mailpit, meilisearch, minio |
+
+---
+
+## 6. Quy ước
+
+| Hạng mục | Quy ước |
+|---|---|
+| Package Java | `vn.ticketbox.<module>`; core nóng: `api` / `adapter` / `internal` |
+| Proto | package `ticketbox.<core>.v1`; thay đổi phá vỡ → `v2`, không sửa `v1` |
+| Schema DB | `app`, `queue`, `inventory`, `checkin`; migration nằm cùng module sở hữu schema |
+| Tên test | theo mã edge case `SPEC.md`: `E3_duplicateWebhook_issuesTicketsOnce` |
+| Mã lỗi API | `snake_case` ổn định: `sold_out`, `hold_expired`, `limit_exceeded`, `queue_token_invalid` |
+| Branch | theo milestone: `m2.1-inventory-hold` |
+| Commit | Conventional Commits: `feat(inventory): ...`, `test(checkin): ...` |
+| Code sinh | không commit `build/generated`; `packages/api-client` commit nhưng không sửa tay |
+
+---
+
+## 7. Đối chiếu codebase với milestone
+
+| Milestone | Thư mục / file được tạo |
+|---|---|
+| M0.1 | `infra/`, `Taskfile.yml`, `.env.example`, `README.md` |
+| M0.2 | `backend/{app,platform,core,modules/*}` khung, Flyway theo schema |
+| M0.3 | `api/openapi.yaml`, `proto/`, `backend/contracts`, `packages/api-client` |
+| M0.4 | `backend/architecture-tests`, `.github/workflows/` |
+| M0.5 | `apps/web`, `packages/ui`, `packages/config` |
+| M1.x | `core/{auth,catalog,organizer,admin}`, trang buyer/org/admin |
+| M2.x | `modules/inventory`, `core/{ordering,payment,ticketing,notification}`, `mock-payment`, `scripts/redis/hold.lua` |
+| M3.x | `modules/checkin`, `apps/checkin` |
+| M4.x | `modules/queue`, `platform/ratelimit`, `infra/docker-compose.observability.yml`, `infra/k6`, `docs/loadtest/baseline.md` |
+| M6.x | `services/*-go`, `adapter/grpc/*` trong từng core nóng |

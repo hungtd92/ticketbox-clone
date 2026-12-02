@@ -1,0 +1,19 @@
+.DS_Store
+
+# Cấu hình và khoá local
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+
+# Kết quả build và cache
+.task/
+.gradle/
+build/
+node_modules/
+.next/
+.turbo/
+coverage/
+playwright-report/
+test-results/

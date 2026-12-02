@@ -1,0 +1,191 @@
+# IMPLEMENTATION PLAN — Ticketbox Clone
+
+> Kế hoạch thực hiện và theo dõi tiến độ. **Agent cập nhật file này sau mỗi milestone.**
+> Chức năng xem `SPEC.md`, kỹ thuật xem `ARCHITECTURE.md`, vị trí file xem `CODEBASE.md`, quy tắc xem `AGENTS.md`.
+
+## Cách dùng file này
+
+- Làm **đúng thứ tự**. Chỉ bắt đầu milestone sau khi milestone trước đạt mục "Kiểm tra".
+- Mỗi lần chỉ làm **một milestone**. Kết thúc milestone: đánh dấu `[x]`, ghi một dòng vào "Nhật ký", commit.
+- Trạng thái: `[ ]` chưa làm · `[~]` đang làm · `[x]` xong · `[!]` bị chặn (ghi lý do vào "Câu hỏi mở").
+- Gặp điều không rõ hoặc cần vượt phạm vi: **dừng lại, ghi vào "Câu hỏi mở"**, không tự quyết.
+
+---
+
+## Phase 0 — Nền móng
+
+### [!] M0.1 Khung repo và hạ tầng local
+- [x] Tạo `infra/` theo `ARCHITECTURE.md` mục 3 và phân kỳ ở `CODEBASE.md` mục 7.
+- [x] `infra/docker-compose.yml`: postgres, redis, mailpit (meilisearch, minio để sẵn nhưng có thể tắt).
+- [x] `Taskfile.yml` với các task `dev`, `gen`, `test`, `lint`.
+- [x] `.env.example`, `.gitignore`, `README.md` ngắn.
+- **Kiểm tra:** `docker compose -f infra/docker-compose.yml up -d` → các container healthy.
+
+### [ ] M0.2 Backend skeleton (Gradle multi-project)
+- [ ] `backend/settings.gradle.kts` với các subproject `app`, `platform`, `contracts`, `modules:queue`, `modules:inventory`, `modules:checkin`, `core`, `mock-payment`, `architecture-tests` (đúng cấu trúc trong `CODEBASE.md`).
+- [ ] Spring Boot 3 + Java 21, bật virtual threads, Actuator.
+- [ ] `platform`: cấu hình Redis, xử lý lỗi RFC 9457 (`@RestControllerAdvice`), logging JSON.
+- [ ] Flyway chạy migration theo từng schema (`app`, `queue`, `inventory`, `checkin`).
+- **Kiểm tra:** `task dev` → `GET /actuator/health` trả `UP`.
+
+### [ ] M0.3 Contract và code generation
+- [ ] `api/openapi.yaml` khung (chỉ `/healthz` và schema `Problem`).
+- [ ] `proto/ticketbox/{queue,inventory,checkin}/v1/*.proto` khung + `buf.yaml`.
+- [ ] `task gen`: sinh interface Spring vào `backend/contracts`, sinh TS client vào `packages/api-client`.
+- **Kiểm tra:** `task gen` chạy lại không tạo diff; `buf lint` pass.
+
+### [ ] M0.4 Kiểm tra kiến trúc và CI
+- [ ] Test `ApplicationModules.of(App.class).verify()`.
+- [ ] ArchUnit: cấm import `..internal..` của core nóng từ ngoài; cấm JPA trong `modules/*`.
+- [ ] GitHub Actions: `gradle test`, `buf lint`, `buf breaking`, kiểm tra code sinh không lệch, lint FE.
+- **Kiểm tra:** CI xanh trên PR đầu tiên.
+
+### [ ] M0.5 Web skeleton
+- [ ] `apps/web`: Next.js App Router, Tailwind, shadcn/ui, TanStack Query, dùng `packages/api-client`.
+- [ ] Layout cơ bản: header, trang chủ rỗng, trang đăng nhập rỗng.
+- **Kiểm tra:** `pnpm --filter web dev` chạy, trang chủ gọi được `/healthz`.
+
+### [ ] M0.6 Seed dữ liệu
+- [ ] Seed: 1 admin, 1 organizer (đã duyệt), 3 sự kiện, mỗi sự kiện 1–2 suất, tổng 5 hạng vé.
+- **Kiểm tra:** `task seed` chạy lại được nhiều lần (idempotent).
+
+---
+
+## Phase 1 — Catalog + Auth
+
+### [ ] M1.1 Auth OTP + JWT
+- [ ] `/auth/otp/request`, `/auth/otp/verify` (OTP 6 số, 5 phút, tối đa 5 lần thử, lưu Redis).
+- [ ] Cấp access JWT 15 phút + refresh 7 ngày; `/.well-known/jwks.json`.
+- [ ] Email OTP gửi qua Mailpit.
+- **Kiểm tra:** đăng nhập bằng email trên web, xem OTP trong Mailpit; test sai OTP 6 lần → bị khoá.
+
+### [ ] M1.2 Google OAuth
+- [ ] Next.js xử lý Google login, đổi lấy JWT của backend.
+- **Kiểm tra:** đăng nhập Google thành công trên môi trường dev.
+
+### [ ] M1.3 Catalog đọc
+- [ ] `GET /events`, `GET /events/{slug}`; trang chủ theo danh mục; trang chi tiết dùng ISR.
+- [ ] Hiển thị hạng vé, giá, trạng thái còn/hết (tạm đọc từ DB).
+- **Kiểm tra:** 3 sự kiện seed hiển thị đúng; trang chi tiết không query DB ở mỗi request (kiểm qua log).
+
+### [ ] M1.4 Organizer tạo sự kiện
+- [ ] Đăng ký Organizer (`pending`); CRUD sự kiện, suất diễn, hạng vé; upload ảnh lên MinIO.
+- [ ] RBAC theo `organizer_members`.
+- **Kiểm tra:** organizer A không sửa được sự kiện của organizer B (test).
+
+### [ ] M1.5 Admin duyệt
+- [ ] Duyệt organizer và sự kiện; audit log.
+- **Kiểm tra:** sự kiện chỉ hiện trên trang chủ sau khi duyệt (SPEC AC3).
+
+### [ ] M1.6 Tìm kiếm
+- [ ] Đồng bộ sự kiện `published` sang Meilisearch qua domain event; ô tìm kiếm + bộ lọc thành phố, ngày, giá.
+- **Kiểm tra:** tìm "nhac" ra sự kiện "Nhạc..." (không dấu vẫn ra).
+
+---
+
+## Phase 2 — Luồng mua vé General Admission
+
+### [ ] M2.1 Inventory core: hold
+- [ ] `inventory.proto`: `Hold`, `Release`, `Confirm`, `GetAvailability`.
+- [ ] `InventoryPort` + adapter in-process; `scripts/redis/hold.lua`, `release.lua`.
+- [ ] jOOQ guard (ARCHITECTURE mục 6.3); `SoldOutException`; idempotent theo `requestId`.
+- [ ] `POST /holds`, `DELETE /holds/{id}`, `GET /showtimes/{id}/availability` (đọc Redis).
+- **Kiểm tra:** test Testcontainers **500 virtual thread tranh 50 vé → đúng 50 hold** (SPEC AC6); test E1, E5, E6.
+
+### [ ] M2.2 Hết hạn hold
+- [ ] JobRunr job `releaseHold` hẹn đúng `expiresAt`; idempotent.
+- [ ] Job đối soát Redis từ DB mỗi phút.
+- **Kiểm tra:** SPEC AC2 (vé quay lại kho ≤ 30 giây); test E2 (xoá key Redis → vẫn không oversell).
+
+### [ ] M2.3 Ordering
+- [ ] `POST /orders` từ hold, `GET /orders/{id}`; state machine order; `Idempotency-Key`.
+- **Kiểm tra:** test chuyển trạng thái hợp lệ/không hợp lệ; test E5.
+
+### [ ] M2.4 Mock payment + webhook
+- [ ] `mock-payment`: trang thanh toán giả (thành công / thất bại), gửi webhook có chữ ký HMAC.
+- [ ] `POST /payments/mock/webhook`: kiểm chữ ký, idempotent theo `provider_txn_id`, publish `OrderPaid`.
+- [ ] Listener Inventory: `OrderPaid` → `confirm`.
+- **Kiểm tra:** SPEC AC9 (webhook gửi 3 lần); test E3, E4.
+
+### [ ] M2.5 Phát hành vé + email
+- [ ] Listener Ticketing: sinh `tickets`, QR JWS ký Ed25519; email có QR.
+- [ ] Trang "Vé của tôi".
+- **Kiểm tra:** SPEC AC1 (trọn luồng F1 trên local); SPEC AC8.
+
+### [ ] M2.6 UI luồng mua
+- [ ] Chọn hạng vé, hiển thị giới hạn mỗi đơn, đồng hồ đếm ngược, trang kết quả poll đơn hàng.
+- **Kiểm tra:** Playwright E2E cho F1 và F2.
+
+---
+
+## Phase 3 — Check-in
+
+### [ ] M3.1 Check-in core
+- [ ] `checkin.proto`, `CheckinPort`; `GET /checkin/showtimes/{id}/manifest`, `POST /checkin/scans` (lượt sớm nhất thắng).
+- **Kiểm tra:** test E8 (2 máy cùng quét 1 vé).
+
+### [ ] M3.2 PWA check-in
+- [ ] `apps/checkin`: đăng nhập staff, tải manifest + public key vào IndexedDB, quét camera, xác thực chữ ký offline, hàng đợi đồng bộ.
+- **Kiểm tra:** SPEC AC4 (tắt mạng vẫn quét, < 300 ms); test E9 (QR sửa → không hợp lệ).
+
+---
+
+## Phase 4 — Chịu tải
+
+### [ ] M4.1 Queue core
+- [ ] `queue.proto`, `QueuePort`; `queue/join`, `GET /queue/{id}`; `queue_admit.lua`; scheduler cấp `queueToken`.
+- [ ] Inventory từ chối khi thiếu/sai token (E7).
+- [ ] UI phòng chờ.
+- **Kiểm tra:** test E7; demo 1.000 người dùng ảo vào hàng đợi.
+
+### [ ] M4.2 Chống bot + rate limit
+- [ ] Turnstile ở `queue/join` và OTP; Bucket4j theo IP/user.
+- **Kiểm tra:** test E12 (vượt ngưỡng → 429).
+
+### [ ] M4.3 Observability
+- [ ] OpenTelemetry Java agent; Prometheus, Loki, Tempo, Grafana trong compose; dashboard: RPS, độ dài hàng đợi, tồn kho còn lại, lỗi theo endpoint.
+- **Kiểm tra:** SPEC AC13.
+
+### [ ] M4.4 Load test
+- [ ] `infra/k6`: kịch bản spike, booking (20% bỏ ngang), webhook storm, chaos (kill Redis).
+- [ ] Lưu kết quả vào `docs/loadtest/baseline.md` (dùng lại ở Phase 6).
+- **Kiểm tra:** SPEC AC7, AC10, AC11, AC12.
+
+---
+
+## Phase 5 — V2/V3 (chỉ làm khi Phase 0–4 xong)
+
+- [ ] M5.1 Seatmap + SSE (khoá ghế Redis `NX EX`, optimistic lock DB)
+- [ ] M5.2 Voucher
+- [ ] M5.3 VNPay sandbox
+- [ ] M5.4 Dashboard realtime cho organizer
+- [ ] M5.5 Quản lý staff, hoàn tiền thủ công
+- [ ] M5.6 Kafka/Redpanda qua `@Externalized`
+- [ ] M5.7 Tặng vé (V3)
+- [ ] M5.8 Resale (V3)
+
+---
+
+## Phase 6 — Tách core nóng sang Go
+
+Thứ tự: Queue → Inventory → Check-in. Mỗi core lặp lại các bước:
+
+- [ ] M6.1 `services/queue-go`: Gin (HTTP) + grpc-go (implement `queue.proto`) + go-redis (nạp cùng file Lua); verify JWT bằng JWKS.
+- [ ] M6.2 Adapter gRPC client trong Spring; cấu hình `ticketbox.queue.mode=grpc`.
+- [ ] M6.3 Chạy song song với sự kiện nhỏ; so với `docs/loadtest/baseline.md`.
+- [ ] M6.4 Lặp lại cho `inventory-go` (sqlc, chép SQL guard từ jOOQ) và `checkin-go`.
+- **Kiểm tra:** SPEC AC16 (test concurrency của Inventory pass qua adapter gRPC).
+
+---
+
+## Câu hỏi mở
+
+_(Agent ghi vào đây khi gặp điểm không rõ hoặc cần vượt phạm vi. Mỗi dòng: ngày · milestone · câu hỏi.)_
+
+- 2026-12-02 · M0.1 · Cần môi trường có Docker daemon và Go Task để xác nhận các container healthy và chạy các task. Workspace chưa có `.git` và quyền ghi hiện tại chặn `git init`, nên chưa thể tạo commit.
+
+## Nhật ký
+
+_(Mỗi milestone xong ghi một dòng: ngày · milestone · tóm tắt · ghi chú.)_
+
+-

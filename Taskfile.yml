@@ -1,0 +1,28 @@
+version: '3'
+
+dotenv: ['.env']
+
+vars:
+  COMPOSE: docker compose -f infra/docker-compose.yml
+
+tasks:
+  dev:
+    desc: Khởi động hạ tầng local
+    cmds:
+      - '{{.COMPOSE}} up -d'
+
+  gen:
+    desc: Báo trạng thái sinh code
+    cmds:
+      - 'echo "Chưa có contract để sinh code. Bước sinh code được bổ sung ở M0.3."'
+
+  test:
+    desc: Khởi động hạ tầng local và đợi các dịch vụ healthy
+    cmds:
+      - '{{.COMPOSE}} up --wait --wait-timeout 90'
+      - '{{.COMPOSE}} ps'
+
+  lint:
+    desc: Kiểm tra cấu hình Compose với mọi profile
+    cmds:
+      - '{{.COMPOSE}} --profile "*" config --quiet'
