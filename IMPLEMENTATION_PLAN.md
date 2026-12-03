@@ -43,10 +43,10 @@
 - [x] `task gen`: sinh interface Spring vào `backend/contracts`, sinh TS client vào `packages/api-client`.
 - **Kiểm tra:** `task gen` chạy lại không tạo diff; `buf lint` pass.
 
-### [~] M0.4 Kiểm tra kiến trúc và CI
-- [ ] Test `ApplicationModules.of(App.class).verify()`.
-- [ ] ArchUnit: cấm import `..internal..` của core nóng từ ngoài; cấm JPA trong `modules/*`.
-- [ ] GitHub Actions: `gradle test`, `buf lint`, `buf breaking`, kiểm tra code sinh không lệch, lint FE.
+### [x] M0.4 Kiểm tra kiến trúc và CI
+- [x] Test `ApplicationModules.of(App.class).verify()`.
+- [x] ArchUnit: cấm import `..internal..` của core nóng từ ngoài; cấm JPA trong `modules/*`.
+- [x] GitHub Actions: `gradle test`, `buf lint`, `buf breaking`, kiểm tra code sinh không lệch, lint FE.
 - **Kiểm tra:** CI xanh trên PR đầu tiên.
 
 ### [ ] M0.5 Web skeleton
@@ -204,3 +204,4 @@ _(Mỗi milestone xong ghi một dòng: ngày · milestone · tóm tắt · ghi 
 - 2026-12-03 · M0.2b · `task progress`, `task lint:fe` và `task test:fe` chạy trong sandbox. `task deps`, `task lint` và `task test:unit` pass ngoài sandbox sau khi được duyệt, cache Gradle nằm trong `.cache/gradle` và `task gen` không tạo diff. Repo chưa có workspace frontend hoặc contract proto để chạy pnpm và buf.
 - 2026-12-03 · M0.3 · `task deps`, `task gen`, `task lint` và `task test:unit` pass ngoài sandbox sau khi được duyệt. `task gen` chạy offline, lần chạy lại không tạo diff. Lint và kiểm tra TypeScript cùng `buf lint` pass trong sandbox. `buf breaking` chạy được với snapshot đầu tiên làm mốc.
 - 2026-12-03 · M0.4 · Kiểm tra ngược: `task test:unit` FAIL đúng tại `HotModulesIsolationTest` (inventory) và `ModulithStructureTest` khi class trong `backend/core` tham chiếu `inventory.internal`. Sau khi gỡ vi phạm, `task lint` và `task test:unit` PASS ngoài sandbox, đủ 7 ca kiểm tra kiến trúc. `buf breaking` so với `origin/main` pass và `task gen` không tạo diff. chờ CI xanh trên PR.
+- 2026-12-03 · M0.4 · Người dùng xác nhận CI xanh trên PR. Hoàn tất milestone.
