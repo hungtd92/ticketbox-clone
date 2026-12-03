@@ -14,12 +14,12 @@
 
 ## Phase 0 — Nền móng
 
-### [!] M0.1 Khung repo và hạ tầng local
+### [x] M0.1 Khung repo và hạ tầng local
 - [x] Tạo `infra/` theo `ARCHITECTURE.md` mục 3 và phân kỳ ở `CODEBASE.md` mục 7.
 - [x] `infra/docker-compose.yml`: postgres, redis, mailpit (meilisearch, minio để sẵn nhưng có thể tắt).
-- [x] `Taskfile.yml` với các task `dev`, `gen`, `test`, `lint`.
+- [x] `Taskfile.yml` với các task `infra:up`, `infra:down`, `infra:ps`, `dev`, `gen`, `lint`, `test:unit`, `test:integration`, `test`, `seed`, `load` (xem `AGENTS.md` mục 1).
 - [x] `.env.example`, `.gitignore`, `README.md` ngắn.
-- **Kiểm tra:** `docker compose -f infra/docker-compose.yml up -d` → các container healthy.
+- **Kiểm tra:** `task infra:up` (xin duyệt chạy ngoài sandbox, hoặc người dùng tự chạy) → `task infra:ps` cho thấy các container healthy.
 
 ### [ ] M0.2 Backend skeleton (Gradle multi-project)
 - [ ] `backend/settings.gradle.kts` với các subproject `app`, `platform`, `contracts`, `modules:queue`, `modules:inventory`, `modules:checkin`, `core`, `mock-payment`, `architecture-tests` (đúng cấu trúc trong `CODEBASE.md`).
@@ -182,10 +182,9 @@ Thứ tự: Queue → Inventory → Check-in. Mỗi core lặp lại các bướ
 
 _(Agent ghi vào đây khi gặp điểm không rõ hoặc cần vượt phạm vi. Mỗi dòng: ngày · milestone · câu hỏi.)_
 
-- 2026-12-02 · M0.1 · Cần môi trường có Docker daemon và Go Task để xác nhận các container healthy và chạy các task. Workspace chưa có `.git` và quyền ghi hiện tại chặn `git init`, nên chưa thể tạo commit.
-
 ## Nhật ký
 
 _(Mỗi milestone xong ghi một dòng: ngày · milestone · tóm tắt · ghi chú.)_
 
--
+- 2026-12-03 · M0.1 · Chờ xác nhận PostgreSQL, Redis và Mailpit healthy. Taskfile hiện còn thiếu `infra:up`, `infra:down`, `infra:ps`, `test:unit` và `test:integration` theo checklist M0.1 mới.
+- 2026-12-03 · M0.1 · Hoàn tất Taskfile và kiểm tra cấu hình Compose. `task infra:up` và `task infra:ps` xác nhận PostgreSQL, Redis và Mailpit healthy. Các task test và gen báo chưa có bộ test hoặc contract ở milestone này.

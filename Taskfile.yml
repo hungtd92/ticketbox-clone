@@ -6,10 +6,25 @@ vars:
   COMPOSE: docker compose -f infra/docker-compose.yml
 
 tasks:
-  dev:
-    desc: Khởi động hạ tầng local
+  infra:up:
+    desc: Khởi động hạ tầng local và đợi các dịch vụ healthy
     cmds:
-      - '{{.COMPOSE}} up -d'
+      - '{{.COMPOSE}} up -d --wait --wait-timeout 90'
+
+  infra:down:
+    desc: Dừng hạ tầng local và giữ dữ liệu
+    cmds:
+      - '{{.COMPOSE}} --profile "*" down'
+
+  infra:ps:
+    desc: Xem trạng thái các container local
+    cmds:
+      - '{{.COMPOSE}} --profile "*" ps'
+
+  dev:
+    desc: Khởi động môi trường phát triển hiện có
+    cmds:
+      - task: infra:up
 
   gen:
     desc: Báo trạng thái sinh code
@@ -17,12 +32,34 @@ tasks:
       - 'echo "Chưa có contract để sinh code. Bước sinh code được bổ sung ở M0.3."'
 
   test:
-    desc: Khởi động hạ tầng local và đợi các dịch vụ healthy
+    desc: Chạy unit test rồi integration test
     cmds:
-      - '{{.COMPOSE}} up --wait --wait-timeout 90'
-      - '{{.COMPOSE}} ps'
+      - task: test:unit
+      - task: test:integration
+
+  test:unit:
+    desc: Chạy unit test hiện có mà không cần Docker
+    cmds:
+      - 'echo "M0.1 chưa có unit test backend hoặc frontend."'
+
+  test:integration:
+    desc: Chạy integration test hiện có
+    cmds:
+      - 'echo "M0.1 chưa có integration test. Cấu hình Testcontainers thuộc M0.2."'
 
   lint:
     desc: Kiểm tra cấu hình Compose với mọi profile
     cmds:
       - '{{.COMPOSE}} --profile "*" config --quiet'
+
+  seed:
+    desc: Seed dữ liệu mẫu (M0.6)
+    cmds:
+      - 'echo "Seed dữ liệu mẫu sẽ được bổ sung ở M0.6." >&2'
+      - exit 1
+
+  load:
+    desc: Chạy k6 (Phase 4)
+    cmds:
+      - 'echo "Kịch bản k6 sẽ được bổ sung ở Phase 4." >&2'
+      - exit 1
