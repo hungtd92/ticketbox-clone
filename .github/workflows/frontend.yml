@@ -1,0 +1,54 @@
+name: Frontend
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - 'apps/web/**'
+      - 'packages/**'
+      - 'package.json'
+      - 'pnpm-lock.yaml'
+      - 'pnpm-workspace.yaml'
+      - '.npmrc'
+      - 'Taskfile.yml'
+      - '.github/workflows/frontend.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'apps/web/**'
+      - 'packages/**'
+      - 'package.json'
+      - 'pnpm-lock.yaml'
+      - 'pnpm-workspace.yaml'
+      - '.npmrc'
+      - 'Taskfile.yml'
+      - '.github/workflows/frontend.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  frontend:
+    runs-on: ubuntu-latest
+    env:
+      COREPACK_HOME: ${{ github.workspace }}/.cache/corepack
+    steps:
+      - uses: actions/checkout@v4
+      - name: Check for web app
+        id: web
+        run: |
+          if test -f apps/web/package.json; then
+            echo 'exists=true' >> "$GITHUB_OUTPUT"
+          fi
+      - uses: actions/setup-node@v4
+        if: steps.web.outputs.exists == 'true'
+        with:
+          node-version: '22'
+      - uses: arduino/setup-task@v2
+        if: steps.web.outputs.exists == 'true'
+      - run: corepack pnpm install --frozen-lockfile
+        if: steps.web.outputs.exists == 'true'
+      - run: task lint:fe
+        if: steps.web.outputs.exists == 'true'
+      - run: task test:fe
+        if: steps.web.outputs.exists == 'true'
