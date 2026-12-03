@@ -6,6 +6,7 @@ Quy tắc của dự án nằm trong `AGENTS.md` (dùng chung cho Codex và Clau
 
 ## Ghi chú riêng cho Claude Code
 
-- Trước mỗi phiên, đọc `IMPLEMENTATION_PLAN.md` để biết milestone đang làm.
+- Trước mỗi phiên, đọc `IMPLEMENTATION_PLAN.md` (hoặc chạy `task progress`) để biết milestone đang làm.
 - Dùng plan mode cho milestone có từ 3 bước trở lên; trình bày kế hoạch trước khi sửa code.
-- Sau khi xong một milestone, chạy `task lint` và `task test:unit`; lệnh cần Docker (`task test:integration`, `task infra:up`…) xin quyền theo mục 1.1 của `AGENTS.md`; rồi cập nhật `IMPLEMENTATION_PLAN.md`.
+- Lệnh chia hai nhóm như `AGENTS.md` mục 1: nhóm A chạy tự do; nhóm B (Gradle, Docker, tải dependency, gọi localhost) chỉ chạy khi người dùng cho phép, mỗi lần một lệnh, kèm lý do.
+- Không `git commit` / `git push`. Xong milestone thì in lệnh commit gợi ý (`AGENTS.md` mục 5) và cập nhật `IMPLEMENTATION_PLAN.md`.
