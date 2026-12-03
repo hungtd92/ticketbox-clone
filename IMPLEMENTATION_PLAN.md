@@ -29,6 +29,14 @@
 - [x] Gradle: source set `integrationTest` cho test dùng Testcontainers (hậu tố `IT`), tách khỏi unit test; nối vào `task test:unit` và `task test:integration`.
 - **Kiểm tra:** `task dev` → `GET /actuator/health` trả `UP`.
 
+### [x] M0.2b Công cụ cho sandbox
+- [x] Cache trong repo: GRADLE_USER_HOME=.cache/gradle, .npmrc với store-dir=.cache/pnpm; khai báo trong env: của Taskfile.yml và .env.example; thêm .cache/ vào .gitignore.
+- [x] task deps: tải trước dependency Gradle và pnpm install.
+- [x] Tách task lint:fe, task test:fe (chạy trong sandbox); task lint và task test:unit gọi lại chúng.
+- [x] task smoke: gọi GET /actuator/health, trả mã lỗi khác 0 nếu thất bại.
+- [x] task progress: chạy scripts/dev/progress.sh.
+- **Kiểm tra:** trong sandbox chạy được task progress, task lint:fe, task test:fe; qua bước xin duyệt, task deps rồi task lint và task test:unit pass và dùng cache trong .cache/.
+
 ### [ ] M0.3 Contract và code generation
 - [ ] `api/openapi.yaml` khung (chỉ `/healthz` và schema `Problem`).
 - [ ] `proto/ticketbox/{queue,inventory,checkin}/v1/*.proto` khung + `buf.yaml`.
@@ -192,3 +200,4 @@ _(Mỗi milestone xong ghi một dòng: ngày · milestone · tóm tắt · ghi 
 - 2026-12-03 · M0.1 · Chờ xác nhận PostgreSQL, Redis và Mailpit healthy. Taskfile hiện còn thiếu `infra:up`, `infra:down`, `infra:ps`, `test:unit` và `test:integration` theo checklist M0.1 mới.
 - 2026-12-03 · M0.1 · Hoàn tất Taskfile và kiểm tra cấu hình Compose. `task infra:up` và `task infra:ps` xác nhận PostgreSQL, Redis và Mailpit healthy. Các task test và gen báo chưa có bộ test hoặc contract ở milestone này.
 - 2026-12-03 · M0.2 · Backend skeleton đã triển khai. `task test:integration` pass, `task dev` trả `{"status":"UP"}` ở `/actuator/health`, `task gen` không tạo diff. Lint và unit test pass ngoài sandbox sau khi được duyệt, chờ xác nhận tiêu chí đóng milestone.
+- 2026-12-03 · M0.2b · `task progress`, `task lint:fe` và `task test:fe` chạy trong sandbox. `task deps`, `task lint` và `task test:unit` pass ngoài sandbox sau khi được duyệt, cache Gradle nằm trong `.cache/gradle` và `task gen` không tạo diff. Repo chưa có workspace frontend hoặc contract proto để chạy pnpm và buf.

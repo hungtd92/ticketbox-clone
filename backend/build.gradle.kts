@@ -59,4 +59,20 @@ subprojects {
             }
         }
     }
+
+    tasks.register("resolveDependencies") {
+        description = "Downloads dependencies for main, unit test, and integration test classpaths."
+        val classpaths = listOf(
+            "compileClasspath",
+            "runtimeClasspath",
+            "testCompileClasspath",
+            "testRuntimeClasspath",
+            "integrationTestCompileClasspath",
+            "integrationTestRuntimeClasspath",
+        ).map(configurations::named)
+
+        doLast {
+            classpaths.forEach { it.get().resolve() }
+        }
+    }
 }

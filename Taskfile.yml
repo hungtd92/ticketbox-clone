@@ -7,9 +7,31 @@ vars:
   GRADLE: ./backend/gradlew --project-dir backend
 
 env:
-  GRADLE_USER_HOME: '{{.GRADLE_USER_HOME | default (printf "%s/backend/.gradle/user-home" .ROOT_DIR)}}'
+  GRADLE_USER_HOME: '{{.ROOT_DIR}}/.cache/gradle'
+  npm_config_store_dir: '{{.ROOT_DIR}}/.cache/pnpm'
 
 tasks:
+  progress:
+    desc: Xem tiến độ milestone
+    cmds:
+      - bash scripts/dev/progress.sh
+
+  deps:
+    desc: Tải trước dependency Gradle và cài dependency frontend
+    cmds:
+      - '{{.GRADLE}} resolveDependencies'
+      - |
+        if test -f package.json; then
+          pnpm install
+        else
+          echo "Chưa có package.json để cài dependency frontend."
+        fi
+
+  smoke:
+    desc: Kiểm tra endpoint health của backend local
+    cmds:
+      - curl --fail --silent --show-error --max-time 10 http://127.0.0.1:8080/actuator/health
+
   infra:up:
     desc: Khởi động hạ tầng local và đợi các dịch vụ healthy
     cmds:
@@ -46,9 +68,20 @@ tasks:
       - task: test:integration
 
   test:unit:
-    desc: Chạy unit test backend mà không cần Docker
+    desc: Chạy unit test backend và frontend mà không cần Docker
     cmds:
       - '{{.GRADLE}} test'
+      - task: test:fe
+
+  test:fe:
+    desc: Chạy unit test frontend
+    cmds:
+      - |
+        if test -f package.json; then
+          pnpm run test
+        else
+          echo "Chưa có package.json để chạy test frontend."
+        fi
 
   test:integration:
     desc: Chạy integration test backend với Testcontainers
@@ -56,10 +89,29 @@ tasks:
       - '{{.GRADLE}} integrationTest'
 
   lint:
-    desc: Kiểm tra cấu hình Compose và định dạng Java
+    desc: Kiểm tra cấu hình Compose, định dạng Java và lint frontend
     cmds:
       - '{{.COMPOSE}} --profile "*" config --quiet'
       - '{{.GRADLE}} spotlessCheck'
+      - task: lint:fe
+      - |
+        if test -f buf.yaml || test -f proto/buf.yaml; then
+          if test -f buf.yaml; then
+            buf lint
+          else
+            buf lint proto
+          fi
+        fi
+
+  lint:fe:
+    desc: Kiểm tra lint và kiểu dữ liệu frontend
+    cmds:
+      - |
+        if test -f package.json; then
+          pnpm run lint
+        else
+          echo "Chưa có package.json để chạy lint frontend."
+        fi
 
   seed:
     desc: Seed dữ liệu mẫu (M0.6)

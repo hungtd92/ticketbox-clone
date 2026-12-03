@@ -8,6 +8,7 @@
 *.key
 
 # Kết quả build và cache
+.cache/
 .task/
 .gradle/
 build/
