@@ -1,0 +1,14 @@
+syntax = "proto3";
+
+package ticketbox.queue.v1;
+
+option java_multiple_files = true;
+option java_package = "ticketbox.queue.v1";
+
+service QueueService {
+  rpc Ping(PingRequest) returns (PingResponse);
+}
+
+message PingRequest {}
+
+message PingResponse {}

@@ -1,0 +1,14 @@
+syntax = "proto3";
+
+package ticketbox.inventory.v1;
+
+option java_multiple_files = true;
+option java_package = "ticketbox.inventory.v1";
+
+service InventoryService {
+  rpc Ping(PingRequest) returns (PingResponse);
+}
+
+message PingRequest {}
+
+message PingResponse {}

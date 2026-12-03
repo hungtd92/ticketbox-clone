@@ -37,10 +37,10 @@
 - [x] task progress: chạy scripts/dev/progress.sh.
 - **Kiểm tra:** trong sandbox chạy được task progress, task lint:fe, task test:fe; qua bước xin duyệt, task deps rồi task lint và task test:unit pass và dùng cache trong .cache/.
 
-### [ ] M0.3 Contract và code generation
-- [ ] `api/openapi.yaml` khung (chỉ `/healthz` và schema `Problem`).
-- [ ] `proto/ticketbox/{queue,inventory,checkin}/v1/*.proto` khung + `buf.yaml`.
-- [ ] `task gen`: sinh interface Spring vào `backend/contracts`, sinh TS client vào `packages/api-client`.
+### [x] M0.3 Contract và code generation
+- [x] `api/openapi.yaml` khung (chỉ `/healthz` và schema `Problem`).
+- [x] `proto/ticketbox/{queue,inventory,checkin}/v1/*.proto` khung + `buf.yaml`.
+- [x] `task gen`: sinh interface Spring vào `backend/contracts`, sinh TS client vào `packages/api-client`.
 - **Kiểm tra:** `task gen` chạy lại không tạo diff; `buf lint` pass.
 
 ### [ ] M0.4 Kiểm tra kiến trúc và CI
@@ -201,3 +201,4 @@ _(Mỗi milestone xong ghi một dòng: ngày · milestone · tóm tắt · ghi 
 - 2026-12-03 · M0.1 · Hoàn tất Taskfile và kiểm tra cấu hình Compose. `task infra:up` và `task infra:ps` xác nhận PostgreSQL, Redis và Mailpit healthy. Các task test và gen báo chưa có bộ test hoặc contract ở milestone này.
 - 2026-12-03 · M0.2 · Backend skeleton đã triển khai. `task test:integration` pass, `task dev` trả `{"status":"UP"}` ở `/actuator/health`, `task gen` không tạo diff. Lint và unit test pass ngoài sandbox sau khi được duyệt, chờ xác nhận tiêu chí đóng milestone.
 - 2026-12-03 · M0.2b · `task progress`, `task lint:fe` và `task test:fe` chạy trong sandbox. `task deps`, `task lint` và `task test:unit` pass ngoài sandbox sau khi được duyệt, cache Gradle nằm trong `.cache/gradle` và `task gen` không tạo diff. Repo chưa có workspace frontend hoặc contract proto để chạy pnpm và buf.
+- 2026-12-03 · M0.3 · `task deps`, `task gen`, `task lint` và `task test:unit` pass ngoài sandbox sau khi được duyệt. `task gen` chạy offline, lần chạy lại không tạo diff. Lint và kiểm tra TypeScript cùng `buf lint` pass trong sandbox. `buf breaking` chạy được với snapshot đầu tiên làm mốc.

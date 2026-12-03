@@ -5,10 +5,13 @@ dotenv: ['.env']
 vars:
   COMPOSE: docker compose -f infra/docker-compose.yml
   GRADLE: ./backend/gradlew --project-dir backend
+  PNPM: corepack pnpm
 
 env:
   GRADLE_USER_HOME: '{{.ROOT_DIR}}/.cache/gradle'
   npm_config_store_dir: '{{.ROOT_DIR}}/.cache/pnpm'
+  COREPACK_HOME: '{{.ROOT_DIR}}/.cache/corepack'
+  BUF_CACHE_DIR: '{{.ROOT_DIR}}/.cache/buf'
 
 tasks:
   progress:
@@ -20,12 +23,7 @@ tasks:
     desc: Tải trước dependency Gradle và cài dependency frontend
     cmds:
       - '{{.GRADLE}} resolveDependencies'
-      - |
-        if test -f package.json; then
-          pnpm install
-        else
-          echo "Chưa có package.json để cài dependency frontend."
-        fi
+      - '{{.PNPM}} install'
 
   smoke:
     desc: Kiểm tra endpoint health của backend local
@@ -57,9 +55,21 @@ tasks:
       - '{{.GRADLE}} :app:bootRun --args=--spring.profiles.active=dev'
 
   gen:
-    desc: Báo trạng thái sinh code
+    desc: Sinh contract Java và TypeScript bằng công cụ local
+    env:
+      COREPACK_ENABLE_NETWORK: '0'
+    preconditions:
+      - sh: |
+          distribution=$(sed -n 's|^distributionUrl=.*/\([^/]*\)\.zip$|\1|p' backend/gradle/wrapper/gradle-wrapper.properties)
+          test -n "$distribution" || exit 1
+          for marker in "$GRADLE_USER_HOME/wrapper/dists/$distribution"/*/"$distribution.zip.ok"; do
+            test -f "$marker" && exit 0
+          done
+          exit 1
+        msg: Hãy chạy task deps trước để cài Gradle vào cache của repo.
     cmds:
-      - 'echo "Chưa có contract để sinh code. Bước sinh code được bổ sung ở M0.3."'
+      - '{{.GRADLE}} --offline :contracts:generateContracts'
+      - '{{.PNPM}} --filter @ticketbox/api-client run gen'
 
   test:
     desc: Chạy unit test rồi integration test
@@ -76,12 +86,7 @@ tasks:
   test:fe:
     desc: Chạy unit test frontend
     cmds:
-      - |
-        if test -f package.json; then
-          pnpm run test
-        else
-          echo "Chưa có package.json để chạy test frontend."
-        fi
+      - '{{.PNPM}} run test'
 
   test:integration:
     desc: Chạy integration test backend với Testcontainers
@@ -94,24 +99,12 @@ tasks:
       - '{{.COMPOSE}} --profile "*" config --quiet'
       - '{{.GRADLE}} spotlessCheck'
       - task: lint:fe
-      - |
-        if test -f buf.yaml || test -f proto/buf.yaml; then
-          if test -f buf.yaml; then
-            buf lint
-          else
-            buf lint proto
-          fi
-        fi
+      - '{{.PNPM}} exec buf lint'
 
   lint:fe:
     desc: Kiểm tra lint và kiểu dữ liệu frontend
     cmds:
-      - |
-        if test -f package.json; then
-          pnpm run lint
-        else
-          echo "Chưa có package.json để chạy lint frontend."
-        fi
+      - '{{.PNPM}} run lint'
 
   seed:
     desc: Seed dữ liệu mẫu (M0.6)

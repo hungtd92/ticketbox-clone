@@ -163,7 +163,7 @@ contracts/
 ├─ build.gradle.kts                   # openapi-generator (spring, interfaceOnly) + protobuf plugin
 └─ build/generated/                   # không commit; sinh bởi task gen
    ├─ openapi/vn/ticketbox/api/...    # interface controller + DTO REST
-   └─ proto/ticketbox/{queue,inventory,checkin}/v1/...  # message + gRPC stub
+   └─ sources/proto/main/{java,grpc}/ticketbox/{queue,inventory,checkin}/v1/...  # message + gRPC stub
 ```
 
 ### 2.4 `backend/modules/<core>` — core nóng (ví dụ Inventory)
@@ -356,7 +356,7 @@ services/inventory-go/
 | `Taskfile.yml` | `infra:up/down/ps` (docker compose), `dev` (infra:up + bootRun + next dev), `gen` (buf generate + openapi-generator + openapi-typescript), `lint`, `test:unit` (không cần Docker), `test:integration` (Testcontainers), `test`, `seed`, `load` |
 | `.env.example` | `DB_URL`, `REDIS_URL`, `JWT_PRIVATE_KEY_PATH`, `QR_SIGNING_KEY_PATH`, `GOOGLE_CLIENT_ID`, `TURNSTILE_SECRET`, `MOCK_PAYMENT_SECRET`, `MEILI_KEY`, `S3_*`, `SMTP_*` |
 | `backend/gradle/libs.versions.toml` | Spring Boot, Spring Modulith, jOOQ, Flyway, JobRunr, Bucket4j, protobuf, grpc, Testcontainers, ArchUnit |
-| `proto/buf.gen.yaml` | sinh Java (Phase 0) và Go (Phase 6) từ cùng file |
+| `buf.yaml` | lint và breaking check cho `proto/`. Java sinh local bằng plugin Gradle |
 | `pnpm-workspace.yaml` | `apps/*`, `packages/*` |
 | `infra/docker-compose.yml` | postgres:16, redis:7, mailpit, meilisearch, minio |
 

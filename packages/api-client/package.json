@@ -1,0 +1,15 @@
+{
+  "name": "@ticketbox/api-client",
+  "version": "0.1.0",
+  "private": true,
+  "types": "./src/schema.d.ts",
+  "scripts": {
+    "gen": "openapi-typescript ../../api/openapi.yaml -o src/schema.d.ts",
+    "lint": "tsc --noEmit --strict --lib es2022 src/schema.d.ts",
+    "test": "openapi-typescript ../../api/openapi.yaml -o src/schema.d.ts --check"
+  },
+  "devDependencies": {
+    "openapi-typescript": "7.9.1",
+    "typescript": "5.9.2"
+  }
+}

@@ -1,0 +1,12 @@
+{
+  "name": "ticketbox",
+  "private": true,
+  "packageManager": "pnpm@10.15.1",
+  "scripts": {
+    "lint": "corepack pnpm --filter @ticketbox/api-client lint",
+    "test": "corepack pnpm --filter @ticketbox/api-client test"
+  },
+  "devDependencies": {
+    "@bufbuild/buf": "1.57.0"
+  }
+}
