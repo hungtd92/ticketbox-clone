@@ -43,7 +43,7 @@
 - [x] `task gen`: sinh interface Spring vào `backend/contracts`, sinh TS client vào `packages/api-client`.
 - **Kiểm tra:** `task gen` chạy lại không tạo diff; `buf lint` pass.
 
-### [ ] M0.4 Kiểm tra kiến trúc và CI
+### [~] M0.4 Kiểm tra kiến trúc và CI
 - [ ] Test `ApplicationModules.of(App.class).verify()`.
 - [ ] ArchUnit: cấm import `..internal..` của core nóng từ ngoài; cấm JPA trong `modules/*`.
 - [ ] GitHub Actions: `gradle test`, `buf lint`, `buf breaking`, kiểm tra code sinh không lệch, lint FE.
@@ -98,6 +98,7 @@
 - [ ] `inventory.proto`: `Hold`, `Release`, `Confirm`, `GetAvailability`.
 - [ ] `InventoryPort` + adapter in-process; `scripts/redis/hold.lua`, `release.lua`.
 - [ ] jOOQ guard (ARCHITECTURE mục 6.3); `SoldOutException`; idempotent theo `requestId`.
+- [ ] Thêm NoCrossSchemaAccessTest khi có jOOQ codegen
 - [ ] `POST /holds`, `DELETE /holds/{id}`, `GET /showtimes/{id}/availability` (đọc Redis).
 - **Kiểm tra:** test Testcontainers **500 virtual thread tranh 50 vé → đúng 50 hold** (SPEC AC6); test E1, E5, E6.
 
@@ -202,3 +203,4 @@ _(Mỗi milestone xong ghi một dòng: ngày · milestone · tóm tắt · ghi 
 - 2026-12-03 · M0.2 · Backend skeleton đã triển khai. `task test:integration` pass, `task dev` trả `{"status":"UP"}` ở `/actuator/health`, `task gen` không tạo diff. Lint và unit test pass ngoài sandbox sau khi được duyệt, chờ xác nhận tiêu chí đóng milestone.
 - 2026-12-03 · M0.2b · `task progress`, `task lint:fe` và `task test:fe` chạy trong sandbox. `task deps`, `task lint` và `task test:unit` pass ngoài sandbox sau khi được duyệt, cache Gradle nằm trong `.cache/gradle` và `task gen` không tạo diff. Repo chưa có workspace frontend hoặc contract proto để chạy pnpm và buf.
 - 2026-12-03 · M0.3 · `task deps`, `task gen`, `task lint` và `task test:unit` pass ngoài sandbox sau khi được duyệt. `task gen` chạy offline, lần chạy lại không tạo diff. Lint và kiểm tra TypeScript cùng `buf lint` pass trong sandbox. `buf breaking` chạy được với snapshot đầu tiên làm mốc.
+- 2026-12-03 · M0.4 · Kiểm tra ngược: `task test:unit` FAIL đúng tại `HotModulesIsolationTest` (inventory) và `ModulithStructureTest` khi class trong `backend/core` tham chiếu `inventory.internal`. Sau khi gỡ vi phạm, `task lint` và `task test:unit` PASS ngoài sandbox, đủ 7 ca kiểm tra kiến trúc. `buf breaking` so với `origin/main` pass và `task gen` không tạo diff. chờ CI xanh trên PR.
