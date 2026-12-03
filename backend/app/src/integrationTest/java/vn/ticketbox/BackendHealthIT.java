@@ -1,0 +1,74 @@
+package vn.ticketbox;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+import com.fasterxml.jackson.databind.JsonNode;
+import java.util.List;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.test.web.client.TestRestTemplate;
+import org.springframework.core.env.Environment;
+import org.springframework.http.HttpStatus;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.test.context.DynamicPropertyRegistry;
+import org.springframework.test.context.DynamicPropertySource;
+import org.testcontainers.containers.GenericContainer;
+import org.testcontainers.containers.PostgreSQLContainer;
+import org.testcontainers.junit.jupiter.Container;
+import org.testcontainers.junit.jupiter.Testcontainers;
+import org.testcontainers.utility.DockerImageName;
+
+@Testcontainers
+@SpringBootTest(
+        webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT,
+        properties = "management.endpoint.health.show-components=always")
+class BackendHealthIT {
+    @Container
+    private static final PostgreSQLContainer<?> POSTGRES = new PostgreSQLContainer<>("postgres:16");
+
+    @Container
+    private static final GenericContainer<?> REDIS =
+            new GenericContainer<>(DockerImageName.parse("redis:7")).withExposedPorts(6379);
+
+    @DynamicPropertySource
+    static void services(DynamicPropertyRegistry registry) {
+        registry.add("spring.datasource.url", POSTGRES::getJdbcUrl);
+        registry.add("spring.datasource.username", POSTGRES::getUsername);
+        registry.add("spring.datasource.password", POSTGRES::getPassword);
+        registry.add(
+                "spring.data.redis.url",
+                () -> "redis://%s:%d".formatted(REDIS.getHost(), REDIS.getMappedPort(6379)));
+    }
+
+    @Autowired private TestRestTemplate http;
+    @Autowired private JdbcTemplate jdbc;
+    @Autowired private Environment environment;
+
+    @Test
+    void actuatorReportsHealthyPostgresAndRedis() {
+        var health = http.getForEntity("/actuator/health", JsonNode.class);
+
+        assertThat(health.getStatusCode()).isEqualTo(HttpStatus.OK);
+        assertThat(health.getBody()).isNotNull();
+        assertThat(health.getBody().path("status").asText()).isEqualTo("UP");
+        var components = health.getBody().path("components");
+        assertThat(components.path("db").path("status").asText()).isEqualTo("UP");
+        assertThat(components.path("redis").path("status").asText()).isEqualTo("UP");
+        assertThat(environment.getProperty("spring.threads.virtual.enabled", Boolean.class))
+                .isTrue();
+    }
+
+    @Test
+    void eachSchemaHasItsOwnSuccessfulFlywayHistory() {
+        for (String schema : List.of("app", "queue", "inventory", "checkin")) {
+            var migrations =
+                    jdbc.queryForList(
+                            "SELECT script FROM "
+                                    + schema
+                                    + ".flyway_schema_history WHERE success AND version = '1'",
+                            String.class);
+            assertThat(migrations).containsExactly("V1__initialize_schema.sql");
+        }
+    }
+}

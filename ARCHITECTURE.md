@@ -71,7 +71,7 @@ ticketbox-clone/
 ├─ AGENTS.md                        # quy tắc cho AI agent (Codex)
 ├─ CLAUDE.md                        # trỏ tới AGENTS.md (Claude Code)
 ├─ SPEC.md  ARCHITECTURE.md  IMPLEMENTATION_PLAN.md
-├─ Taskfile.yml                     # task dev | gen | test | lint | load
+├─ Taskfile.yml                     # infra:up|down|ps, dev, gen, lint, test:unit, test:integration, load
 ├─ api/openapi.yaml                 # contract REST cho client
 ├─ proto/ticketbox/                 # contract nội bộ của core nóng (buf)
 │  ├─ queue/v1/queue.proto

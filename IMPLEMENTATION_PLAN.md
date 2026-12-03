@@ -21,11 +21,12 @@
 - [x] `.env.example`, `.gitignore`, `README.md` ngắn.
 - **Kiểm tra:** `task infra:up` (xin duyệt chạy ngoài sandbox, hoặc người dùng tự chạy) → `task infra:ps` cho thấy các container healthy.
 
-### [ ] M0.2 Backend skeleton (Gradle multi-project)
-- [ ] `backend/settings.gradle.kts` với các subproject `app`, `platform`, `contracts`, `modules:queue`, `modules:inventory`, `modules:checkin`, `core`, `mock-payment`, `architecture-tests` (đúng cấu trúc trong `CODEBASE.md`).
-- [ ] Spring Boot 3 + Java 21, bật virtual threads, Actuator.
-- [ ] `platform`: cấu hình Redis, xử lý lỗi RFC 9457 (`@RestControllerAdvice`), logging JSON.
-- [ ] Flyway chạy migration theo từng schema (`app`, `queue`, `inventory`, `checkin`).
+### [~] M0.2 Backend skeleton (Gradle multi-project)
+- [x] `backend/settings.gradle.kts` với các subproject `app`, `platform`, `contracts`, `modules:queue`, `modules:inventory`, `modules:checkin`, `core`, `mock-payment`, `architecture-tests` (đúng cấu trúc trong `CODEBASE.md`).
+- [x] Spring Boot 3 + Java 21, bật virtual threads, Actuator.
+- [x] `platform`: cấu hình Redis, xử lý lỗi RFC 9457 (`@RestControllerAdvice`), logging JSON.
+- [x] Flyway chạy migration theo từng schema (`app`, `queue`, `inventory`, `checkin`).
+- [x] Gradle: source set `integrationTest` cho test dùng Testcontainers (hậu tố `IT`), tách khỏi unit test; nối vào `task test:unit` và `task test:integration`.
 - **Kiểm tra:** `task dev` → `GET /actuator/health` trả `UP`.
 
 ### [ ] M0.3 Contract và code generation
@@ -182,9 +183,12 @@ Thứ tự: Queue → Inventory → Check-in. Mỗi core lặp lại các bướ
 
 _(Agent ghi vào đây khi gặp điểm không rõ hoặc cần vượt phạm vi. Mỗi dòng: ngày · milestone · câu hỏi.)_
 
+- 2026-12-03 · M0.2 · Sandbox chặn socket nội bộ của Gradle khi chạy lint và unit test. Có thể dùng kết quả pass ngoài sandbox đã được duyệt để đáp ứng mục 5 của `AGENTS.md` không?
+
 ## Nhật ký
 
 _(Mỗi milestone xong ghi một dòng: ngày · milestone · tóm tắt · ghi chú.)_
 
 - 2026-12-03 · M0.1 · Chờ xác nhận PostgreSQL, Redis và Mailpit healthy. Taskfile hiện còn thiếu `infra:up`, `infra:down`, `infra:ps`, `test:unit` và `test:integration` theo checklist M0.1 mới.
 - 2026-12-03 · M0.1 · Hoàn tất Taskfile và kiểm tra cấu hình Compose. `task infra:up` và `task infra:ps` xác nhận PostgreSQL, Redis và Mailpit healthy. Các task test và gen báo chưa có bộ test hoặc contract ở milestone này.
+- 2026-12-03 · M0.2 · Backend skeleton đã triển khai. `task test:integration` pass, `task dev` trả `{"status":"UP"}` ở `/actuator/health`, `task gen` không tạo diff. Lint và unit test pass ngoài sandbox sau khi được duyệt, chờ xác nhận tiêu chí đóng milestone.

@@ -1,0 +1,22 @@
+spring:
+  application:
+    name: ticketbox
+  threads:
+    virtual:
+      enabled: true
+  datasource:
+    url: ${DB_URL}
+    username: ${POSTGRES_USER}
+    password: ${POSTGRES_PASSWORD}
+  data:
+    redis:
+      url: ${REDIS_URL}
+      connect-timeout: 2s
+      timeout: 2s
+  flyway:
+    # SchemaMigrations runs a separate Flyway instance for each module.
+    enabled: false
+logging:
+  structured:
+    format:
+      console: ecs

@@ -34,7 +34,7 @@ ticketbox-clone/
 ├─ IMPLEMENTATION_PLAN.md             # milestone + trạng thái + nhật ký
 ├─ CODEBASE.md                        # file này
 ├─ README.md
-├─ Taskfile.yml                       # task dev | gen | test | lint | seed | load
+├─ Taskfile.yml                       # infra:up|down|ps, dev, gen, lint, test:unit, test:integration, seed, load
 ├─ .env.example
 ├─ .gitignore  .editorconfig
 │
@@ -193,12 +193,12 @@ modules/inventory/
    ├─ main/resources/db/migration/inventory/
    │  ├─ V1__ticket_types.sql
    │  └─ V2__holds.sql
-   └─ test/java/vn/ticketbox/inventory/
-      ├─ HoldConcurrencyTest.java     # 500 virtual thread tranh 50 vé
-      ├─ E1_lastTickets_noOversellTest.java
-      ├─ E2_redisLost_dbGuardHoldsTest.java
-      ├─ E5_doubleSubmit_sameHoldTest.java
-      └─ E6_limitExceededTest.java
+   └─ integrationTest/java/vn/ticketbox/inventory/   # Testcontainers, cần Docker
+      ├─ HoldConcurrencyIT.java       # 500 virtual thread tranh 50 vé
+      ├─ E1_lastTickets_noOversellIT.java
+      ├─ E2_redisLost_dbGuardHoldsIT.java
+      ├─ E5_doubleSubmit_sameHoldIT.java
+      └─ E6_limitExceededIT.java
 ```
 
 `modules/queue` và `modules/checkin` có cùng khuôn: `api/` · `adapter/{inprocess,grpc,web}` · `internal/` · migration theo schema riêng · test đồng thời.
@@ -353,7 +353,7 @@ services/inventory-go/
 
 | File | Nội dung |
 |---|---|
-| `Taskfile.yml` | `dev` (compose up + bootRun + next dev), `gen` (buf generate + openapi-generator + openapi-typescript), `test`, `lint`, `seed`, `load` |
+| `Taskfile.yml` | `infra:up/down/ps` (docker compose), `dev` (infra:up + bootRun + next dev), `gen` (buf generate + openapi-generator + openapi-typescript), `lint`, `test:unit` (không cần Docker), `test:integration` (Testcontainers), `test`, `seed`, `load` |
 | `.env.example` | `DB_URL`, `REDIS_URL`, `JWT_PRIVATE_KEY_PATH`, `QR_SIGNING_KEY_PATH`, `GOOGLE_CLIENT_ID`, `TURNSTILE_SECRET`, `MOCK_PAYMENT_SECRET`, `MEILI_KEY`, `S3_*`, `SMTP_*` |
 | `backend/gradle/libs.versions.toml` | Spring Boot, Spring Modulith, jOOQ, Flyway, JobRunr, Bucket4j, protobuf, grpc, Testcontainers, ArchUnit |
 | `proto/buf.gen.yaml` | sinh Java (Phase 0) và Go (Phase 6) từ cùng file |

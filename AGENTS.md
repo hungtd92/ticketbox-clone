@@ -13,13 +13,38 @@
 ## 1. Lệnh thường dùng
 
 ```bash
-task dev        # bật hạ tầng (docker compose) + backend + web
-task gen        # sinh code từ api/openapi.yaml và proto/
-task test       # gradle test + test FE
-task lint       # spotless/checkstyle, buf lint, eslint
-task seed       # seed dữ liệu mẫu
-task load       # chạy k6 (Phase 4)
+# Chạy được trong sandbox (không cần Docker)
+task gen                # sinh code từ api/openapi.yaml và proto/
+task lint               # spotless/checkstyle, buf lint, eslint
+task test:unit          # unit test BE + FE, KHÔNG dùng Testcontainers
+
+# Cần Docker → phải xin duyệt chạy ngoài sandbox (xem mục 1.1)
+task infra:up           # docker compose up -d (postgres, redis, mailpit, ...)
+task infra:down         # docker compose down
+task infra:ps           # trạng thái container
+task test:integration   # test dùng Testcontainers (Postgres + Redis thật)
+task test               # = test:unit + test:integration
+task dev                # infra:up + backend + web
+task seed               # seed dữ liệu mẫu (cần Postgres)
+task load               # chạy k6 (Phase 4)
 ```
+
+## 1.1 Docker và sandbox
+
+Dự án chạy Codex ở chế độ `--sandbox workspace-write --ask-for-approval on-request`. Sandbox chặn Docker socket (`operation not permitted`) **là đúng thiết kế**, không phải lỗi cần sửa.
+
+1. **Không tìm cách vượt sandbox.** Không đổi cấu hình sandbox, không bật `network_access`, không dùng `danger-full-access`, không chạy Docker qua đường vòng (TCP socket, `sudo`, đổi quyền file socket, script bọc lệnh).
+2. **Lệnh cần Docker thì xin duyệt chạy ngoài sandbox**, mỗi lần một lệnh, và chỉ dùng các lệnh trong danh sách sau:
+   - `task infra:up`, `task infra:down`, `task infra:ps`
+   - `task test:integration`, `task test`
+   - `task dev`, `task seed`, `task load`
+   - `docker compose -f infra/<file>.yml ps | logs <service>` (chỉ để xem trạng thái/log)
+
+   Lệnh Docker khác (`docker run`, `docker exec`, `docker rm`, `docker volume rm`, `docker system prune`…) **không được xin**. Nếu thật sự cần, ghi vào "Câu hỏi mở" và hỏi người dùng.
+3. **Khi xin duyệt, ghi rõ lý do** bằng một câu, ví dụ: "Chạy `task test:integration` để kiểm tra AC6 của M2.1".
+4. **Nếu bị từ chối hoặc chưa được duyệt:** không thử lại bằng cách khác. Dừng ở trạng thái hiện tại, báo người dùng lệnh cần chạy, và ghi vào "Nhật ký" rằng phần kiểm tra còn chờ (ví dụ `M2.1 · chờ chạy task test:integration`). Milestone giữ `[~]`, chưa được đánh `[x]`.
+5. **Ưu tiên chạy trong sandbox trước:** luôn chạy `task lint` và `task test:unit` trước; chỉ xin chạy `task test:integration` khi hai lệnh đó đã pass.
+6. **Phân loại test đúng chỗ:** test dùng Testcontainers đặt trong source set `integrationTest` (Gradle) và có hậu tố `IT` (ví dụ `HoldConcurrencyIT`); unit test thuần không được phụ thuộc Docker.
 
 ## 2. Quy tắc kiến trúc
 
@@ -47,11 +72,12 @@ task load       # chạy k6 (Phase 4)
 - Mọi thao tác ghi liên quan tới tồn kho, đơn hàng, thanh toán, check-in phải có **test đồng thời** chạy với Testcontainers (Postgres + Redis thật). Mẫu: N virtual thread tranh K vé → đúng K thành công, không âm kho.
 - Mỗi edge case trong `SPEC.md` mục 5 thuộc milestone đang làm phải có test tương ứng, đặt tên test theo mã (ví dụ `E3_duplicateWebhook_issuesTicketsOnce`).
 - Không mock Postgres/Redis trong test của core nóng.
+- Test dùng Testcontainers nằm trong source set `integrationTest` và có hậu tố `IT` (ví dụ `E3_duplicateWebhook_issuesTicketsOnceIT`). Chi tiết ở mục 1.1.
 
 ## 5. Định nghĩa "xong" cho một milestone
 
 - [ ] Mọi mục trong milestone đã làm, mục "Kiểm tra" đạt.
-- [ ] `task lint` và `task test` pass; `task gen` không tạo diff.
+- [ ] `task lint` và `task test:unit` pass trong sandbox; `task test:integration` pass (chạy qua bước xin duyệt ở mục 1.1); `task gen` không tạo diff.
 - [ ] Không thêm tính năng ngoài phạm vi milestone.
 - [ ] Cập nhật `IMPLEMENTATION_PLAN.md`: đánh dấu `[x]`, thêm một dòng vào "Nhật ký".
 - [ ] Nếu có quyết định kiến trúc mới: thêm file ADR ngắn trong `docs/adr/` (ADR-001 ghi quyết định dùng Spring modular monolith và kế hoạch tách core nóng sang Go).

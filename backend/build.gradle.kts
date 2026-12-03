@@ -1,0 +1,62 @@
+import com.diffplug.gradle.spotless.SpotlessExtension
+import org.gradle.api.plugins.jvm.JvmTestSuite
+
+plugins {
+    alias(libs.plugins.spring.boot) apply false
+    alias(libs.plugins.spotless) apply false
+}
+
+subprojects {
+    // :modules groups the hot cores and has no sources of its own.
+    if (path == ":modules") return@subprojects
+
+    apply(plugin = "java-library")
+    apply(plugin = "com.diffplug.spotless")
+
+    group = "vn.ticketbox"
+
+    repositories {
+        mavenCentral()
+    }
+
+    configure<JavaPluginExtension> {
+        toolchain.languageVersion.set(JavaLanguageVersion.of(21))
+    }
+
+    configure<SpotlessExtension> {
+        java {
+            target("src/*/java/**/*.java")
+            googleJavaFormat().aosp()
+        }
+    }
+
+    val springBootBom = rootProject.libs.spring.boot.bom
+    dependencies {
+        add("implementation", platform(springBootBom))
+        add("testImplementation", platform(springBootBom))
+    }
+
+    configure<TestingExtension> {
+        suites {
+            named<JvmTestSuite>("test") {
+                useJUnitJupiter()
+            }
+
+            register<JvmTestSuite>("integrationTest") {
+                useJUnitJupiter()
+                dependencies {
+                    implementation(project())
+                    implementation(platform(springBootBom))
+                    implementation("org.testcontainers:junit-jupiter")
+                    implementation("org.testcontainers:postgresql")
+                }
+                targets.all {
+                    testTask.configure {
+                        include("**/*IT.class")
+                        shouldRunAfter(tasks.named("test"))
+                    }
+                }
+            }
+        }
+    }
+}

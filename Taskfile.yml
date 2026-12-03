@@ -4,6 +4,10 @@ dotenv: ['.env']
 
 vars:
   COMPOSE: docker compose -f infra/docker-compose.yml
+  GRADLE: ./backend/gradlew --project-dir backend
+
+env:
+  GRADLE_USER_HOME: '{{.GRADLE_USER_HOME | default (printf "%s/backend/.gradle/user-home" .ROOT_DIR)}}'
 
 tasks:
   infra:up:
@@ -22,9 +26,13 @@ tasks:
       - '{{.COMPOSE}} --profile "*" ps'
 
   dev:
-    desc: Khởi động môi trường phát triển hiện có
+    desc: Khởi động hạ tầng local và backend Spring Boot
+    preconditions:
+      - sh: 'test -n "$POSTGRES_PASSWORD"'
+        msg: Hãy đặt POSTGRES_PASSWORD trong .env hoặc trong môi trường.
     cmds:
       - task: infra:up
+      - '{{.GRADLE}} :app:bootRun --args=--spring.profiles.active=dev'
 
   gen:
     desc: Báo trạng thái sinh code
@@ -38,19 +46,20 @@ tasks:
       - task: test:integration
 
   test:unit:
-    desc: Chạy unit test hiện có mà không cần Docker
+    desc: Chạy unit test backend mà không cần Docker
     cmds:
-      - 'echo "M0.1 chưa có unit test backend hoặc frontend."'
+      - '{{.GRADLE}} test'
 
   test:integration:
-    desc: Chạy integration test hiện có
+    desc: Chạy integration test backend với Testcontainers
     cmds:
-      - 'echo "M0.1 chưa có integration test. Cấu hình Testcontainers thuộc M0.2."'
+      - '{{.GRADLE}} integrationTest'
 
   lint:
-    desc: Kiểm tra cấu hình Compose với mọi profile
+    desc: Kiểm tra cấu hình Compose và định dạng Java
     cmds:
       - '{{.COMPOSE}} --profile "*" config --quiet'
+      - '{{.GRADLE}} spotlessCheck'
 
   seed:
     desc: Seed dữ liệu mẫu (M0.6)

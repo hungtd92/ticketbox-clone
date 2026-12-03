@@ -1,0 +1,2 @@
+-- Flyway provisions the app schema before running its migrations.
+-- Domain tables are added by the owning module in later migrations.
