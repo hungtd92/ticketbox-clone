@@ -7,6 +7,14 @@ configurations.named("integrationTestImplementation") {
     extendsFrom(configurations.implementation.get())
 }
 
+tasks.register<JavaExec>("seed") {
+    description = "Runs the Flyway migrations with the dev profile."
+    classpath = sourceSets.main.get().runtimeClasspath
+    javaLauncher.set(javaToolchains.launcherFor(java.toolchain))
+    mainClass.set("vn.ticketbox.SchemaMigrations")
+    args("--spring.profiles.active=dev")
+}
+
 dependencies {
     implementation(project(":contracts"))
     implementation(project(":platform"))

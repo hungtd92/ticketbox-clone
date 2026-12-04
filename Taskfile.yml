@@ -124,10 +124,12 @@ tasks:
       - '{{.PNPM}} run lint'
 
   seed:
-    desc: Seed dữ liệu mẫu (M0.6)
+    desc: Chạy Flyway migration và seed với profile dev
+    preconditions:
+      - sh: 'test -n "$POSTGRES_PASSWORD"'
+        msg: Hãy đặt POSTGRES_PASSWORD trong .env hoặc trong môi trường.
     cmds:
-      - 'echo "Seed dữ liệu mẫu sẽ được bổ sung ở M0.6." >&2'
-      - exit 1
+      - '{{.GRADLE}} :app:seed'
 
   load:
     desc: Chạy k6 (Phase 4)

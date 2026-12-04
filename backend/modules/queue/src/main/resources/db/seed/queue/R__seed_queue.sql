@@ -1,0 +1,2 @@
+-- Schema queue has no business tables to seed in M0.6.
+-- Add dev rows when the corresponding tables are introduced.
