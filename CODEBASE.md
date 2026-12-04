@@ -303,7 +303,7 @@ apps/web/
    │  ├─ (admin)/admin/
    │  │  ├─ organizers/page.tsx
    │  │  └─ events/page.tsx
-   │  └─ api/auth/[...]/route.ts             # Google OAuth → đổi JWT backend
+   │  └─ api/auth/[...]/route.ts             # [V2] Google OAuth → đổi JWT backend
    ├─ features/                              # theo nghiệp vụ: hook + component
    │  ├─ catalog/  queue/  checkout/  tickets/
    │  ├─ organizer/  admin/  auth/
