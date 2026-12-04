@@ -215,6 +215,8 @@ _(Agent ghi vào đây khi gặp điểm không rõ hoặc cần vượt phạm 
 
 ## Nhật ký
 
+- 2026-12-04 · M0.6 · Người dùng xác nhận CI xanh trên PR, gồm bản sửa token cho các action cài công cụ. Đóng milestone.
+
 - 2026-12-04 · M0.6 · Truyền `GITHUB_TOKEN` cho `arduino/setup-task` trong ba workflow để tránh giới hạn API khi tải Task từ GitHub Releases. Cả ba workflow đã khai báo `permissions: contents: read`.
 
 - 2026-12-04 · M0.6 · Kiểm kê từ migration và cấu hình Flyway hiện có: `app.flyway_schema_history`, `queue.flyway_schema_history`, `inventory.flyway_schema_history`, `checkin.flyway_schema_history`. Mỗi schema chỉ có bảng lịch sử Flyway sau khi migrate, chưa có bảng nghiệp vụ để seed.
