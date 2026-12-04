@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<title>Phòng chờ ảo</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#F8FAFC}
+a{color:#4338CA;text-decoration:none}a:hover{color:#312E81}
+</style>
+</helmet>
+<div style="font-family: 'Be Vietnam Pro', system-ui, sans-serif; color: #111827; background: #F8FAFC; min-height: 100vh">
+  <header style="background: #FFFFFF; border-bottom: 1px solid #E5E7EB">
+    <div style="max-width: 1200px; margin: 0 auto; padding: 14px 24px; display: flex; align-items: center; justify-content: space-between; gap: 16px">
+      <span style="font-size: 22px; font-weight: 700">Vé<span style="color: #4F46E5">Hub</span></span>
+      <span style="font-size: 14px; color: #4B5563">[Tên sự kiện] · Thứ Bảy, 20/12 · 19:30</span>
+    </div>
+  </header>
+
+  <main style="max-width: 720px; margin: 0 auto; padding: 48px 24px; display: flex; flex-direction: column; gap: 20px">
+    <section style="background: #FFFFFF; border: 1px solid #E5E7EB; border-radius: 16px; padding: 32px; display: flex; flex-direction: column; gap: 20px; align-items: center; text-align: center">
+      <span style="padding: 4px 12px; border-radius: 999px; background: #EEF2FF; color: #3730A3; font-size: 13px; font-weight: 600">Phòng chờ</span>
+      <h1 style="margin: 0; font-size: 28px">Bạn đang trong hàng đợi</h1>
+      <p style="margin: 0; color: #4B5563; font-size: 15px; max-width: 480px">Giữ trang này mở. Khi đến lượt, bạn sẽ được chuyển sang bước chọn vé. Tải lại trang không làm mất chỗ của bạn.</p>
+      <div style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; width: 100%">
+        <div style="padding: 16px; border-radius: 12px; background: #F8FAFC; display: flex; flex-direction: column; gap: 4px">
+          <span style="font-size: 13px; color: #4B5563">Vị trí của bạn</span>
+          <strong style="font-size: 30px">{{position}}</strong>
+        </div>
+        <div style="padding: 16px; border-radius: 12px; background: #F8FAFC; display: flex; flex-direction: column; gap: 4px">
+          <span style="font-size: 13px; color: #4B5563">Người phía trước</span>
+          <strong style="font-size: 30px">{{ahead}}</strong>
+        </div>
+        <div style="padding: 16px; border-radius: 12px; background: #F8FAFC; display: flex; flex-direction: column; gap: 4px">
+          <span style="font-size: 13px; color: #4B5563">Chờ ước tính</span>
+          <strong style="font-size: 30px">{{eta}}</strong>
+        </div>
+      </div>
+      <div style="width: 100%; display: flex; flex-direction: column; gap: 8px">
+        <div role="progressbar" aria-label="Tiến độ hàng đợi" aria-valuenow="{{progress}}" aria-valuemin="0" aria-valuemax="100" style="height: 10px; border-radius: 999px; background: #E5E7EB; overflow: hidden">
+          <div style="height: 100%; width: {{progressPct}}; background: #4F46E5; border-radius: 999px"></div>
+        </div>
+        <span style="font-size: 13px; color: #4B5563">Cập nhật mỗi 3 giây · Mỗi giây có khoảng [N] người được vào</span>
+      </div>
+      <a href="Checkout.dc.html" style="padding: 12px 22px; border-radius: 10px; border: 1px dashed #A5B4FC; color: #3730A3; font-weight: 600; font-size: 14px">Mô phỏng: đến lượt → chọn vé</a>
+    </section>
+
+    <section style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px">
+      <div style="background: #FFFFFF; border: 1px solid #E5E7EB; border-radius: 12px; padding: 16px; display: flex; flex-direction: column; gap: 4px">
+        <strong style="font-size: 14px">Khi đến lượt</strong>
+        <span style="font-size: 13px; color: #4B5563">Bạn có 10 phút để chọn vé và thanh toán. Quá hạn, chỗ sẽ được nhường cho người tiếp theo.</span>
+      </div>
+      <div style="background: #FFFFFF; border: 1px solid #E5E7EB; border-radius: 12px; padding: 16px; display: flex; flex-direction: column; gap: 4px">
+        <strong style="font-size: 14px">Giới hạn mua</strong>
+        <span style="font-size: 13px; color: #4B5563">Tối đa 4 vé mỗi đơn. Mỗi tài khoản chỉ giữ một vị trí trong hàng đợi.</span>
+      </div>
+    </section>
+  </main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"progress":{"editor":"range","default":62,"min":0,"max":100,"unit":"%"},"$preview":{"width":1280,"height":740}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const p = this.props.progress ?? 62;
+    return { position: '#1.284', ahead: '1.283', eta: '~7 phút', progress: p, progressPct: p + '%' };
+  }
+}
+</script>
+</body>
+</html>
