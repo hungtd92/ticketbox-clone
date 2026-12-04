@@ -22,7 +22,7 @@ Các concept kỹ thuật cần luyện:
 
 | Vai trò | Mô tả |
 |---|---|
-| Buyer | Người mua vé. Đăng nhập bằng email OTP hoặc Google |
+| Buyer | Người mua vé. Đăng nhập bằng email OTP, thêm Google ở V2 |
 | Organizer (BTC) | Ban tổ chức: tạo sự kiện, cấu hình vé, xem doanh thu. Phải được Admin duyệt |
 | Staff | Nhân viên check-in tại cổng, thuộc một Organizer |
 | Admin | Quản trị nền tảng: duyệt Organizer và sự kiện, xử lý người dùng |
@@ -31,7 +31,7 @@ Các concept kỹ thuật cần luyện:
 
 | Vai trò | Chức năng | Mô tả ngắn | Phase |
 |---|---|---|---|
-| Buyer | Đăng ký / đăng nhập | Email + OTP, Google OAuth | MVP |
+| Buyer | Đăng ký / đăng nhập | Email + OTP | MVP |
 | Buyer | Duyệt & tìm sự kiện | Trang chủ theo danh mục, lọc theo thành phố, ngày, giá; full-text search | MVP |
 | Buyer | Trang chi tiết sự kiện | Mô tả, địa điểm, các suất diễn, hạng vé, trạng thái còn/hết vé | MVP |
 | Buyer | Chọn hạng vé (General Admission) | Chọn số lượng theo hạng, giới hạn tối đa mỗi đơn | MVP |
@@ -46,6 +46,7 @@ Các concept kỹ thuật cần luyện:
 | Staff | PWA quét QR | Quét camera, báo hợp lệ / đã dùng / sai sự kiện | MVP |
 | Staff | Check-in offline | Tải manifest trước, đồng bộ theo lô khi có mạng | MVP (Phase 3) |
 | Admin | Duyệt BTC & sự kiện | Duyệt trước khi sự kiện được public | MVP |
+| Buyer | Đăng nhập Google | Google OAuth | V2 |
 | Buyer | Chọn ghế trên seatmap | Sơ đồ SVG, khoá từng ghế realtime | V2 |
 | Buyer | Mã giảm giá | Voucher theo sự kiện, giới hạn số lượt | V2 |
 | Buyer | Thanh toán thật (sandbox) | VNPay sandbox | V2 |
@@ -153,3 +154,7 @@ Agent **không** được tự làm các mục sau, kể cả khi thấy "tiện
 - Bất kỳ chức năng nào thuộc V2/V3 khi đang làm MVP.
 
 Nếu một task có vẻ cần tới mục ngoài phạm vi: **dừng lại, ghi vào phần "Câu hỏi mở" của `IMPLEMENTATION_PLAN.md`**, không tự quyết.
+
+## 8. Lịch sử thay đổi
+
+- CR-001 · 2026-12-04 · Bỏ Google OAuth khỏi MVP (chuyển V2); sắp lại Phase 1: M1.4 trước M1.3, hạng vé chuyển sang M2.1.

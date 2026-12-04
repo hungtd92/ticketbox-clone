@@ -80,20 +80,16 @@
 - [x] Seed dev: 1 admin, 1 buyer (`R__seed_app.sql`).
 - **Kiểm tra:** đăng nhập bằng email trên web, xem OTP trong Mailpit; test sai OTP 5 lần → bị khoá.
 
-### [ ] M1.2 Google OAuth
-- [ ] Next.js xử lý Google login, đổi lấy JWT của backend.
-- **Kiểm tra:** đăng nhập Google thành công trên môi trường dev.
-
-### [ ] M1.3 Catalog đọc
-- [ ] `GET /events`, `GET /events/{slug}`; trang chủ theo danh mục; trang chi tiết dùng ISR.
-- [ ] Hiển thị hạng vé, giá, trạng thái còn/hết (tạm đọc từ DB).
-- **Kiểm tra:** 3 sự kiện seed hiển thị đúng; trang chi tiết không query DB ở mỗi request (kiểm qua log).
-
 ### [ ] M1.4 Organizer tạo sự kiện
-- [ ] Đăng ký Organizer (`pending`); CRUD sự kiện, suất diễn, hạng vé; upload ảnh lên MinIO.
+- [ ] Đăng ký Organizer (`pending`); CRUD sự kiện, suất diễn (bảng organizers, organizer_members, venues, events, showtimes trong schema app); upload ảnh lên MinIO.
 - [ ] RBAC theo `organizer_members`.
 - [ ] Seed dev: 1 organizer đã duyệt, 3 sự kiện, mỗi sự kiện 1–2 suất diễn (`R__seed_app.sql`).
 - **Kiểm tra:** organizer A không sửa được sự kiện của organizer B (test).
+
+### [ ] M1.3 Catalog đọc
+- [ ] `GET /events`, `GET /events/{slug}`; trang chủ theo danh mục; trang chi tiết dùng ISR.
+- [ ] Trang chi tiết hiện sự kiện và suất diễn; khối hạng vé hiển thị trạng thái chờ, nối dữ liệu ở M2.1.
+- **Kiểm tra:** 3 sự kiện seed hiển thị đúng; trang chi tiết không query DB ở mỗi request (kiểm qua log).
 
 ### [ ] M1.5 Admin duyệt
 - [ ] Duyệt organizer và sự kiện; audit log.
@@ -113,6 +109,8 @@
 - [ ] jOOQ guard (ARCHITECTURE mục 6.3); `SoldOutException`; idempotent theo `requestId`.
 - [ ] Thêm NoCrossSchemaAccessTest khi có jOOQ codegen
 - [ ] `POST /holds`, `DELETE /holds/{id}`, `GET /showtimes/{id}/availability` (đọc Redis).
+- [ ] BTC cấu hình hạng vé (POST /org/showtimes/{id}/ticket-types) qua InventoryPort
+- [ ] Trang chi tiết sự kiện hiện hạng vé, giá, trạng thái qua GetAvailability
 - [ ] Seed dev: tổng 5 hạng vé cho các suất đã seed (`R__seed_inventory.sql`, dùng đúng UUID suất diễn của M1.4).
 - **Kiểm tra:** test Testcontainers **500 virtual thread tranh 50 vé → đúng 50 hold** (SPEC AC6); test E1, E5, E6.
 
@@ -193,6 +191,7 @@
 - [ ] M5.6 Kafka/Redpanda qua `@Externalized`
 - [ ] M5.7 Tặng vé (V3)
 - [ ] M5.8 Resale (V3)
+- [ ] M5.9 Google OAuth (V2)
 
 ---
 
@@ -214,6 +213,8 @@ _(Agent ghi vào đây khi gặp điểm không rõ hoặc cần vượt phạm 
 
 
 ## Nhật ký
+
+- 2026-12-04 · CR-001 · Cập nhật tài liệu, không đổi code.
 
 - 2026-12-04 · M1.1 · `task lint:fe`, `task test:fe` và Buf lint pass trong sandbox. `task deps`, `task gen`, `task infra:up`, `task seed`, `task lint`, `task test:unit`, `task test:integration` và `task smoke` pass ngoài sandbox, đã duyệt. Sinh lại contract không đổi. Testcontainers kiểm tra khoá sau 5 lần sai, cooldown cho cả hai loại email, TTL, OTP dùng một lần, refresh xoay vòng và thu hồi family, chữ ký JWT và `/me`. Với `task dev`, đã lấy OTP từ Mailpit, đăng nhập buyer trên Chrome, tải lại để khôi phục phiên và đăng xuất.
 

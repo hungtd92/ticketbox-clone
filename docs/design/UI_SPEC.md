@@ -176,8 +176,8 @@ Mockup: `source/Checkin.dc.html` · ảnh `screens/08-checkin.png` (khung điệ
 | SiteHeader, footer, khung trang chủ, ô trạng thái `/healthz` | `(buyer)/layout.tsx`, `(buyer)/page.tsx` | M0.5b |
 | Design tokens, `packages/ui` cơ bản (Button, Badge, Card, Field) | `packages/config`, `packages/ui` | M0.5b |
 | Trang chủ có dữ liệu, tìm kiếm | `(buyer)/page.tsx`, `(buyer)/search` | M1.3, M1.6 |
-| Chi tiết sự kiện (hiển thị) | `(buyer)/events/[slug]` | M1.3 |
-| Đăng nhập | `(auth)/login` | M1.1, M1.2 |
+| Chi tiết sự kiện (hiển thị) | `(buyer)/events/[slug]` | M1.3 (khối hạng vé: M2.1) |
+| Đăng nhập | `(auth)/login` | M1.1 |
 | Khung BTC + tạo/sửa sự kiện | `(organizer)/org/...` | M1.4 |
 | Admin duyệt | `(admin)/admin/...` | M1.5 |
 | Vé của tôi | `(buyer)/me/tickets` | M2.5 |

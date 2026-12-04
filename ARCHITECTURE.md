@@ -50,7 +50,7 @@
 | Delayed job | JobRunr (lưu trên Postgres) | Nhả hold đúng hạn |
 | Event streaming (V2) | Kafka/Redpanda qua `@Externalized` | |
 | Search | Meilisearch | Đồng bộ qua domain event |
-| Auth | Spring Security; backend cấp JWT (EdDSA/RS256) + public JWKS; Next.js lo đăng nhập Google; OTP lưu Redis | Service Go sau này verify bằng cùng JWKS |
+| Auth | Spring Security; backend cấp JWT (EdDSA/RS256) + public JWKS; OTP lưu Redis | Google OAuth: V2 qua Next.js. Service Go sau này verify bằng cùng JWKS |
 | Thanh toán | Mock gateway + VNPay sandbox (V2) | |
 | File / ảnh | MinIO (AWS SDK v2) | |
 | Email | Spring Mail + Mailpit (dev), Resend (prod) | |
@@ -230,7 +230,7 @@ RETURNING id;  -- 0 dòng trả về = hết vé
 
 | Ranh giới | Quy tắc |
 |---|---|
-| Đăng nhập | OTP email (6 số, hạn 5 phút, tối đa 5 lần thử, lưu trong Redis) hoặc Google OAuth qua Next.js |
+| Đăng nhập | OTP email (6 số, hạn 5 phút, tối đa 5 lần thử, lưu trong Redis). Google OAuth: V2 qua Next.js |
 | Token | Access JWT 15 phút + refresh token 7 ngày (httpOnly cookie, xoay vòng). Ký EdDSA/RS256, public qua JWKS |
 | Phân quyền | Role trong JWT (`buyer/organizer/staff/admin`). Quyền theo tổ chức kiểm tra qua `organizer_members` ở tầng service, **không** chỉ dựa vào role |
 | Queue token | JWT riêng, gắn `showtimeId` + `userId`, hạn 10 phút. Inventory từ chối nếu thiếu hoặc sai |
@@ -259,8 +259,8 @@ RETURNING id;  -- 0 dòng trả về = hết vé
 | 10 | MinIO | Hạ tầng | MinIO | 1 |
 | 11 | Observability | Hạ tầng | Grafana, Prometheus, Loki, Tempo | 4 |
 | 12 | k6 | Công cụ | k6 | 4 |
-| 13 | Turnstile, Google OAuth | Bên ngoài | — | 1, 4 |
-| 14 | VNPay sandbox, Resend | Bên ngoài | — | 5 |
+| 13 | Turnstile | Bên ngoài | — | 1, 4 |
+| 14 | VNPay sandbox, Resend, Google OAuth (V2) | Bên ngoài | — | 5 |
 | 15 | Kafka / Redpanda | Hạ tầng | Redpanda | 5 |
 | 16 | queue-go, inventory-go, checkin-go | Tự viết | Gin + grpc-go (+ sqlc) | 6 |
 
