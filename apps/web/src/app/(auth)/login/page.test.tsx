@@ -1,0 +1,49 @@
+import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { Providers } from "../../../components/providers";
+import LoginPage from "./page";
+
+const { post, replace } = vi.hoisted(() => ({ post: vi.fn(), replace: vi.fn() }));
+vi.mock("@ticketbox/api-client", () => ({
+  createApiClient: () => ({ POST: post }),
+}));
+vi.mock("next/navigation", () => ({ useRouter: () => ({ replace }) }));
+
+beforeEach(() => {
+  post.mockReset();
+  replace.mockReset();
+});
+afterEach(cleanup);
+
+function enterEmail(email: string) {
+  render(<Providers><LoginPage /></Providers>);
+  fireEvent.change(screen.getByLabelText("Email"), { target: { value: email } });
+  fireEvent.click(screen.getByRole("button", { name: "Gửi mã" }));
+}
+
+it("dùng retryAfterSeconds từ 429 để đếm ngược nút gửi lại", async () => {
+  post.mockResolvedValue({
+    response: { ok: false },
+    error: { code: "otp_cooldown", retryAfterSeconds: 23 },
+  });
+  enterEmail("Buyer@vehub.local");
+
+  const resend = await screen.findByRole("button", { name: "Gửi lại sau 23s" });
+  expect((resend as HTMLButtonElement).disabled).toBe(true);
+  expect(screen.getByRole("alert").textContent).toBe("Vui lòng chờ trước khi gửi lại mã.");
+  expect(post).toHaveBeenCalledWith("/api/v1/auth/otp/request", expect.objectContaining({
+    body: { email: "buyer@vehub.local" },
+  }));
+});
+
+it("hiển thị khoá OTP và chặn gửi mã trong thời gian server trả về", async () => {
+  post.mockResolvedValue({
+    response: { ok: false },
+    error: { code: "otp_locked", retryAfterSeconds: 899 },
+  });
+  enterEmail("buyer@vehub.local");
+
+  const request = await screen.findByRole("button", { name: "Gửi mã sau 899s" });
+  expect((request as HTMLButtonElement).disabled).toBe(true);
+  expect(screen.getByRole("alert").textContent).toBe("Bạn đã nhập sai quá nhiều lần. Vui lòng thử lại sau.");
+});

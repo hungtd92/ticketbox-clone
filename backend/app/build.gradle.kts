@@ -33,4 +33,5 @@ dependencies {
 
     testImplementation("org.springframework.boot:spring-boot-starter-test")
     add("integrationTestImplementation", "org.springframework.boot:spring-boot-starter-test")
+    add("integrationTestImplementation", "org.springframework.boot:spring-boot-starter-mail")
 }

@@ -16,6 +16,10 @@ public abstract class BusinessException extends RuntimeException {
         return status;
     }
 
+    public int retryAfterSeconds() {
+        return 0;
+    }
+
     public String code() {
         return code;
     }

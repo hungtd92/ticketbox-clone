@@ -7,7 +7,10 @@ const config: NextConfig = {
   experimental: { agentUpgrade: false },
   transpilePackages: ["@ticketbox/api-client", "@ticketbox/ui"],
   async rewrites() {
-    return [{ source: "/api/:path*", destination: `${apiBaseUrl}/:path*` }];
+    return [
+      { source: "/api/v1/:path*", destination: `${apiBaseUrl}/api/v1/:path*` },
+      { source: "/api/:path*", destination: `${apiBaseUrl}/:path*` },
+    ];
   },
 };
 

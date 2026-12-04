@@ -1,7 +1,10 @@
 package vn.ticketbox.platform.error;
 
+import jakarta.servlet.http.HttpServletRequest;
+import java.net.URI;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatusCode;
+import org.springframework.http.MediaType;
 import org.springframework.http.ProblemDetail;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.ExceptionHandler;
@@ -12,11 +15,21 @@ import org.springframework.web.servlet.mvc.method.annotation.ResponseEntityExcep
 @RestControllerAdvice
 public class ProblemDetailsAdvice extends ResponseEntityExceptionHandler {
     @ExceptionHandler(BusinessException.class)
-    ProblemDetail handleBusinessException(BusinessException exception) {
+    ResponseEntity<ProblemDetail> handleBusinessException(
+            BusinessException exception, HttpServletRequest request) {
         ProblemDetail problem =
                 ProblemDetail.forStatusAndDetail(exception.status(), exception.getMessage());
+        problem.setInstance(URI.create(request.getRequestURI()));
         problem.setProperty("code", exception.code());
-        return problem;
+        var response =
+                ResponseEntity.status(exception.status())
+                        .contentType(MediaType.APPLICATION_PROBLEM_JSON);
+        int retryAfter = exception.retryAfterSeconds();
+        if (retryAfter > 0) {
+            problem.setProperty("retryAfterSeconds", retryAfter);
+            response.header(HttpHeaders.RETRY_AFTER, Integer.toString(retryAfter));
+        }
+        return response.body(problem);
     }
 
     @Override

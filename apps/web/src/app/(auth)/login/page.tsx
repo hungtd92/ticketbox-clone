@@ -1,3 +1,113 @@
+"use client";
+
+import { useMutation } from "@tanstack/react-query";
+import { Button } from "@ticketbox/ui/button";
+import { Card } from "@ticketbox/ui/card";
+import { Field } from "@ticketbox/ui/field";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { useEffect, useState, type FormEvent } from "react";
+import { requestOtp, useSignIn } from "../../../lib/auth";
+import { ApiProblem } from "../../../lib/problem";
+
 export default function LoginPage() {
-  return null;
+  const router = useRouter();
+  const [email, setEmail] = useState("");
+  const [recipient, setRecipient] = useState("");
+  const [code, setCode] = useState("");
+  const [error, setError] = useState("");
+  const [retry, setRetry] = useState({ email: "", until: 0, seconds: 0 });
+  const normalized = email.trim().toLowerCase();
+  const remaining = retry.email === (recipient || normalized) ? retry.seconds : 0;
+  const signIn = useSignIn();
+
+  useEffect(() => {
+    if (retry.seconds === 0) return;
+    const timer = window.setInterval(() => {
+      const seconds = Math.max(0, Math.ceil((retry.until - Date.now()) / 1_000));
+      setRetry((current) => current.until === retry.until ? { ...current, seconds } : current);
+    }, 250);
+    return () => window.clearInterval(timer);
+  }, [retry.until, retry.seconds]);
+
+  function cooldown(address: string, seconds: number) {
+    setRetry({ email: address, until: Date.now() + seconds * 1_000, seconds });
+  }
+
+  function showError(address: string, failure: unknown) {
+    const problem = failure instanceof ApiProblem ? failure : new ApiProblem();
+    setError(problem.message);
+    if (problem.retryAfterSeconds) cooldown(address, problem.retryAfterSeconds);
+    if (problem.code === "otp_cooldown") setRecipient(address);
+  }
+
+  const send = useMutation({
+    mutationFn: requestOtp,
+    onSuccess: (_, address) => {
+      setRecipient(address);
+      setCode("");
+      cooldown(address, 60);
+    },
+    onError: (failure, address) => showError(address, failure),
+  });
+
+  const busy = send.isPending || signIn.isPending;
+
+  function sendCode() {
+    setError("");
+    send.mutate(recipient || normalized);
+  }
+
+  function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!recipient) {
+      sendCode();
+      return;
+    }
+    setError("");
+    signIn.mutate({ email: recipient, code }, {
+      onSuccess: () => router.replace("/"),
+      onError: (failure) => showError(recipient, failure),
+    });
+  }
+
+  return (
+    <main className="mx-auto w-full max-w-md px-6 py-12">
+      <Card className="p-6">
+        <Link href="/" className="inline-flex min-h-target items-center text-logo font-bold text-ink">
+          Vé<span className="text-primary">Hub</span>
+        </Link>
+        <h1 className="mb-5 text-section font-bold">Đăng nhập</h1>
+        <form className="grid gap-4" onSubmit={submit}>
+          {recipient ? (
+            <>
+              <p className="break-words text-ink-2">Nhập mã 6 số đã gửi đến <strong>{recipient}</strong>.</p>
+              <Field label="Mã xác thực" name="code" type="text" inputMode="numeric" autoComplete="one-time-code"
+                pattern="[0-9]{6}" maxLength={6} required value={code} className="tabular-nums"
+                onChange={(event) => setCode(event.target.value.replace(/[^0-9]/g, ""))} />
+            </>
+          ) : (
+            <Field label="Email" name="email" type="email" autoComplete="email" required
+              value={email} onChange={(event) => { setEmail(event.target.value); setError(""); }} />
+          )}
+          {error && <p role="alert" className="text-danger">{error}</p>}
+          <Button type="submit" disabled={busy || (!recipient && remaining > 0)}>
+            {recipient ? "Xác nhận" : remaining > 0 ? `Gửi mã sau ${remaining}s` : "Gửi mã"}
+          </Button>
+          {recipient && (
+            <div className="flex flex-wrap gap-2">
+              <Button variant="secondary" className="tabular-nums" disabled={busy || remaining > 0} onClick={sendCode}>
+                {remaining > 0 ? `Gửi lại sau ${remaining}s` : "Gửi lại"}
+              </Button>
+              <Button variant="secondary" disabled={busy} onClick={() => {
+                setRecipient("");
+                setCode("");
+                setError("");
+              }}>Đổi email</Button>
+            </div>
+          )}
+        </form>
+      </Card>
+    </main>
+  );
 }
