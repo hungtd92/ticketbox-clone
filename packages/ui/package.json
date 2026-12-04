@@ -2,7 +2,10 @@
   "name": "@ticketbox/ui",
   "private": true,
   "exports": {
-    "./button": "./src/components/button.tsx"
+    "./button": "./src/components/button.tsx",
+    "./badge": "./src/components/badge.tsx",
+    "./card": "./src/components/card.tsx",
+    "./field": "./src/components/field.tsx"
   },
   "peerDependencies": {
     "react": "^19"

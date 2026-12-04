@@ -55,6 +55,13 @@
 - [x] Layout cơ bản: header, trang chủ rỗng, trang đăng nhập rỗng.
 - **Kiểm tra:** `pnpm --filter web dev` chạy, trang chủ gọi được `/healthz`.
 
+### [x] M0.5b Nền tảng UI theo UI_SPEC
+- [x] Design tokens trong `packages/config`.
+- [x] Button, Badge, Card, Field trong `packages/ui`.
+- [x] SiteHeader, footer, khung trang chủ và ô trạng thái `/healthz` theo UI_SPEC mục 1–2 và 3.1.
+- **Kiểm tra:** `task lint:fe`, `task test:fe` pass, không có mã màu hex trong `apps/web`, so khớp header và footer với `docs/design/screens/01-trang-chu.png`.
+- **Kết quả:** Đã đối chiếu bố cục với `01-trang-chu.png` và chỉnh lề chung, hàng tìm kiếm, danh mục và footer. Font Be Vietnam Pro theo UI_SPEC. `task lint:fe` và `task test:fe` pass, không có mã màu hex trong `apps/web`.
+
 ### [ ] M0.6 Seed dữ liệu
 - [ ] Seed: 1 admin, 1 organizer (đã duyệt), 3 sự kiện, mỗi sự kiện 1–2 suất, tổng 5 hạng vé.
 - **Kiểm tra:** `task seed` chạy lại được nhiều lần (idempotent).
@@ -127,6 +134,11 @@
 - [ ] Chọn hạng vé, hiển thị giới hạn mỗi đơn, đồng hồ đếm ngược, trang kết quả poll đơn hàng.
 - **Kiểm tra:** Playwright E2E cho F1 và F2.
 
+### [ ] M2.7 Dashboard BTC có số liệu
+- [ ] Hiển thị số liệu theo suất diễn theo UI_SPEC mục 3.6: doanh thu, vé đã bán, đang giữ chỗ và còn lại.
+- [ ] Bảng bán vé theo hạng và tiến độ, cảnh báo giới hạn chỉnh sửa khi đang mở bán, bảng người mua gần đây với tên và email che bớt.
+- **Kiểm tra:** số liệu khớp suất đã chọn, tiến độ tính theo (đã bán + đang giữ)/tổng, bảng rộng cuộn ngang và thông tin người mua được che.
+
 ---
 
 ## Phase 3 — Check-in
@@ -195,6 +207,8 @@ _(Agent ghi vào đây khi gặp điểm không rõ hoặc cần vượt phạm 
 
 
 ## Nhật ký
+
+- 2026-12-04 · M0.5b · Đã đối chiếu ảnh trang chủ với bố cục và CSS của header, footer và khung trang. Lint và test frontend pass trong sandbox. `task lint`, `task test:unit` và `task gen` pass ngoài sandbox sau khi được duyệt, code sinh không đổi.
 
 _(Mỗi milestone xong ghi một dòng: ngày · milestone · tóm tắt · ghi chú.)_
 

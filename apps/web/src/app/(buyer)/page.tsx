@@ -1,6 +1,8 @@
 "use client";
 
 import { useQuery } from "@tanstack/react-query";
+import { Badge } from "@ticketbox/ui/badge";
+import { Card } from "@ticketbox/ui/card";
 import { checkBackendHealth } from "../../lib/api";
 
 export default function HomePage() {
@@ -16,5 +18,11 @@ export default function HomePage() {
       ? "Backend không khả dụng"
       : "Backend đang hoạt động";
 
-  return <p role="status">{status}</p>;
+  const variant = health.isPending ? "info" : health.isError ? "danger" : "success";
+
+  return (
+    <Card className="w-fit p-4">
+      <p role="status"><Badge variant={variant}>{status}</Badge></p>
+    </Card>
+  );
 }
