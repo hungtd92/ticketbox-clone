@@ -62,9 +62,12 @@
 - **Kiểm tra:** `task lint:fe`, `task test:fe` pass, không có mã màu hex trong `apps/web`, so khớp header và footer với `docs/design/screens/01-trang-chu.png`.
 - **Kết quả:** Đã đối chiếu bố cục với `01-trang-chu.png` và chỉnh lề chung, hàng tìm kiếm, danh mục và footer. Font Be Vietnam Pro theo UI_SPEC. `task lint:fe` và `task test:fe` pass, không có mã màu hex trong `apps/web`.
 
-### [ ] M0.6 Seed dữ liệu
-- [ ] Seed: 1 admin, 1 organizer (đã duyệt), 3 sự kiện, mỗi sự kiện 1–2 suất, tổng 5 hạng vé.
-- **Kiểm tra:** `task seed` chạy lại được nhiều lần (idempotent).
+### [x] M0.6 Cơ chế seed dữ liệu dev
+- [x] Flyway repeatable migration `R__seed_<schema>.sql` đặt trong module sở hữu schema (core → `app`, `modules/inventory` → `inventory`, ...), ở location riêng `db/seed/<schema>`; chỉ nạp khi bật profile `dev` (khai báo trong `application-dev.yml`), không chạy ở prod và test.
+- [x] Idempotent: UUID cố định + `INSERT ... ON CONFLICT DO NOTHING`. Không module nào seed schema của module khác (`AGENTS.md` mục 2, quy tắc 8).
+- [x] `task seed`: chạy Flyway migrate với profile `dev`.
+- [x] Chưa tạo bảng nghiệp vụ ở milestone này. Dữ liệu mẫu được thêm dần ở M1.1, M1.4, M2.1, M3.1 khi bảng tương ứng ra đời.
+- **Kiểm tra:** `task seed` chạy hai lần liên tiếp đều không lỗi; `task test:integration` xác nhận profile test không nạp seed.
 
 ---
 
@@ -74,6 +77,7 @@
 - [ ] `/auth/otp/request`, `/auth/otp/verify` (OTP 6 số, 5 phút, tối đa 5 lần thử, lưu Redis).
 - [ ] Cấp access JWT 15 phút + refresh 7 ngày; `/.well-known/jwks.json`.
 - [ ] Email OTP gửi qua Mailpit.
+- [ ] Seed dev: 1 admin, 1 buyer (`R__seed_app.sql`).
 - **Kiểm tra:** đăng nhập bằng email trên web, xem OTP trong Mailpit; test sai OTP 6 lần → bị khoá.
 
 ### [ ] M1.2 Google OAuth
@@ -88,6 +92,7 @@
 ### [ ] M1.4 Organizer tạo sự kiện
 - [ ] Đăng ký Organizer (`pending`); CRUD sự kiện, suất diễn, hạng vé; upload ảnh lên MinIO.
 - [ ] RBAC theo `organizer_members`.
+- [ ] Seed dev: 1 organizer đã duyệt, 3 sự kiện, mỗi sự kiện 1–2 suất diễn (`R__seed_app.sql`).
 - **Kiểm tra:** organizer A không sửa được sự kiện của organizer B (test).
 
 ### [ ] M1.5 Admin duyệt
@@ -108,6 +113,7 @@
 - [ ] jOOQ guard (ARCHITECTURE mục 6.3); `SoldOutException`; idempotent theo `requestId`.
 - [ ] Thêm NoCrossSchemaAccessTest khi có jOOQ codegen
 - [ ] `POST /holds`, `DELETE /holds/{id}`, `GET /showtimes/{id}/availability` (đọc Redis).
+- [ ] Seed dev: tổng 5 hạng vé cho các suất đã seed (`R__seed_inventory.sql`, dùng đúng UUID suất diễn của M1.4).
 - **Kiểm tra:** test Testcontainers **500 virtual thread tranh 50 vé → đúng 50 hold** (SPEC AC6); test E1, E5, E6.
 
 ### [ ] M2.2 Hết hạn hold
@@ -145,6 +151,7 @@
 
 ### [ ] M3.1 Check-in core
 - [ ] `checkin.proto`, `CheckinPort`; `GET /checkin/showtimes/{id}/manifest`, `POST /checkin/scans` (lượt sớm nhất thắng).
+- [ ] Seed dev: 1 staff thuộc organizer đã seed.
 - **Kiểm tra:** test E8 (2 máy cùng quét 1 vé).
 
 ### [ ] M3.2 PWA check-in
@@ -207,6 +214,9 @@ _(Agent ghi vào đây khi gặp điểm không rõ hoặc cần vượt phạm 
 
 
 ## Nhật ký
+
+- 2026-12-04 · M0.6 · Kiểm kê từ migration và cấu hình Flyway hiện có: `app.flyway_schema_history`, `queue.flyway_schema_history`, `inventory.flyway_schema_history`, `checkin.flyway_schema_history`. Mỗi schema chỉ có bảng lịch sử Flyway sau khi migrate, chưa có bảng nghiệp vụ để seed.
+- 2026-12-04 · M0.6 · `task infra:up` healthy. `task seed` lần đầu áp dụng bốn migration chỉ chứa chú thích, lần hai cả bốn schema đều báo đã cập nhật. `task lint`, `task test:unit`, `task test:integration` và `task gen` pass ngoài sandbox sau khi được duyệt. Testcontainers xác nhận lịch sử Flyway của profile `test` không có migration seed. Code sinh không đổi.
 
 - 2026-12-04 · M0.5b · Đã đối chiếu ảnh trang chủ với bố cục và CSS của header, footer và khung trang. Lint và test frontend pass trong sandbox. `task lint`, `task test:unit` và `task gen` pass ngoài sandbox sau khi được duyệt, code sinh không đổi.
 

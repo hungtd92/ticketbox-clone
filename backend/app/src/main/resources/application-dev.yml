@@ -8,3 +8,11 @@ spring:
   data:
     redis:
       url: ${REDIS_URL:redis://127.0.0.1:6379}
+
+ticketbox:
+  seed:
+    locations:
+      app: classpath:db/seed/app
+      queue: classpath:db/seed/queue
+      inventory: classpath:db/seed/inventory
+      checkin: classpath:db/seed/checkin

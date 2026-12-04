@@ -11,6 +11,7 @@ import org.springframework.boot.test.web.client.TestRestTemplate;
 import org.springframework.core.env.Environment;
 import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 import org.testcontainers.containers.GenericContainer;
@@ -20,6 +21,7 @@ import org.testcontainers.junit.jupiter.Testcontainers;
 import org.testcontainers.utility.DockerImageName;
 
 @Testcontainers
+@ActiveProfiles("test")
 @SpringBootTest(
         webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT,
         properties = "management.endpoint.health.show-components=always")
@@ -69,6 +71,17 @@ class BackendHealthIT {
                                     + ".flyway_schema_history WHERE success AND version = '1'",
                             String.class);
             assertThat(migrations).containsExactly("V1__initialize_schema.sql");
+        }
+    }
+
+    @Test
+    void testProfileDoesNotApplyDevSeeds() {
+        for (String schema : List.of("app", "queue", "inventory", "checkin")) {
+            var migrations =
+                    jdbc.queryForList(
+                            "SELECT script FROM " + schema + ".flyway_schema_history",
+                            String.class);
+            assertThat(migrations).doesNotContain("R__seed_" + schema + ".sql");
         }
     }
 }
