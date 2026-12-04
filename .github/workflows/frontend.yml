@@ -52,3 +52,5 @@ jobs:
         if: steps.web.outputs.exists == 'true'
       - run: task test:fe
         if: steps.web.outputs.exists == 'true'
+      - run: corepack pnpm --filter web build
+        if: steps.web.outputs.exists == 'true'

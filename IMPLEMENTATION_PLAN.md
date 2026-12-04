@@ -21,7 +21,7 @@
 - [x] `.env.example`, `.gitignore`, `README.md` ngắn.
 - **Kiểm tra:** `task infra:up` (xin duyệt chạy ngoài sandbox, hoặc người dùng tự chạy) → `task infra:ps` cho thấy các container healthy.
 
-### [~] M0.2 Backend skeleton (Gradle multi-project)
+### [x] M0.2 Backend skeleton (Gradle multi-project)
 - [x] `backend/settings.gradle.kts` với các subproject `app`, `platform`, `contracts`, `modules:queue`, `modules:inventory`, `modules:checkin`, `core`, `mock-payment`, `architecture-tests` (đúng cấu trúc trong `CODEBASE.md`).
 - [x] Spring Boot 3 + Java 21, bật virtual threads, Actuator.
 - [x] `platform`: cấu hình Redis, xử lý lỗi RFC 9457 (`@RestControllerAdvice`), logging JSON.
@@ -49,9 +49,10 @@
 - [x] GitHub Actions: `gradle test`, `buf lint`, `buf breaking`, kiểm tra code sinh không lệch, lint FE.
 - **Kiểm tra:** CI xanh trên PR đầu tiên.
 
-### [ ] M0.5 Web skeleton
-- [ ] `apps/web`: Next.js App Router, Tailwind, shadcn/ui, TanStack Query, dùng `packages/api-client`.
-- [ ] Layout cơ bản: header, trang chủ rỗng, trang đăng nhập rỗng.
+### [~] M0.5 Web skeleton
+- [x] Backend implement GET /healthz theo openapi (bổ sung còn thiếu từ M0.3).
+- [x] `apps/web`: Next.js App Router, Tailwind, shadcn/ui, TanStack Query, dùng `packages/api-client`.
+- [x] Layout cơ bản: header, trang chủ rỗng, trang đăng nhập rỗng.
 - **Kiểm tra:** `pnpm --filter web dev` chạy, trang chủ gọi được `/healthz`.
 
 ### [ ] M0.6 Seed dữ liệu
@@ -192,7 +193,6 @@ Thứ tự: Queue → Inventory → Check-in. Mỗi core lặp lại các bướ
 
 _(Agent ghi vào đây khi gặp điểm không rõ hoặc cần vượt phạm vi. Mỗi dòng: ngày · milestone · câu hỏi.)_
 
-- 2026-12-03 · M0.2 · Sandbox chặn socket nội bộ của Gradle khi chạy lint và unit test. Có thể dùng kết quả pass ngoài sandbox đã được duyệt để đáp ứng mục 5 của `AGENTS.md` không?
 
 ## Nhật ký
 
@@ -205,3 +205,7 @@ _(Mỗi milestone xong ghi một dòng: ngày · milestone · tóm tắt · ghi 
 - 2026-12-03 · M0.3 · `task deps`, `task gen`, `task lint` và `task test:unit` pass ngoài sandbox sau khi được duyệt. `task gen` chạy offline, lần chạy lại không tạo diff. Lint và kiểm tra TypeScript cùng `buf lint` pass trong sandbox. `buf breaking` chạy được với snapshot đầu tiên làm mốc.
 - 2026-12-03 · M0.4 · Kiểm tra ngược: `task test:unit` FAIL đúng tại `HotModulesIsolationTest` (inventory) và `ModulithStructureTest` khi class trong `backend/core` tham chiếu `inventory.internal`. Sau khi gỡ vi phạm, `task lint` và `task test:unit` PASS ngoài sandbox, đủ 7 ca kiểm tra kiến trúc. `buf breaking` so với `origin/main` pass và `task gen` không tạo diff. chờ CI xanh trên PR.
 - 2026-12-03 · M0.4 · Người dùng xác nhận CI xanh trên PR. Hoàn tất milestone.
+- 2026-12-04 · M0.2 · Đóng: lint + test:unit pass ngoài sandbox (đã duyệt)
+- 2026-12-04 · M0.5 · Chờ chốt đường dẫn health trước khi triển khai và chạy kiểm tra.
+- 2026-12-04 · M0.5 · Mở rộng phạm vi theo xác nhận của người dùng. Backend phục vụ trực tiếp `GET /healthz` dựa trên Actuator, giữ `/actuator/health` cho vận hành và dùng rewrite chung trên web.
+- 2026-12-04 · M0.5 · `task lint:fe` và `task test:fe` pass trong sandbox. `task lint`, `task test:unit` và `task gen` pass ngoài sandbox sau khi được duyệt, code sinh không đổi. `task smoke` pass với phiên dev ban đầu. Phiên dev khởi động lại bị trùng cổng 3000 và 8080, nên smoke lần sau vẫn dùng phiên cũ. Chờ smoke với phiên dev mới và build trên CI vì sandbox chặn Turbopack mở cổng nội bộ.

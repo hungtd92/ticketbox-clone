@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<title>Admin — Duyệt</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#F8FAFC}
+a{color:#4338CA;text-decoration:none}a:hover{color:#312E81}
+</style>
+</helmet>
+<div style="font-family: 'Be Vietnam Pro', system-ui, sans-serif; color: #111827; background: #F8FAFC; min-height: 100vh; display: flex; flex-wrap: wrap">
+  <nav aria-label="Menu quản trị" style="flex: 1 1 220px; max-width: 260px; background: #FFFFFF; border-right: 1px solid #E5E7EB; padding: 20px 14px; display: flex; flex-direction: column; gap: 4px; box-sizing: border-box">
+    <span style="font-size: 20px; font-weight: 700; padding: 0 10px 16px">Vé<span style="color: #4F46E5">Hub</span> <span style="font-size: 12px; font-weight: 500; color: #4B5563">Admin</span></span>
+    <a href="#" style="padding: 11px 12px; border-radius: 8px; color: #374151">Duyệt ban tổ chức <span style="float: right; font-size: 12px; background: #FEE2E2; color: #991B1B; padding: 1px 8px; border-radius: 999px">3</span></a>
+    <a href="#" style="padding: 11px 12px; border-radius: 8px; background: #EEF2FF; color: #3730A3; font-weight: 600">Duyệt sự kiện <span style="float: right; font-size: 12px; background: #FEE2E2; color: #991B1B; padding: 1px 8px; border-radius: 999px">5</span></a>
+    <a href="#" style="padding: 11px 12px; border-radius: 8px; color: #6B7280">Người dùng · V2</a>
+    <a href="#" style="padding: 11px 12px; border-radius: 8px; color: #374151">Audit log</a>
+  </nav>
+
+  <main style="flex: 999 1 560px; min-width: 0; padding: 24px 28px 40px; display: flex; flex-direction: column; gap: 18px; box-sizing: border-box">
+    <h1 style="margin: 0; font-size: 26px">Sự kiện chờ duyệt</h1>
+    <div style="display: flex; flex-wrap: wrap; gap: 20px; align-items: flex-start">
+      <section style="flex: 1 1 420px; min-width: 0; background: #FFFFFF; border: 1px solid #E5E7EB; border-radius: 14px; overflow: hidden">
+        <sc-for list="{{items}}" as="i" hint-placeholder-count="5">
+          <button type="button" style="width: 100%; display: flex; flex-direction: column; gap: 4px; text-align: left; padding: 14px 18px; border: 0; border-bottom: 1px solid #F1F5F9; background: {{i.bg}}; font: inherit; cursor: pointer">
+            <strong style="font-size: 15px">{{i.title}}</strong>
+            <span style="font-size: 13px; color: #4B5563">{{i.org}} · gửi {{i.sent}}</span>
+          </button>
+        </sc-for>
+      </section>
+
+      <section style="flex: 1.4 1 460px; min-width: 0; background: #FFFFFF; border: 1px solid #E5E7EB; border-radius: 14px; padding: 20px; display: flex; flex-direction: column; gap: 14px">
+        <div style="height: 160px; border-radius: 10px; background: #1E1B4B; display: flex; align-items: center; justify-content: center; color: #C7D2FE; font-size: 13px">Ảnh bìa</div>
+        <h2 style="margin: 0; font-size: 20px">[Sự kiện A]</h2>
+        <dl style="margin: 0; display: grid; grid-template-columns: 140px 1fr; gap: 8px 12px; font-size: 14px">
+          <dt style="color: #4B5563">Ban tổ chức</dt><dd style="margin: 0">[BTC 1] · đã duyệt</dd>
+          <dt style="color: #4B5563">Suất diễn</dt><dd style="margin: 0">2 suất · 20/12 và 21/12</dd>
+          <dt style="color: #4B5563">Hạng vé</dt><dd style="margin: 0">4 hạng · tổng [SỐ] vé</dd>
+          <dt style="color: #4B5563">Phòng chờ</dt><dd style="margin: 0">Bật</dd>
+        </dl>
+        <label style="display: flex; flex-direction: column; gap: 6px; font-size: 14px; font-weight: 500">Ghi chú (bắt buộc khi từ chối)<textarea rows="3" style="padding: 10px 12px; border: 1px solid #D1D5DB; border-radius: 8px; font: inherit; font-weight: 400; resize: vertical"></textarea></label>
+        <div style="display: flex; flex-wrap: wrap; gap: 10px">
+          <button type="button" style="height: 44px; padding: 0 20px; border-radius: 10px; border: 0; background: #15803D; color: #FFFFFF; font: inherit; font-weight: 600">Duyệt và công khai</button>
+          <button type="button" style="height: 44px; padding: 0 20px; border-radius: 10px; border: 1px solid #FCA5A5; background: #FFFFFF; color: #B91C1C; font: inherit; font-weight: 600">Từ chối</button>
+        </div>
+        <span style="font-size: 12px; color: #4B5563">Mọi lần duyệt hoặc từ chối được ghi vào audit log.</span>
+      </section>
+    </div>
+  </main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1280,"height":740}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const it = (title, org, sent, on) => ({ title, org, sent, bg: on ? '#EEF2FF' : '#FFFFFF' });
+    return { items: [
+      it('[Sự kiện A]', '[BTC 1]', '2 giờ trước', true),
+      it('[Sự kiện B]', '[BTC 2]', '5 giờ trước', false),
+      it('[Sự kiện C]', '[BTC 1]', 'hôm qua', false),
+      it('[Sự kiện D]', '[BTC 3]', 'hôm qua', false),
+      it('[Sự kiện E]', '[BTC 4]', '2 ngày trước', false)
+    ] };
+  }
+}
+</script>
+</body>
+</html>

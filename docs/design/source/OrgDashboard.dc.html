@@ -1,0 +1,106 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<title>Dashboard ban tổ chức</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#F8FAFC}
+a{color:#4338CA;text-decoration:none}a:hover{color:#312E81}
+</style>
+</helmet>
+<div style="font-family: 'Be Vietnam Pro', system-ui, sans-serif; color: #111827; background: #F8FAFC; min-height: 100vh; display: flex; flex-wrap: wrap">
+  <nav aria-label="Menu ban tổ chức" style="flex: 1 1 220px; max-width: 260px; background: #111827; color: #E5E7EB; padding: 20px 14px; display: flex; flex-direction: column; gap: 4px; box-sizing: border-box">
+    <a href="Main.dc.html" style="font-size: 20px; font-weight: 700; color: #FFFFFF; padding: 0 10px 16px">Vé<span style="color: #A5B4FC">Hub</span> <span style="font-size: 12px; font-weight: 500; color: #9CA3AF">BTC</span></a>
+    <a href="#" style="padding: 11px 12px; border-radius: 8px; color: #E5E7EB">Sự kiện của tôi</a>
+    <a href="#" style="padding: 11px 12px; border-radius: 8px; background: #312E81; color: #FFFFFF; font-weight: 600">Dashboard suất diễn</a>
+    <a href="#" style="padding: 11px 12px; border-radius: 8px; color: #E5E7EB">Hạng vé</a>
+    <a href="#" style="padding: 11px 12px; border-radius: 8px; color: #E5E7EB">Người mua</a>
+    <a href="#" style="padding: 11px 12px; border-radius: 8px; color: #9CA3AF">Staff check-in · V2</a>
+    <a href="#" style="padding: 11px 12px; border-radius: 8px; color: #E5E7EB">Hồ sơ BTC</a>
+  </nav>
+
+  <main style="flex: 999 1 560px; min-width: 0; padding: 24px 28px 40px; display: flex; flex-direction: column; gap: 20px; box-sizing: border-box">
+    <div style="display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px">
+      <div style="display: flex; flex-direction: column; gap: 4px">
+        <h1 style="margin: 0; font-size: 26px">[Tên sự kiện]</h1>
+        <span style="font-size: 14px; color: #4B5563">Trạng thái: <strong style="color: #15803D">Đã duyệt · Đang mở bán</strong></span>
+      </div>
+      <div style="display: flex; flex-wrap: wrap; gap: 10px">
+        <label style="display: flex; flex-direction: column; gap: 4px; font-size: 12px; color: #4B5563">Suất diễn<select style="height: 44px; padding: 0 10px; border: 1px solid #D1D5DB; border-radius: 8px; font: inherit; font-size: 14px; background: #FFFFFF"><option>Thứ Bảy, 20/12 · 19:30</option><option>Chủ Nhật, 21/12 · 19:30</option></select></label>
+        <a href="#" style="align-self: flex-end; padding: 12px 18px; border-radius: 10px; background: #4F46E5; color: #FFFFFF; font-weight: 600">+ Tạo sự kiện</a>
+      </div>
+    </div>
+
+    <section style="display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 14px">
+      <sc-for list="{{kpis}}" as="k" hint-placeholder-count="4">
+        <div style="background: #FFFFFF; border: 1px solid #E5E7EB; border-radius: 14px; padding: 18px; display: flex; flex-direction: column; gap: 6px">
+          <span style="font-size: 13px; color: #4B5563">{{k.label}}</span>
+          <strong style="font-size: 26px">{{k.value}}</strong>
+          <span style="font-size: 12px; color: #4B5563">{{k.hint}}</span>
+        </div>
+      </sc-for>
+    </section>
+
+    <section style="background: #FFFFFF; border: 1px solid #E5E7EB; border-radius: 14px; padding: 20px; display: flex; flex-direction: column; gap: 14px">
+      <div style="display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px">
+        <h2 style="margin: 0; font-size: 18px">Bán vé theo hạng</h2>
+        <span style="font-size: 13px; color: #92400E; background: #FEF3C7; padding: 4px 10px; border-radius: 999px">Đang mở bán: không giảm số lượng dưới số đã bán + đang giữ, không đổi giá</span>
+      </div>
+      <div style="overflow-x: auto">
+        <table style="width: 100%; border-collapse: collapse; font-size: 14px; min-width: 640px">
+          <thead><tr style="text-align: left; color: #4B5563; font-size: 12px; text-transform: uppercase; letter-spacing: 0.04em"><th style="padding: 10px 8px">Hạng</th><th style="padding: 10px 8px">Giá</th><th style="padding: 10px 8px">Tổng</th><th style="padding: 10px 8px">Đã bán</th><th style="padding: 10px 8px">Đang giữ</th><th style="padding: 10px 8px">Còn lại</th><th style="padding: 10px 8px; width: 160px">Tiến độ</th></tr></thead>
+          <tbody>
+            <sc-for list="{{tiers}}" as="t" hint-placeholder-count="4">
+              <tr style="border-top: 1px solid #F1F5F9">
+                <td style="padding: 12px 8px; font-weight: 600">{{t.name}}</td><td style="padding: 12px 8px">[GIÁ] đ</td><td style="padding: 12px 8px">{{t.total}}</td><td style="padding: 12px 8px">{{t.sold}}</td><td style="padding: 12px 8px">{{t.held}}</td><td style="padding: 12px 8px">{{t.left}}</td>
+                <td style="padding: 12px 8px"><div style="height: 8px; border-radius: 999px; background: #E5E7EB; overflow: hidden"><div style="height: 100%; width: {{t.pct}}; background: #4F46E5"></div></div></td>
+              </tr>
+            </sc-for>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <section style="background: #FFFFFF; border: 1px solid #E5E7EB; border-radius: 14px; padding: 20px; display: flex; flex-direction: column; gap: 12px">
+      <div style="display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px">
+        <h2 style="margin: 0; font-size: 18px">Người mua gần đây</h2>
+        <button type="button" disabled style="height: 40px; padding: 0 14px; border-radius: 8px; border: 1px solid #E5E7EB; background: #F9FAFB; font: inherit; color: #6B7280">Xuất CSV · V3</button>
+      </div>
+      <div style="overflow-x: auto">
+        <table style="width: 100%; border-collapse: collapse; font-size: 14px; min-width: 560px">
+          <thead><tr style="text-align: left; color: #4B5563; font-size: 12px; text-transform: uppercase; letter-spacing: 0.04em"><th style="padding: 10px 8px">Mã đơn</th><th style="padding: 10px 8px">Người mua</th><th style="padding: 10px 8px">Vé</th><th style="padding: 10px 8px">Tổng</th><th style="padding: 10px 8px">Trạng thái</th></tr></thead>
+          <tbody>
+            <tr style="border-top: 1px solid #F1F5F9"><td style="padding: 12px 8px">[orderId]</td><td style="padding: 12px 8px">N*** A. · n***@gmail.com</td><td style="padding: 12px 8px">2 × Hạng A</td><td style="padding: 12px 8px">[TỔNG] đ</td><td style="padding: 12px 8px; color: #15803D; font-weight: 600">Đã thanh toán</td></tr>
+            <tr style="border-top: 1px solid #F1F5F9"><td style="padding: 12px 8px">[orderId]</td><td style="padding: 12px 8px">T*** B. · t***@gmail.com</td><td style="padding: 12px 8px">1 × VIP</td><td style="padding: 12px 8px">[TỔNG] đ</td><td style="padding: 12px 8px; color: #92400E; font-weight: 600">Đang chờ thanh toán</td></tr>
+            <tr style="border-top: 1px solid #F1F5F9"><td style="padding: 12px 8px">[orderId]</td><td style="padding: 12px 8px">L*** C. · l***@gmail.com</td><td style="padding: 12px 8px">4 × Hạng B</td><td style="padding: 12px 8px">[TỔNG] đ</td><td style="padding: 12px 8px; color: #6B7280; font-weight: 600">Hết hạn</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+  </main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1280,"height":920}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const t = (name, total, sold, held) => ({ name, total, sold, held, left: total - sold - held, pct: Math.round((sold + held) / total * 100) + '%' });
+    return {
+      kpis: [
+        { label: 'Doanh thu', value: '[DOANH THU] đ', hint: 'Đơn đã thanh toán' },
+        { label: 'Vé đã bán', value: '[SỐ]', hint: 'Trên tổng [SỐ] vé' },
+        { label: 'Đang giữ chỗ', value: '[SỐ]', hint: 'Hold chưa thanh toán' },
+        { label: 'Còn lại', value: '[SỐ]', hint: 'Có thể bán' }
+      ],
+      tiers: [t('VIP', 200, 180, 12), t('Hạng A', 1500, 900, 60), t('Hạng B', 2000, 640, 35), t('Ghế khán đài', 800, 800, 0)]
+    };
+  }
+}
+</script>
+</body>
+</html>

@@ -26,9 +26,12 @@ tasks:
       - '{{.PNPM}} install'
 
   smoke:
-    desc: Kiểm tra endpoint health của backend local
+    desc: Kiểm tra health contract, Actuator và rewrite của web local
     cmds:
+      - curl --fail --silent --show-error --max-time 10 http://127.0.0.1:8080/healthz
       - curl --fail --silent --show-error --max-time 10 http://127.0.0.1:8080/actuator/health
+      - curl --fail --silent --show-error --max-time 10 http://127.0.0.1:3000/api/healthz
+      - curl --fail --silent --show-error --max-time 30 --output /dev/null http://127.0.0.1:3000/
 
   infra:up:
     desc: Khởi động hạ tầng local và đợi các dịch vụ healthy
@@ -46,13 +49,27 @@ tasks:
       - '{{.COMPOSE}} --profile "*" ps'
 
   dev:
-    desc: Khởi động hạ tầng local và backend Spring Boot
+    desc: Khởi động hạ tầng local, backend Spring Boot và Next.js
     preconditions:
       - sh: 'test -n "$POSTGRES_PASSWORD"'
         msg: Hãy đặt POSTGRES_PASSWORD trong .env hoặc trong môi trường.
     cmds:
       - task: infra:up
+      - task: dev:servers
+
+  dev:servers:
+    internal: true
+    deps: [dev:backend, dev:web]
+
+  dev:backend:
+    internal: true
+    cmds:
       - '{{.GRADLE}} :app:bootRun --args=--spring.profiles.active=dev'
+
+  dev:web:
+    internal: true
+    cmds:
+      - '{{.PNPM}} --filter web dev --hostname 127.0.0.1 --port 3000'
 
   gen:
     desc: Sinh contract Java và TypeScript bằng công cụ local

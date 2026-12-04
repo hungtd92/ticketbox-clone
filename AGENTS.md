@@ -7,6 +7,7 @@
 
 1. Đọc `IMPLEMENTATION_PLAN.md`, xác định **milestone đang làm** (`[~]`, hoặc `[ ]` đầu tiên).
 2. Đọc phần liên quan trong `SPEC.md` (chức năng, edge case, acceptance criteria) và `ARCHITECTURE.md`. Trước khi tạo file mới, tra vị trí đúng trong `CODEBASE.md`.
+   Milestone có giao diện: đọc thêm `docs/design/UI_SPEC.md` (token, component, đặc tả màn) và xem ảnh trong `docs/design/screens/`.
 3. Chỉ làm đúng phạm vi milestone đó. **Không** làm trước milestone sau, **không** thêm tính năng ngoài `SPEC.md`.
 4. Gặp điều không rõ, mâu thuẫn giữa các tài liệu, hoặc cần vượt phạm vi → dừng lại, ghi vào "Câu hỏi mở" trong `IMPLEMENTATION_PLAN.md`, báo cho người dùng.
 
@@ -80,6 +81,7 @@ Dự án chạy Codex ở chế độ `--sandbox workspace-write --ask-for-appro
 - Không log email/số điện thoại đầy đủ, token, OTP, khoá bí mật.
 - Secrets chỉ qua biến môi trường; cập nhật `.env.example` khi thêm biến mới.
 - FE: TypeScript strict, gọi API **chỉ** qua `packages/api-client`, server state dùng TanStack Query.
+- UI theo `docs/design/UI_SPEC.md`: màu, chữ, khoảng cách chỉ lấy từ design tokens trong `packages/config` (không viết mã màu hex trong component); component dùng chung đặt trong `packages/ui`. File trong `docs/design/source/` là mockup tham chiếu, **không** chép runtime của nó (`<x-dc>`, `support.js`, `{{...}}`) vào code.
 
 ## 4. Quy tắc test
 

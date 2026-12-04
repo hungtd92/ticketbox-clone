@@ -1,0 +1,12 @@
+{
+  "name": "@ticketbox/config",
+  "private": true,
+  "devDependencies": {
+    "eslint-config-next": "^16.0.0"
+  },
+  "peerDependencies": {
+    "eslint": "^9",
+    "typescript": "^5",
+    "tailwindcss": "^3.4.0"
+  }
+}
