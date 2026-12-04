@@ -46,6 +46,8 @@ jobs:
           node-version: '22'
       - uses: arduino/setup-task@v2
         if: steps.web.outputs.exists == 'true'
+        with:
+          repo-token: ${{ secrets.GITHUB_TOKEN }}
       - run: corepack pnpm install --frozen-lockfile
         if: steps.web.outputs.exists == 'true'
       - run: task lint:fe
