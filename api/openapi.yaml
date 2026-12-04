@@ -16,7 +16,185 @@ paths:
             application/problem+json:
               schema:
                 $ref: '#/components/schemas/Problem'
+  /api/v1/auth/otp/request:
+    post:
+      operationId: requestOtp
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/OtpRequest'
+      responses:
+        '202':
+          description: OTP request accepted.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OtpAccepted'
+        '429':
+          description: OTP resend cooldown (otp_cooldown) or email lock (otp_locked).
+          headers:
+            Retry-After:
+              description: Seconds until another attempt is allowed.
+              schema:
+                type: integer
+                minimum: 1
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/RetryProblem'
+        '400':
+          description: Malformed request or missing idempotency key.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+  /api/v1/auth/otp/verify:
+    post:
+      operationId: verifyOtp
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/OtpVerify'
+      responses:
+        '200':
+          description: Signed in.
+          headers:
+            Set-Cookie:
+              schema:
+                type: string
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AuthSession'
+        '401':
+          description: Incorrect or expired OTP (otp_invalid or otp_expired).
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '429':
+          description: Email locked (otp_locked).
+          headers:
+            Retry-After:
+              description: Seconds until another attempt is allowed.
+              schema:
+                type: integer
+                minimum: 1
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/RetryProblem'
+        '400':
+          description: Malformed request or missing idempotency key.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+  /api/v1/auth/refresh:
+    post:
+      operationId: refreshSession
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+        - name: refreshToken
+          in: cookie
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Session refreshed.
+          headers:
+            Set-Cookie:
+              schema:
+                type: string
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AuthSession'
+        '401':
+          description: Refresh cookie missing, expired, revoked or reused (refresh_invalid).
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '400':
+          description: Malformed request or missing idempotency key.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+  /api/v1/auth/logout:
+    post:
+      operationId: logout
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+        - name: refreshToken
+          in: cookie
+          schema:
+            type: string
+      responses:
+        '204':
+          description: Session signed out and refresh cookie cleared.
+          headers:
+            Set-Cookie:
+              schema:
+                type: string
+        '400':
+          description: Malformed request or missing idempotency key.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+  /api/v1/me:
+    get:
+      operationId: getMe
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Signed-in user.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AuthUser'
+        '401':
+          description: Bearer access token missing or invalid.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+  /.well-known/jwks.json:
+    get:
+      operationId: getJwks
+      responses:
+        '200':
+          description: Public access-token verification keys.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/JwkSet'
 components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+  parameters:
+    IdempotencyKey:
+      name: Idempotency-Key
+      in: header
+      required: true
+      schema:
+        type: string
+        minLength: 1
+        maxLength: 128
   schemas:
     Problem:
       type: object
@@ -39,3 +217,97 @@ components:
         code:
           type: string
           description: Stable Ticketbox error code.
+    RetryProblem:
+      allOf:
+        - $ref: '#/components/schemas/Problem'
+        - type: object
+          required: [code, retryAfterSeconds]
+          properties:
+            retryAfterSeconds:
+              type: integer
+              minimum: 1
+    OtpRequest:
+      type: object
+      required: [email]
+      properties:
+        email:
+          type: string
+          minLength: 1
+          maxLength: 254
+          description: Email address, normalized by trimming and lowercasing.
+    OtpVerify:
+      type: object
+      required: [email, code]
+      properties:
+        email:
+          type: string
+          minLength: 1
+          maxLength: 254
+          description: Email address, normalized by trimming and lowercasing.
+        code:
+          type: string
+          pattern: '^[0-9]{6}$'
+    OtpAccepted:
+      type: object
+      required: [message]
+      properties:
+        message:
+          type: string
+          example: OTP request accepted.
+    AuthUser:
+      type: object
+      required: [id, email, role]
+      properties:
+        id:
+          type: string
+          format: uuid
+        email:
+          type: string
+          format: email
+        name:
+          type: string
+        phone:
+          type: string
+        role:
+          type: string
+          enum: [buyer, organizer, staff, admin]
+    AuthSession:
+      type: object
+      required: [accessToken, expiresIn, user]
+      properties:
+        accessToken:
+          type: string
+        expiresIn:
+          type: integer
+          description: Access token lifetime in seconds.
+          example: 900
+        user:
+          $ref: '#/components/schemas/AuthUser'
+    JwkSet:
+      type: object
+      required: [keys]
+      properties:
+        keys:
+          type: array
+          items:
+            $ref: '#/components/schemas/Ed25519Jwk'
+    Ed25519Jwk:
+      type: object
+      required: [kty, crv, x, kid, alg, use]
+      properties:
+        kty:
+          type: string
+          example: OKP
+        crv:
+          type: string
+          example: Ed25519
+        x:
+          type: string
+        kid:
+          type: string
+        alg:
+          type: string
+          example: EdDSA
+        use:
+          type: string
+          example: sig

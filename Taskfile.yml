@@ -64,7 +64,12 @@ tasks:
   dev:backend:
     internal: true
     cmds:
-      - '{{.GRADLE}} :app:bootRun --args=--spring.profiles.active=dev'
+      - bash scripts/dev/gen-keys.sh
+      - |
+          export JWT_PRIVATE_KEY_PATH="${JWT_PRIVATE_KEY_PATH:-{{.ROOT_DIR}}/.cache/auth/jwt-private.pem}"
+          export JWT_PUBLIC_KEY_PATH="${JWT_PUBLIC_KEY_PATH:-{{.ROOT_DIR}}/.cache/auth/jwt-public.pem}"
+          export OTP_HMAC_SECRET="${OTP_HMAC_SECRET:-$(cat '{{.ROOT_DIR}}/.cache/auth/otp-hmac.key')}"
+          {{.GRADLE}} :app:bootRun --args=--spring.profiles.active=dev
 
   dev:web:
     internal: true

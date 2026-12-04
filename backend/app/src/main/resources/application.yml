@@ -13,6 +13,13 @@ spring:
       url: ${REDIS_URL}
       connect-timeout: 2s
       timeout: 2s
+  mail:
+    host: ${SMTP_HOST}
+    port: ${SMTP_PORT}
+    properties:
+      mail.smtp.connectiontimeout: 5000
+      mail.smtp.timeout: 5000
+      mail.smtp.writetimeout: 5000
   flyway:
     # SchemaMigrations runs a separate Flyway instance for each module.
     enabled: false
@@ -20,3 +27,15 @@ logging:
   structured:
     format:
       console: ecs
+ticketbox:
+  auth:
+    private-key: ${JWT_PRIVATE_KEY_PATH}
+    public-key: ${JWT_PUBLIC_KEY_PATH}
+    issuer: ${JWT_ISSUER:vehub}
+    audience: ${JWT_AUDIENCE:vehub-api}
+    otp-secret: ${OTP_HMAC_SECRET}
+    mail-from: ${OTP_MAIL_FROM:no-reply@vehub.local}
+management:
+  health:
+    mail:
+      enabled: false

@@ -1,11 +1,16 @@
+"use client";
+
 import { Button } from "@ticketbox/ui/button";
 import { Field } from "@ticketbox/ui/field";
 import Link from "next/link";
+import { useSession, useSignOut } from "../lib/auth";
 
 const categories = ["Tất cả", "Nhạc sống", "Sân khấu & kịch", "Hội thảo", "Thể thao", "Khác"];
 const navigationLink = "inline-flex min-h-target items-center rounded-control px-inset font-medium text-ink-2 hover:bg-bg focus-visible:outline-primary";
 
 export function SiteHeader() {
+  const { data: session } = useSession();
+  const signOut = useSignOut();
   return (
     <header className="border-b border-border bg-surface">
       <div className="mx-auto flex max-w-page flex-wrap items-center gap-4 px-6 py-inset">
@@ -32,9 +37,19 @@ export function SiteHeader() {
         <nav aria-label="Điều hướng chính" className="flex flex-wrap items-center gap-2 text-base">
           <Link href="/me/tickets" className={navigationLink}>Vé của tôi</Link>
           <Link href="/org/events" className={navigationLink}>Dành cho BTC</Link>
-          <Button asChild className="rounded-control text-base">
-            <Link href="/login">Đăng nhập</Link>
-          </Button>
+          {session ? (
+            <>
+              <span className="break-all px-inset text-ink">{session.user.name || session.user.email}</span>
+              <Button variant="secondary" disabled={signOut.isPending} onClick={() => signOut.mutate()}>
+                Đăng xuất
+              </Button>
+              {signOut.isError && <span role="alert" className="text-danger">Không thể đăng xuất. Vui lòng thử lại.</span>}
+            </>
+          ) : (
+            <Button asChild className="rounded-control text-base">
+              <Link href="/login">Đăng nhập</Link>
+            </Button>
+          )}
         </nav>
       </div>
       <ul aria-label="Danh mục sự kiện" className="mx-auto flex max-w-page flex-wrap gap-2 px-6 pb-3">

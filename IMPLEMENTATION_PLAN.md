@@ -73,12 +73,12 @@
 
 ## Phase 1 — Catalog + Auth
 
-### [ ] M1.1 Auth OTP + JWT
-- [ ] `/auth/otp/request`, `/auth/otp/verify` (OTP 6 số, 5 phút, tối đa 5 lần thử, lưu Redis).
-- [ ] Cấp access JWT 15 phút + refresh 7 ngày; `/.well-known/jwks.json`.
-- [ ] Email OTP gửi qua Mailpit.
-- [ ] Seed dev: 1 admin, 1 buyer (`R__seed_app.sql`).
-- **Kiểm tra:** đăng nhập bằng email trên web, xem OTP trong Mailpit; test sai OTP 6 lần → bị khoá.
+### [x] M1.1 Auth OTP + JWT
+- [x] `/auth/otp/request`, `/auth/otp/verify` (OTP 6 số, 5 phút, tối đa 5 lần thử, lưu Redis).
+- [x] Cấp access JWT 15 phút + refresh 7 ngày; `/.well-known/jwks.json`.
+- [x] Email OTP gửi qua Mailpit.
+- [x] Seed dev: 1 admin, 1 buyer (`R__seed_app.sql`).
+- **Kiểm tra:** đăng nhập bằng email trên web, xem OTP trong Mailpit; test sai OTP 5 lần → bị khoá.
 
 ### [ ] M1.2 Google OAuth
 - [ ] Next.js xử lý Google login, đổi lấy JWT của backend.
@@ -214,6 +214,10 @@ _(Agent ghi vào đây khi gặp điểm không rõ hoặc cần vượt phạm 
 
 
 ## Nhật ký
+
+- 2026-12-04 · M1.1 · `task lint:fe`, `task test:fe` và Buf lint pass trong sandbox. `task deps`, `task gen`, `task infra:up`, `task seed`, `task lint`, `task test:unit`, `task test:integration` và `task smoke` pass ngoài sandbox, đã duyệt. Sinh lại contract không đổi. Testcontainers kiểm tra khoá sau 5 lần sai, cooldown cho cả hai loại email, TTL, OTP dùng một lần, refresh xoay vòng và thu hồi family, chữ ký JWT và `/me`. Với `task dev`, đã lấy OTP từ Mailpit, đăng nhập buyer trên Chrome, tải lại để khôi phục phiên và đăng xuất.
+
+- 2026-12-04 · M1.1 · Chốt cooldown 60 giây theo email trim + lowercase, giống nhau cho mọi tài khoản. Yêu cầu được chấp nhận trả cùng nội dung 202. Cooldown và khoá sau 5 lần sai trả 429 với mã tương ứng, `Retry-After` và `retryAfterSeconds`. Khi đang khoá, không gửi OTP.
 
 - 2026-12-04 · M0.6 · Người dùng xác nhận CI xanh trên PR, gồm bản sửa token cho các action cài công cụ. Đóng milestone.
 
