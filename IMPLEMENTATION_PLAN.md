@@ -21,7 +21,7 @@
 - [x] `.env.example`, `.gitignore`, `README.md` ngắn.
 - **Kiểm tra:** `task infra:up` (xin duyệt chạy ngoài sandbox, hoặc người dùng tự chạy) → `task infra:ps` cho thấy các container healthy.
 
-### [~] M0.2 Backend skeleton (Gradle multi-project)
+### [x] M0.2 Backend skeleton (Gradle multi-project)
 - [x] `backend/settings.gradle.kts` với các subproject `app`, `platform`, `contracts`, `modules:queue`, `modules:inventory`, `modules:checkin`, `core`, `mock-payment`, `architecture-tests` (đúng cấu trúc trong `CODEBASE.md`).
 - [x] Spring Boot 3 + Java 21, bật virtual threads, Actuator.
 - [x] `platform`: cấu hình Redis, xử lý lỗi RFC 9457 (`@RestControllerAdvice`), logging JSON.
@@ -192,7 +192,6 @@ Thứ tự: Queue → Inventory → Check-in. Mỗi core lặp lại các bướ
 
 _(Agent ghi vào đây khi gặp điểm không rõ hoặc cần vượt phạm vi. Mỗi dòng: ngày · milestone · câu hỏi.)_
 
-- 2026-12-03 · M0.2 · Sandbox chặn socket nội bộ của Gradle khi chạy lint và unit test. Có thể dùng kết quả pass ngoài sandbox đã được duyệt để đáp ứng mục 5 của `AGENTS.md` không?
 
 ## Nhật ký
 
@@ -205,3 +204,4 @@ _(Mỗi milestone xong ghi một dòng: ngày · milestone · tóm tắt · ghi 
 - 2026-12-03 · M0.3 · `task deps`, `task gen`, `task lint` và `task test:unit` pass ngoài sandbox sau khi được duyệt. `task gen` chạy offline, lần chạy lại không tạo diff. Lint và kiểm tra TypeScript cùng `buf lint` pass trong sandbox. `buf breaking` chạy được với snapshot đầu tiên làm mốc.
 - 2026-12-03 · M0.4 · Kiểm tra ngược: `task test:unit` FAIL đúng tại `HotModulesIsolationTest` (inventory) và `ModulithStructureTest` khi class trong `backend/core` tham chiếu `inventory.internal`. Sau khi gỡ vi phạm, `task lint` và `task test:unit` PASS ngoài sandbox, đủ 7 ca kiểm tra kiến trúc. `buf breaking` so với `origin/main` pass và `task gen` không tạo diff. chờ CI xanh trên PR.
 - 2026-12-03 · M0.4 · Người dùng xác nhận CI xanh trên PR. Hoàn tất milestone.
+- 2026-12-04 · M0.2 · Đóng: lint + test:unit pass ngoài sandbox (đã duyệt)
