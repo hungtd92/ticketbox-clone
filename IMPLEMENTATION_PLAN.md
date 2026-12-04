@@ -49,7 +49,7 @@
 - [x] GitHub Actions: `gradle test`, `buf lint`, `buf breaking`, kiểm tra code sinh không lệch, lint FE.
 - **Kiểm tra:** CI xanh trên PR đầu tiên.
 
-### [~] M0.5 Web skeleton
+### [x] M0.5 Web skeleton
 - [x] Backend implement GET /healthz theo openapi (bổ sung còn thiếu từ M0.3).
 - [x] `apps/web`: Next.js App Router, Tailwind, shadcn/ui, TanStack Query, dùng `packages/api-client`.
 - [x] Layout cơ bản: header, trang chủ rỗng, trang đăng nhập rỗng.
@@ -209,3 +209,4 @@ _(Mỗi milestone xong ghi một dòng: ngày · milestone · tóm tắt · ghi 
 - 2026-12-04 · M0.5 · Chờ chốt đường dẫn health trước khi triển khai và chạy kiểm tra.
 - 2026-12-04 · M0.5 · Mở rộng phạm vi theo xác nhận của người dùng. Backend phục vụ trực tiếp `GET /healthz` dựa trên Actuator, giữ `/actuator/health` cho vận hành và dùng rewrite chung trên web.
 - 2026-12-04 · M0.5 · `task lint:fe` và `task test:fe` pass trong sandbox. `task lint`, `task test:unit` và `task gen` pass ngoài sandbox sau khi được duyệt, code sinh không đổi. `task smoke` pass với phiên dev ban đầu. Phiên dev khởi động lại bị trùng cổng 3000 và 8080, nên smoke lần sau vẫn dùng phiên cũ. Chờ smoke với phiên dev mới và build trên CI vì sandbox chặn Turbopack mở cổng nội bộ.
+- 2026-12-04 · M0.5 · Đóng milestone theo yêu cầu của người dùng.
