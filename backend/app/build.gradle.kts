@@ -8,6 +8,7 @@ configurations.named("integrationTestImplementation") {
 }
 
 dependencies {
+    implementation(project(":contracts"))
     implementation(project(":platform"))
     implementation(project(":core"))
     implementation(project(":modules:queue"))
@@ -22,5 +23,6 @@ dependencies {
     runtimeOnly("org.flywaydb:flyway-database-postgresql")
     runtimeOnly("org.postgresql:postgresql")
 
+    testImplementation("org.springframework.boot:spring-boot-starter-test")
     add("integrationTestImplementation", "org.springframework.boot:spring-boot-starter-test")
 }
