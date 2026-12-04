@@ -58,6 +58,10 @@ ticketbox-clone/
 ├─ docs/
 │  ├─ adr/
 │  │  └─ ADR-001-modular-monolith-and-go-extraction.md
+│  ├─ design/
+│  │  ├─ UI_SPEC.md
+│  │  ├─ source/
+│  │  └─ screens/
 │  └─ loadtest/
 │     └─ baseline.md                  # kết quả k6 Phase 4, dùng so sánh Phase 6
 │

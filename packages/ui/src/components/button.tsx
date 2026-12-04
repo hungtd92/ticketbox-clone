@@ -1,18 +1,36 @@
 import { Slot } from "@radix-ui/react-slot";
 import { clsx } from "clsx";
 import type { ComponentProps } from "react";
-import { twMerge } from "tailwind-merge";
+import { mergeClasses } from "./classes";
 
-type ButtonProps = ComponentProps<"button"> & { asChild?: boolean };
+const variants = {
+  primary: "bg-primary text-surface hover:bg-primary-ink",
+  secondary: "border border-border-strong bg-surface text-ink hover:bg-bg",
+  "danger-outline": "border border-danger bg-surface text-danger hover:bg-danger-soft",
+  success: "bg-success text-surface hover:bg-success-ink",
+};
 
-export function Button({ asChild = false, className, ...props }: ButtonProps) {
+type ButtonProps = ComponentProps<"button"> & {
+  asChild?: boolean;
+  variant?: keyof typeof variants;
+};
+
+export function Button({
+  asChild = false,
+  type,
+  variant = "primary",
+  className,
+  ...props
+}: ButtonProps) {
   const Component = asChild ? Slot : "button";
 
   return (
     <Component
-      className={twMerge(
+      type={asChild ? undefined : type ?? "button"}
+      className={mergeClasses(
         clsx(
-          "inline-flex h-9 items-center justify-center rounded-md bg-brand px-4 text-sm font-medium text-brand-foreground hover:bg-brand/90 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 disabled:pointer-events-none disabled:opacity-50",
+          "inline-flex min-h-target min-w-target items-center justify-center rounded-button px-4 font-sans text-ui font-semibold focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:cursor-not-allowed disabled:border-border disabled:bg-disabled-surface disabled:text-disabled",
+          variants[variant],
           className,
         ),
       )}
