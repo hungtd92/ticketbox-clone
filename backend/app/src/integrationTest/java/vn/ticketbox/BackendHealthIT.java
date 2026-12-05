@@ -4,11 +4,13 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import java.util.List;
+import java.util.UUID;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.web.client.TestRestTemplate;
 import org.springframework.core.env.Environment;
+import org.springframework.http.HttpMethod;
 import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.ActiveProfiles;
@@ -60,6 +62,27 @@ class BackendHealthIT {
         assertThat(components.path("redis").path("status").asText()).isEqualTo("UP");
         assertThat(environment.getProperty("spring.threads.virtual.enabled", Boolean.class))
                 .isTrue();
+    }
+
+    @Test
+    void availabilityIsPublicAndHoldMutationsRequireAuthentication() {
+        var id = UUID.randomUUID();
+        var availability =
+                http.getForEntity("/api/v1/showtimes/{id}/availability", JsonNode.class, id);
+        assertThat(availability.getStatusCode()).isEqualTo(HttpStatus.OK);
+        assertThat(availability.getHeaders().getCacheControl()).isEqualTo("public, max-age=2");
+        assertThat(availability.getBody().path("items").isEmpty()).isTrue();
+        assertThat(http.postForEntity("/api/v1/holds", null, JsonNode.class).getStatusCode())
+                .isEqualTo(HttpStatus.UNAUTHORIZED);
+        assertThat(
+                        http.exchange(
+                                        "/api/v1/holds/{id}",
+                                        HttpMethod.DELETE,
+                                        null,
+                                        JsonNode.class,
+                                        id)
+                                .getStatusCode())
+                .isEqualTo(HttpStatus.UNAUTHORIZED);
     }
 
     @Test

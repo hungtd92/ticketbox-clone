@@ -3,6 +3,69 @@ info:
   title: Ticketbox API
   version: 0.1.0
 paths:
+  /api/v1/holds:
+    post:
+      tags: [Inventory]
+      operationId: createHold
+      security: [{bearerAuth: []}]
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/CreateHoldRequest'}
+      responses:
+        '201':
+          description: Hold created or replayed
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/HoldResult'}
+        '400':
+          description: Invalid input or limit_exceeded
+          content:
+            application/problem+json:
+              schema: {$ref: '#/components/schemas/Problem'}
+        '401':
+          description: Authentication required
+        '409':
+          description: sold_out, sale_not_open, hold_active_exists or idempotency_conflict
+          content:
+            application/problem+json:
+              schema: {$ref: '#/components/schemas/Problem'}
+  /api/v1/holds/{id}:
+    delete:
+      tags: [Inventory]
+      operationId: releaseHold
+      security: [{bearerAuth: []}]
+      parameters:
+        - $ref: '#/components/parameters/ResourceId'
+      responses:
+        '204':
+          description: Hold released
+        '401':
+          description: Authentication required
+        '404':
+          description: hold_not_found
+          content:
+            application/problem+json:
+              schema: {$ref: '#/components/schemas/Problem'}
+  /api/v1/showtimes/{id}/availability:
+    get:
+      tags: [Inventory]
+      operationId: getAvailability
+      security: []
+      parameters:
+        - $ref: '#/components/parameters/ResourceId'
+      responses:
+        '200':
+          description: Ticket availability for this showtime
+          headers:
+            Cache-Control:
+              schema: {type: string, example: 'public, max-age=2'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ShowtimeAvailability'}
   /api/v1/search:
     get:
       tags: [Search]
@@ -1009,6 +1072,49 @@ components:
         minLength: 1
         maxLength: 128
   schemas:
+    HoldLine:
+      type: object
+      required: [ticketTypeId, qty]
+      properties:
+        ticketTypeId: {type: string, format: uuid}
+        qty: {type: integer, minimum: 1}
+    CreateHoldRequest:
+      type: object
+      required: [showtimeId, items]
+      properties:
+        showtimeId: {type: string, format: uuid}
+        items:
+          type: array
+          minItems: 1
+          items: {$ref: '#/components/schemas/HoldLine'}
+    HoldResult:
+      type: object
+      required: [holdId, expiresAt, items]
+      properties:
+        holdId: {type: string, format: uuid}
+        expiresAt: {type: string, format: date-time}
+        items:
+          type: array
+          items: {$ref: '#/components/schemas/HoldLine'}
+    ShowtimeAvailability:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items: {$ref: '#/components/schemas/TicketTypeAvailability'}
+    TicketTypeAvailability:
+      type: object
+      required: [ticketTypeId, name, price, remaining, maxPerOrder, saleStatus]
+      properties:
+        ticketTypeId: {type: string, format: uuid}
+        name: {type: string}
+        price: {type: integer, format: int64}
+        remaining: {type: integer, minimum: 0}
+        maxPerOrder: {type: integer, minimum: 1}
+        saleStatus:
+          type: string
+          enum: [upcoming, on_sale, ended, sold_out]
     SearchEventPage:
       type: object
       required: [items, total]

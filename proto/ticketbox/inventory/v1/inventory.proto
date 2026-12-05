@@ -5,10 +5,67 @@ package ticketbox.inventory.v1;
 option java_multiple_files = true;
 option java_package = "ticketbox.inventory.v1";
 
+import "google/protobuf/timestamp.proto";
+
 service InventoryService {
   rpc Ping(PingRequest) returns (PingResponse);
+  rpc Hold(HoldRequest) returns (HoldResponse);
+  rpc Release(ReleaseRequest) returns (ReleaseResponse);
+  rpc Confirm(ConfirmRequest) returns (ConfirmResponse);
+  rpc GetAvailability(GetAvailabilityRequest) returns (GetAvailabilityResponse);
 }
 
 message PingRequest {}
 
 message PingResponse {}
+
+message HoldItem {
+  string ticket_type_id = 1;
+  int32 qty = 2;
+}
+
+message HoldRequest {
+  string request_id = 1;
+  string user_id = 2;
+  string showtime_id = 3;
+  repeated HoldItem items = 4;
+}
+
+message HoldResponse {
+  string hold_id = 1;
+  google.protobuf.Timestamp expires_at = 2;
+  repeated HoldItem items = 3;
+}
+
+message ReleaseRequest {
+  string request_id = 1;
+  string hold_id = 2;
+  // Required for a buyer-initiated release. Internal callers may omit it.
+  string user_id = 3;
+}
+
+message ReleaseResponse {}
+
+message ConfirmRequest {
+  string request_id = 1;
+  string hold_id = 2;
+}
+
+message ConfirmResponse {}
+
+message GetAvailabilityRequest {
+  string showtime_id = 1;
+}
+
+message TicketAvailability {
+  string ticket_type_id = 1;
+  string name = 2;
+  int64 price = 3;
+  int32 remaining = 4;
+  int32 max_per_order = 5;
+  string sale_status = 6;
+}
+
+message GetAvailabilityResponse {
+  repeated TicketAvailability items = 1;
+}

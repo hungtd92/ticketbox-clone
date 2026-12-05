@@ -66,7 +66,7 @@
 - [x] Flyway repeatable migration `R__seed_<schema>.sql` đặt trong module sở hữu schema (core → `app`, `modules/inventory` → `inventory`, ...), ở location riêng `db/seed/<schema>`; chỉ nạp khi bật profile `dev` (khai báo trong `application-dev.yml`), không chạy ở prod và test.
 - [x] Idempotent: UUID cố định + `INSERT ... ON CONFLICT DO NOTHING`. Không module nào seed schema của module khác (`AGENTS.md` mục 2, quy tắc 8).
 - [x] `task seed`: chạy Flyway migrate với profile `dev`.
-- [x] Chưa tạo bảng nghiệp vụ ở milestone này. Dữ liệu mẫu được thêm dần ở M1.1, M1.4, M2.1, M3.1 khi bảng tương ứng ra đời.
+- [x] Chưa tạo bảng nghiệp vụ ở milestone này. Dữ liệu mẫu được thêm dần ở M1.1, M1.4, M2.1a, M3.1 khi bảng tương ứng ra đời.
 - **Kiểm tra:** `task seed` chạy hai lần liên tiếp đều không lỗi; `task test:integration` xác nhận profile test không nạp seed.
 
 ---
@@ -88,7 +88,7 @@
 
 ### [x] M1.3 Catalog đọc
 - [x] `GET /events`, `GET /events/{slug}`; trang chủ theo danh mục; trang chi tiết dùng ISR.
-- [x] Trang chi tiết hiện sự kiện và suất diễn; khối hạng vé hiển thị trạng thái chờ, nối dữ liệu ở M2.1.
+- [x] Trang chi tiết hiện sự kiện và suất diễn; khối hạng vé hiển thị trạng thái chờ, nối dữ liệu ở M2.1b.
 - **Kiểm tra:** 3 sự kiện seed hiển thị đúng; trang chi tiết không query DB ở mỗi request (kiểm qua log).
 
 ### [x] M1.5 Admin duyệt
@@ -97,24 +97,27 @@
 
 ### [x] M1.6 Tìm kiếm
 - [x] Đồng bộ sự kiện `published` qua domain event, tạo lại chỉ mục trong dev và qua endpoint admin có audit.
-- [x] Trang tìm kiếm có bộ lọc danh mục, thành phố, thời gian, phân trang và trạng thái tải, rỗng, lỗi. Bộ lọc Giá hiển thị ở trạng thái tắt đến M2.1.
+- [x] Trang tìm kiếm có bộ lọc danh mục, thành phố, thời gian, phân trang và trạng thái tải, rỗng, lỗi. Bộ lọc Giá hiển thị ở trạng thái tắt đến M2.1b.
 - **Kiểm tra:** tìm "nhac" ra sự kiện "Nhạc..." (không dấu vẫn ra).
 
 ---
 
 ## Phase 2 — Luồng mua vé General Admission
 
-### [ ] M2.1 Inventory core: hold
-- [ ] `inventory.proto`: `Hold`, `Release`, `Confirm`, `GetAvailability`.
-- [ ] `InventoryPort` + adapter in-process; `scripts/redis/hold.lua`, `release.lua`.
-- [ ] jOOQ guard (ARCHITECTURE mục 6.3); `SoldOutException`; idempotent theo `requestId`.
-- [ ] Thêm NoCrossSchemaAccessTest khi có jOOQ codegen
-- [ ] `POST /holds`, `DELETE /holds/{id}`, `GET /showtimes/{id}/availability` (đọc Redis).
-- [ ] BTC cấu hình hạng vé (POST /org/showtimes/{id}/ticket-types) qua InventoryPort
-- [ ] Trang chi tiết sự kiện hiện hạng vé, giá, trạng thái qua GetAvailability
-- [ ] Trang chủ và trang chi tiết hiện giá 'Từ ...', bộ lọc giá và trạng thái Hết vé qua InventoryPort.
-- [ ] Seed dev: tổng 5 hạng vé cho các suất đã seed (`R__seed_inventory.sql`, dùng đúng UUID suất diễn của M1.4).
-- **Kiểm tra:** test Testcontainers **500 virtual thread tranh 50 vé → đúng 50 hold** (SPEC AC6); test E1, E5, E6.
+### [x] M2.1a Inventory core: giữ chỗ
+- [x] `inventory.proto`: `Hold`, `Release`, `Confirm`, `GetAvailability`.
+- [x] `InventoryPort` + adapter in-process; `scripts/redis/hold.lua`, `release.lua`.
+- [x] jOOQ guard (ARCHITECTURE mục 6.3); `SoldOutException`; idempotent theo `requestId`.
+- [x] Thêm NoCrossSchemaAccessTest khi có jOOQ codegen.
+- [x] `POST /holds`, `DELETE /holds/{id}`, `GET /showtimes/{id}/availability` (đọc Redis).
+- [x] Seed dev: tổng 5 hạng vé cho các suất đã seed (`R__seed_inventory.sql`, dùng đúng UUID suất diễn của M1.4).
+- **Kiểm tra:** test Testcontainers **500 virtual thread tranh 50 vé → đúng 50 hold** (SPEC AC6), không oversell (AC7); test E1, E2, E5, E6.
+
+### [ ] M2.1b Hạng vé trong sản phẩm
+- [ ] BTC cấu hình hạng vé (`POST /org/showtimes/{id}/ticket-types`) qua InventoryPort.
+- [ ] Khoá sửa hạng vé khi đang bán (E10).
+- [ ] Trang chủ và trang chi tiết hiện giá “Từ ...”, bộ lọc giá và trạng thái Hết vé.
+- [ ] Trang chi tiết hiện bảng hạng vé, giá và trạng thái qua GetAvailability.
 
 ### [ ] M2.2 Hết hạn hold
 - [ ] JobRunr job `releaseHold` hẹn đúng `expiresAt`; idempotent.
@@ -215,6 +218,7 @@ _(Agent ghi vào đây khi gặp điểm không rõ hoặc cần vượt phạm 
 
 ## Nhật ký
 
+- 2026-12-05 · M2.1a · Buf lint và Buf breaking pass; `task lint` và `task test:unit` pass (B1), gồm NoCrossSchemaAccessTest và Spring Modulith. `task gen` chạy lại không đổi. `task infra:up`, `task seed`, `task test:integration` và `task dev` pass (B2, đã duyệt); `task smoke` pass (B1). 39 integration test pass, gồm E1, E2, E5, E6 và 500 virtual thread tranh 50 vé → đúng 50 hold, held_qty = 50, Redis = 0; truy vấn AC7 trả 0 dòng.
 - 2026-12-05 · M1.6 · `task lint:fe`, `task test:fe`, Buf lint, `task lint` và `task test:unit` pass, gồm `ApplicationModules.verify()`. `task deps` hoàn tất, `task gen` chạy lại không đổi. `task infra:up` và `task seed` pass. `task infra:ps` xác nhận Meilisearch healthy tại `127.0.0.1:7700`. Có 28 integration test pass, gồm SearchIT kiểm tra duyệt, chuẩn hoá tiếng Việt, bộ lọc, phân trang, reindex hai lần và phát lại sau khi Meilisearch khởi động lại. `task dev` và `task smoke` pass. Trên Chrome, tìm `nhac` từ header ra hai sự kiện Nhạc. Chọn Hội thảo cập nhật URL và hiện trạng thái rỗng, bộ lọc Giá tắt với nhãn M2.1.
 
 - 2026-12-05 · M1.5 · `task lint:fe`, `task test:fe`, Buf lint, `task lint` và `task test:unit` pass, gồm `ApplicationModules.verify()`. `task gen` sinh lại không đổi. `task infra:up`, `task seed`, `task test:integration`, `task dev` và `task smoke` chạy thành công. 27 bài integration pass, gồm 6 bài AdminReviewIT kiểm tra AC3, phân quyền, tranh chấp, rollback và phát lại. Kiểm tra giao diện trực quan còn bỏ ngỏ do công cụ trình duyệt không kết nối được.
