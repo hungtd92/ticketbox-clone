@@ -3,6 +3,90 @@ info:
   title: Ticketbox API
   version: 0.1.0
 paths:
+  /api/v1/events:
+    get:
+      tags: [Catalog]
+      operationId: listPublicEvents
+      security: []
+      parameters:
+        - name: category
+          in: query
+          schema: {type: string}
+        - name: city
+          in: query
+          schema: {type: string}
+        - name: when
+          in: query
+          schema: {type: string, enum: [all, weekend, month], default: all}
+        - name: cursor
+          in: query
+          schema: {type: string}
+        - name: limit
+          in: query
+          schema: {type: integer, minimum: 1, maximum: 48, default: 12}
+      responses:
+        '200':
+          description: Public catalog data.
+          headers:
+            Cache-Control:
+              schema: {type: string, example: 'public, max-age=30'}
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PublicEventPage'
+        '400':
+          description: Invalid catalog query.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+  /api/v1/events/featured:
+    get:
+      tags: [Catalog]
+      operationId: getFeaturedEvent
+      security: []
+      responses:
+        '200':
+          description: Public catalog data.
+          headers:
+            Cache-Control:
+              schema: {type: string, example: 'public, max-age=30'}
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PublicEventCard'
+        '404':
+          description: No public event found.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+  /api/v1/events/{slug}:
+    get:
+      tags: [Catalog]
+      operationId: getPublicEvent
+      security: []
+      parameters:
+        - name: slug
+          in: path
+          required: true
+          schema: {type: string}
+      responses:
+        '200':
+          description: Public catalog data.
+          headers:
+            Cache-Control:
+              schema: {type: string, example: 'public, max-age=30'}
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PublicEventDetail'
+        '404':
+          description: No public event found.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
   /healthz:
     get:
       tags: [Healthz]
@@ -677,6 +761,72 @@ components:
         minLength: 1
         maxLength: 128
   schemas:
+    PublicSaleStatus:
+      type: string
+      enum: [upcoming_sale, on_sale, sale_ended]
+    PublicEventCard:
+      type: object
+      required: [slug, title, category, city, coverUrl, nextShowtimeAt, saleStatus]
+      properties:
+        slug: {type: string}
+        title: {type: string}
+        category: {type: string}
+        city: {type: string, nullable: true}
+        coverUrl: {type: string, nullable: true}
+        nextShowtimeAt: {type: string, format: date-time, nullable: true}
+        saleStatus:
+          $ref: '#/components/schemas/PublicSaleStatus'
+        saleStartsAt: {type: string, format: date-time}
+    PublicEventPage:
+      type: object
+      required: [items, nextCursor]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/PublicEventCard'
+        nextCursor: {type: string, nullable: true}
+    PublicVenue:
+      type: object
+      required: [name, address, city]
+      properties:
+        name: {type: string}
+        address: {type: string}
+        city: {type: string}
+        lat: {type: number, format: double}
+        lng: {type: number, format: double}
+    PublicShowtime:
+      type: object
+      required: [id, venue, startsAt, endsAt, saleStartsAt, saleEndsAt, saleStatus, queueEnabled]
+      properties:
+        id: {type: string, format: uuid}
+        venue:
+          $ref: '#/components/schemas/PublicVenue'
+        startsAt: {type: string, format: date-time}
+        endsAt: {type: string, format: date-time}
+        saleStartsAt: {type: string, format: date-time}
+        saleEndsAt: {type: string, format: date-time}
+        saleStatus:
+          $ref: '#/components/schemas/PublicSaleStatus'
+        queueEnabled: {type: boolean}
+    PublicEventDetail:
+      type: object
+      required: [slug, title, category, description, coverUrl, organizerName, venue, showtimes]
+      properties:
+        slug: {type: string}
+        title: {type: string}
+        category: {type: string}
+        description: {type: string}
+        coverUrl: {type: string, nullable: true}
+        organizerName: {type: string}
+        venue:
+          nullable: true
+          allOf:
+            - $ref: '#/components/schemas/PublicVenue'
+        showtimes:
+          type: array
+          items:
+            $ref: '#/components/schemas/PublicShowtime'
     Problem:
       type: object
       description: Problem details as defined by RFC 9457.

@@ -4,6 +4,54 @@
  */
 
 export interface paths {
+    "/api/v1/events": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["listPublicEvents"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/events/featured": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["getFeaturedEvent"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/events/{slug}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["getPublicEvent"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/healthz": {
         parameters: {
             query?: never;
@@ -249,6 +297,58 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        /** @enum {string} */
+        PublicSaleStatus: "upcoming_sale" | "on_sale" | "sale_ended";
+        PublicEventCard: {
+            slug: string;
+            title: string;
+            category: string;
+            city: string | null;
+            coverUrl: string | null;
+            /** Format: date-time */
+            nextShowtimeAt: string | null;
+            saleStatus: components["schemas"]["PublicSaleStatus"];
+            /** Format: date-time */
+            saleStartsAt?: string;
+        };
+        PublicEventPage: {
+            items: components["schemas"]["PublicEventCard"][];
+            nextCursor: string | null;
+        };
+        PublicVenue: {
+            name: string;
+            address: string;
+            city: string;
+            /** Format: double */
+            lat?: number;
+            /** Format: double */
+            lng?: number;
+        };
+        PublicShowtime: {
+            /** Format: uuid */
+            id: string;
+            venue: components["schemas"]["PublicVenue"];
+            /** Format: date-time */
+            startsAt: string;
+            /** Format: date-time */
+            endsAt: string;
+            /** Format: date-time */
+            saleStartsAt: string;
+            /** Format: date-time */
+            saleEndsAt: string;
+            saleStatus: components["schemas"]["PublicSaleStatus"];
+            queueEnabled: boolean;
+        };
+        PublicEventDetail: {
+            slug: string;
+            title: string;
+            category: string;
+            description: string;
+            coverUrl: string | null;
+            organizerName: string;
+            venue: components["schemas"]["PublicVenue"] | null;
+            showtimes: components["schemas"]["PublicShowtime"][];
+        };
         /** @description Problem details as defined by RFC 9457. */
         Problem: {
             /** @description URI reference identifying the problem type. */
@@ -383,6 +483,104 @@ export interface components {
 }
 export type $defs = Record<string, never>;
 export interface operations {
+    listPublicEvents: {
+        parameters: {
+            query?: {
+                category?: string;
+                city?: string;
+                when?: "all" | "weekend" | "month";
+                cursor?: string;
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Public catalog data. */
+            200: {
+                headers: {
+                    "Cache-Control"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PublicEventPage"];
+                };
+            };
+            /** @description Invalid catalog query. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    getFeaturedEvent: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Public catalog data. */
+            200: {
+                headers: {
+                    "Cache-Control"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PublicEventCard"];
+                };
+            };
+            /** @description No public event found. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    getPublicEvent: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                slug: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Public catalog data. */
+            200: {
+                headers: {
+                    "Cache-Control"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PublicEventDetail"];
+                };
+            };
+            /** @description No public event found. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
     getHealth: {
         parameters: {
             query?: never;

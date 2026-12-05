@@ -3,14 +3,17 @@
 import { Button } from "@ticketbox/ui/button";
 import { Field } from "@ticketbox/ui/field";
 import Link from "next/link";
+import { usePathname } from "next/navigation";
+import { Suspense } from "react";
+import { CategoryChips } from "../features/catalog/catalog-filters";
 import { useSession, useSignOut } from "../lib/auth";
 
-const categories = ["Tất cả", "Nhạc sống", "Sân khấu & kịch", "Hội thảo", "Thể thao", "Khác"];
 const navigationLink = "inline-flex min-h-target items-center rounded-control px-inset font-medium text-ink-2 hover:bg-bg focus-visible:outline-primary";
 
 export function SiteHeader() {
   const { data: session } = useSession();
   const signOut = useSignOut();
+  const isHome = usePathname() === "/";
   return (
     <header className="border-b border-border bg-surface">
       <div className="mx-auto flex max-w-page flex-wrap items-center gap-4 px-6 py-inset">
@@ -52,13 +55,7 @@ export function SiteHeader() {
           )}
         </nav>
       </div>
-      <ul aria-label="Danh mục sự kiện" className="mx-auto flex max-w-page flex-wrap gap-2 px-6 pb-3">
-        {categories.map((category) => (
-          <li key={category} className="flex min-h-9 items-center rounded-full border border-border bg-surface px-inset text-ink-2">
-            {category}
-          </li>
-        ))}
-      </ul>
+      {isHome && <Suspense><CategoryChips /></Suspense>}
     </header>
   );
 }

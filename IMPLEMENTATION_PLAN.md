@@ -86,9 +86,9 @@
 - [x] Seed dev: 1 organizer đã duyệt, 3 sự kiện, mỗi sự kiện 1–2 suất diễn (`R__seed_app.sql`).
 - **Kiểm tra:** organizer A không sửa được sự kiện của organizer B (test).
 
-### [ ] M1.3 Catalog đọc
-- [ ] `GET /events`, `GET /events/{slug}`; trang chủ theo danh mục; trang chi tiết dùng ISR.
-- [ ] Trang chi tiết hiện sự kiện và suất diễn; khối hạng vé hiển thị trạng thái chờ, nối dữ liệu ở M2.1.
+### [x] M1.3 Catalog đọc
+- [x] `GET /events`, `GET /events/{slug}`; trang chủ theo danh mục; trang chi tiết dùng ISR.
+- [x] Trang chi tiết hiện sự kiện và suất diễn; khối hạng vé hiển thị trạng thái chờ, nối dữ liệu ở M2.1.
 - **Kiểm tra:** 3 sự kiện seed hiển thị đúng; trang chi tiết không query DB ở mỗi request (kiểm qua log).
 
 ### [ ] M1.5 Admin duyệt
@@ -111,6 +111,7 @@
 - [ ] `POST /holds`, `DELETE /holds/{id}`, `GET /showtimes/{id}/availability` (đọc Redis).
 - [ ] BTC cấu hình hạng vé (POST /org/showtimes/{id}/ticket-types) qua InventoryPort
 - [ ] Trang chi tiết sự kiện hiện hạng vé, giá, trạng thái qua GetAvailability
+- [ ] Trang chủ và trang chi tiết hiện giá 'Từ ...', bộ lọc giá và trạng thái Hết vé qua InventoryPort.
 - [ ] Seed dev: tổng 5 hạng vé cho các suất đã seed (`R__seed_inventory.sql`, dùng đúng UUID suất diễn của M1.4).
 - **Kiểm tra:** test Testcontainers **500 virtual thread tranh 50 vé → đúng 50 hold** (SPEC AC6); test E1, E5, E6.
 
@@ -212,6 +213,8 @@ Thứ tự: Queue → Inventory → Check-in. Mỗi core lặp lại các bướ
 _(Agent ghi vào đây khi gặp điểm không rõ hoặc cần vượt phạm vi. Mỗi dòng: ngày · milestone · câu hỏi.)_
 
 ## Nhật ký
+
+- 2026-12-05 · M1.3 · `task lint:fe`, `task test:fe` và Buf lint pass trong sandbox. `task gen` sinh lại không đổi. `task infra:up`, `task seed`, `task lint`, `task test:unit`, `task test:integration` và `task smoke` pass ngoài sandbox, đã duyệt. 21 integration test pass, gồm 4 bài PublicCatalogIT, và `ApplicationModules.verify()` pass. Với `task dev`, Chrome hiển thị đủ 3 sự kiện seed, lọc Hội thảo qua URL, mở chi tiết Đêm nhạc sống có hai suất diễn và hiện trang 404 cho slug lạ. Cache fetch chi tiết của Next.js ghi revalidate 60 giây và giữ nguyên thời điểm ghi khi chạy lại smoke trong thời hạn cache.
 
 - 2026-12-05 · M1.4 · Bỏ UID 0 để MinIO dev chạy bằng user mặc định của image Chainguard. Thư mục dữ liệu trên volume cũ không ghi được bằng user đó, nên Compose tạo volume `minio-data-nonroot` và gắn vào `/data`. `task infra:up`, `task infra:ps` và `task test:integration` pass ngoài sandbox, đã duyệt. MinIO healthy và bài upload ảnh pass.
 

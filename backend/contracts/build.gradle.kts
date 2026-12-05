@@ -17,7 +17,7 @@ dependencies {
     api(libs.grpc.stub)
     implementation("com.fasterxml.jackson.core:jackson-annotations")
     implementation("jakarta.annotation:jakarta.annotation-api")
-    implementation("jakarta.validation:jakarta.validation-api")
+    api("jakarta.validation:jakarta.validation-api")
 }
 
 openApiGenerate {
