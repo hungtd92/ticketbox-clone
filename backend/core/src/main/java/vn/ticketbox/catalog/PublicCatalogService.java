@@ -2,12 +2,8 @@ package vn.ticketbox.catalog;
 
 import java.nio.charset.StandardCharsets;
 import java.time.Clock;
-import java.time.DayOfWeek;
-import java.time.LocalDate;
 import java.time.OffsetDateTime;
-import java.time.ZoneId;
 import java.time.ZoneOffset;
-import java.time.temporal.TemporalAdjusters;
 import java.util.Base64;
 import java.util.List;
 import java.util.UUID;
@@ -24,7 +20,6 @@ import vn.ticketbox.api.model.PublicVenue;
 
 @Service
 public class PublicCatalogService {
-    private static final ZoneId VIETNAM = ZoneId.of("Asia/Ho_Chi_Minh");
     private static final OffsetDateTime UNSCHEDULED = OffsetDateTime.parse("9999-12-31T00:00:00Z");
     private final NamedParameterJdbcTemplate jdbc;
     private final Clock clock;
@@ -77,21 +72,10 @@ public class PublicCatalogService {
             showtimeFilters.append(" AND v.city = :city");
             parameters.addValue("city", city);
         }
-        var date = now.atZoneSameInstant(VIETNAM).toLocalDate();
-        switch (when) {
-            case "weekend" -> {
-                var saturday =
-                        date.getDayOfWeek() == DayOfWeek.SUNDAY
-                                ? date.minusDays(1)
-                                : date.with(TemporalAdjusters.nextOrSame(DayOfWeek.SATURDAY));
-                addWindow(showtimeFilters, parameters, saturday, saturday.plusDays(2));
-            }
-            case "month" -> {
-                var first = date.withDayOfMonth(1);
-                addWindow(showtimeFilters, parameters, first, first.plusMonths(1));
-            }
-            case "all" -> {}
-            default -> throw badQuery();
+        var window = CatalogDateWindow.from(now, when);
+        if (window != null) {
+            showtimeFilters.append(" AND st.starts_at >= :from AND st.starts_at < :to");
+            parameters.addValue("from", window.start()).addValue("to", window.end());
         }
         if (!showtimeFilters.isEmpty() || featured) {
             eventFilters.append(" AND s.starts_at IS NOT NULL");
@@ -215,14 +199,7 @@ public class PublicCatalogService {
                         showtimes));
     }
 
-    private static void addWindow(
-            StringBuilder sql, MapSqlParameterSource params, LocalDate from, LocalDate to) {
-        sql.append(" AND st.starts_at >= :from AND st.starts_at < :to");
-        params.addValue("from", from.atStartOfDay(VIETNAM).toOffsetDateTime());
-        params.addValue("to", to.atStartOfDay(VIETNAM).toOffsetDateTime());
-    }
-
-    private static PublicSaleStatus status(
+    static PublicSaleStatus status(
             OffsetDateTime now, OffsetDateTime opens, OffsetDateTime closes) {
         if (opens == null || !now.isBefore(closes)) {
             return PublicSaleStatus.SALE_ENDED;

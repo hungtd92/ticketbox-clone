@@ -125,11 +125,10 @@ class AdminReviewIT {
         String serialized =
                 jdbc.queryForObject(
                         """
-                        SELECT serialized_event FROM app.event_publication
-                        WHERE serialized_event::jsonb ->> 'sourceEventId' = ?
-                        """,
-                        String.class,
-                        source.toString());
+SELECT serialized_event FROM app.event_publication
+WHERE serialized_event::jsonb ->> 'sourceEventId' = ? AND listener_id LIKE '%AuditLog.onEventReviewed%'
+""",
+                        String.class, source.toString());
         EventReviewed eventToReplay = json.readValue(serialized, EventReviewed.class);
         transaction.executeWithoutResult(status -> publisher.publishEvent(eventToReplay));
         await().atMost(Duration.ofSeconds(5))
@@ -284,11 +283,10 @@ SELECT count(*) FROM app.event_publication WHERE serialized_event::jsonb ->> 'ta
     private int completedPublications(UUID source) {
         return jdbc.queryForObject(
                 """
-                SELECT count(*) FROM app.event_publication
-                WHERE serialized_event::jsonb ->> 'sourceEventId' = ? AND completion_date IS NOT NULL
-                """,
-                Integer.class,
-                source.toString());
+SELECT count(*) FROM app.event_publication
+WHERE serialized_event::jsonb ->> 'sourceEventId' = ? AND listener_id LIKE '%AuditLog.onEventReviewed%' AND completion_date IS NOT NULL
+""",
+                Integer.class, source.toString());
     }
 
     private int auditCount(String id) {

@@ -32,8 +32,8 @@ export function AuditPage() {
             {audit.data.items.map((entry) => <tr key={entry.id} className="border-t border-border">
               <td className="whitespace-nowrap p-3">{dateTime.format(new Date(entry.createdAt))}</td>
               <td className="p-3">{entry.actorUserId}</td>
-              <td className="whitespace-nowrap p-3">{entry.action === "approve" ? "Duyệt" : "Từ chối"}</td>
-              <td className="p-3">{entry.targetType === "event" ? "Sự kiện" : "Ban tổ chức"}<br />{entry.targetId}</td>
+              <td className="whitespace-nowrap p-3">{{ approve: "Duyệt", reject: "Từ chối", reindex: "Tạo lại chỉ mục" }[entry.action]}</td>
+              <td className="p-3">{{ event: "Sự kiện", organizer: "Ban tổ chức", search: "Tìm kiếm" }[entry.targetType]}<br />{entry.targetId}</td>
               <td className="min-w-36 whitespace-pre-wrap break-words p-3">{entry.note || "—"}</td>
             </tr>)}
             {audit.data.items.length === 0 && <tr><td colSpan={headings.length} className="p-3">Chưa có nhật ký.</td></tr>}

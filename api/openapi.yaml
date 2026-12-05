@@ -3,6 +3,46 @@ info:
   title: Ticketbox API
   version: 0.1.0
 paths:
+  /api/v1/search:
+    get:
+      tags: [Search]
+      operationId: searchEvents
+      security: []
+      parameters:
+        - name: q
+          in: query
+          schema: {type: string}
+        - name: category
+          in: query
+          schema: {type: string}
+        - name: city
+          in: query
+          schema: {type: string}
+        - name: when
+          in: query
+          schema: {type: string, enum: [all, weekend, month], default: all}
+        - name: page
+          in: query
+          schema: {type: integer, minimum: 1, default: 1}
+        - name: limit
+          in: query
+          schema: {type: integer, minimum: 1, maximum: 48, default: 12}
+      responses:
+        '200':
+          description: Matching published events and total hits.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/SearchEventPage'}
+        '400':
+          description: Invalid search query.
+          content:
+            application/problem+json:
+              schema: {$ref: '#/components/schemas/Problem'}
+        '503':
+          description: Search is unavailable (search_unavailable).
+          content:
+            application/problem+json:
+              schema: {$ref: '#/components/schemas/Problem'}
   /api/v1/events:
     get:
       tags: [Catalog]
@@ -903,6 +943,26 @@ paths:
           content:
             application/problem+json:
               schema: {$ref: '#/components/schemas/Problem'}
+  /api/v1/admin/search/reindex:
+    post:
+      tags: [SearchAdmin]
+      operationId: reindexSearch
+      security: [{bearerAuth: []}]
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+      responses:
+        '202':
+          description: Reindex accepted.
+        '401':
+          description: Authentication required.
+          content:
+            application/problem+json:
+              schema: {$ref: '#/components/schemas/Problem'}
+        '403':
+          description: Admin role required.
+          content:
+            application/problem+json:
+              schema: {$ref: '#/components/schemas/Problem'}
   /api/v1/admin/audit-logs:
     get:
       tags: [Admin]
@@ -949,6 +1009,14 @@ components:
         minLength: 1
         maxLength: 128
   schemas:
+    SearchEventPage:
+      type: object
+      required: [items, total]
+      properties:
+        items:
+          type: array
+          items: {$ref: '#/components/schemas/PublicEventCard'}
+        total: {type: integer, format: int64, minimum: 0}
     ReviewRejection:
       type: object
       description: A rejection requires 1 to 1000 characters after trimming.
@@ -985,8 +1053,8 @@ components:
       properties:
         id: {type: string, format: uuid}
         actorUserId: {type: string, format: uuid}
-        action: {type: string, enum: [approve, reject]}
-        targetType: {type: string, enum: [organizer, event]}
+        action: {type: string, enum: [approve, reject, reindex]}
+        targetType: {type: string, enum: [organizer, event, search]}
         targetId: {type: string, format: uuid}
         note: {type: string}
         createdAt: {type: string, format: date-time}

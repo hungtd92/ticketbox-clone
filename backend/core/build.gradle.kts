@@ -1,7 +1,10 @@
 dependencies {
     add("implementation", project(":platform"))
+    add("implementation", "com.fasterxml.jackson.core:jackson-databind")
     add("implementation", "software.amazon.awssdk:s3:2.31.78")
     add("implementation", libs.spring.modulith.core)
+    add("implementation", "com.meilisearch.sdk:meilisearch-java:0.22.1")
+    add("implementation", "com.squareup.okhttp3:okhttp")
     add("testImplementation", "org.springframework.boot:spring-boot-starter-test")
     add("implementation", "org.springframework.boot:spring-boot-starter-data-redis")
     add("implementation", "org.springframework.boot:spring-boot-starter-jdbc")

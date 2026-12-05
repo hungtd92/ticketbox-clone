@@ -363,7 +363,7 @@ services/inventory-go/
 | File | Nội dung |
 |---|---|
 | `Taskfile.yml` | `infra:up/down/ps` (docker compose), `dev` (infra:up + bootRun + next dev), `gen` (buf generate + openapi-generator + openapi-typescript), `lint`, `test:unit` (không cần Docker), `test:integration` (Testcontainers), `test`, `seed`, `load` |
-| `.env.example` | `DB_URL`, `REDIS_URL`, `JWT_PRIVATE_KEY_PATH`, `QR_SIGNING_KEY_PATH`, `GOOGLE_CLIENT_ID`, `TURNSTILE_SECRET`, `MOCK_PAYMENT_SECRET`, `MEILI_KEY`, `S3_*`, `SMTP_*` |
+| `.env.example` | `DB_URL`, `REDIS_URL`, `JWT_PRIVATE_KEY_PATH`, `QR_SIGNING_KEY_PATH`, `GOOGLE_CLIENT_ID`, `TURNSTILE_SECRET`, `MOCK_PAYMENT_SECRET`, `MEILI_MASTER_KEY`, `S3_*`, `SMTP_*` |
 | `backend/gradle/libs.versions.toml` | Spring Boot, Spring Modulith, jOOQ, Flyway, JobRunr, Bucket4j, protobuf, grpc, Testcontainers, ArchUnit |
 | `buf.yaml` | lint và breaking check cho `proto/`. Java sinh local bằng plugin Gradle |
 | `pnpm-workspace.yaml` | `apps/*`, `packages/*` |

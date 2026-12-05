@@ -1,0 +1,3 @@
+jobrunr:
+  background-job-server:
+    enabled: false
