@@ -95,8 +95,9 @@
 - [x] Duyệt organizer và sự kiện; audit log.
 - **Kiểm tra:** sự kiện chỉ hiện trên trang chủ sau khi duyệt (SPEC AC3).
 
-### [ ] M1.6 Tìm kiếm
-- [ ] Đồng bộ sự kiện `published` sang Meilisearch qua domain event; ô tìm kiếm + bộ lọc thành phố, ngày, giá.
+### [x] M1.6 Tìm kiếm
+- [x] Đồng bộ sự kiện `published` qua domain event, tạo lại chỉ mục trong dev và qua endpoint admin có audit.
+- [x] Trang tìm kiếm có bộ lọc danh mục, thành phố, thời gian, phân trang và trạng thái tải, rỗng, lỗi. Bộ lọc Giá hiển thị ở trạng thái tắt đến M2.1.
 - **Kiểm tra:** tìm "nhac" ra sự kiện "Nhạc..." (không dấu vẫn ra).
 
 ---
@@ -213,6 +214,8 @@ Thứ tự: Queue → Inventory → Check-in. Mỗi core lặp lại các bướ
 _(Agent ghi vào đây khi gặp điểm không rõ hoặc cần vượt phạm vi. Mỗi dòng: ngày · milestone · câu hỏi.)_
 
 ## Nhật ký
+
+- 2026-12-05 · M1.6 · `task lint:fe`, `task test:fe`, Buf lint, `task lint` và `task test:unit` pass, gồm `ApplicationModules.verify()`. `task deps` hoàn tất, `task gen` chạy lại không đổi. `task infra:up` và `task seed` pass. `task infra:ps` xác nhận Meilisearch healthy tại `127.0.0.1:7700`. Có 28 integration test pass, gồm SearchIT kiểm tra duyệt, chuẩn hoá tiếng Việt, bộ lọc, phân trang, reindex hai lần và phát lại sau khi Meilisearch khởi động lại. `task dev` và `task smoke` pass. Trên Chrome, tìm `nhac` từ header ra hai sự kiện Nhạc. Chọn Hội thảo cập nhật URL và hiện trạng thái rỗng, bộ lọc Giá tắt với nhãn M2.1.
 
 - 2026-12-05 · M1.5 · `task lint:fe`, `task test:fe`, Buf lint, `task lint` và `task test:unit` pass, gồm `ApplicationModules.verify()`. `task gen` sinh lại không đổi. `task infra:up`, `task seed`, `task test:integration`, `task dev` và `task smoke` chạy thành công. 27 bài integration pass, gồm 6 bài AdminReviewIT kiểm tra AC3, phân quyền, tranh chấp, rollback và phát lại. Kiểm tra giao diện trực quan còn bỏ ngỏ do công cụ trình duyệt không kết nối được.
 

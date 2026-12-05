@@ -80,6 +80,7 @@ class SecurityConfig {
                         routes ->
                                 routes.requestMatchers(
                                                 HttpMethod.GET,
+                                                "/api/v1/search",
                                                 "/api/v1/events",
                                                 "/api/v1/events/*")
                                         .permitAll()

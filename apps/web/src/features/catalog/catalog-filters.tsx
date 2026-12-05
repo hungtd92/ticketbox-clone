@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Badge } from "@ticketbox/ui/badge";
-import { catalogFilters, catalogHref, type CatalogFilters } from "./model";
+import { catalogFilters, catalogHref, searchHref, type CatalogFilters } from "./model";
 
 const categories = [
   { label: "Tất cả", value: undefined },
@@ -38,15 +38,32 @@ export function CategoryChips() {
   );
 }
 
-export function CatalogFiltersBar({ filters }: { filters: CatalogFilters }) {
+export function CatalogFiltersBar({ filters, searchTerm }: { filters: CatalogFilters; searchTerm?: string }) {
   const router = useRouter();
   const availableCities = filters.city && !cities.includes(filters.city) ? [...cities, filters.city] : cities;
+  const availableCategories = categories.some(({ value }) => value === filters.category)
+    ? categories
+    : [...categories, { label: filters.category ?? "", value: filters.category }];
+  function update(next: CatalogFilters) {
+    router.push(searchTerm === undefined ? catalogHref(next) : searchHref(searchTerm, next));
+  }
+
   return (
-    <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
+    <div className={`grid grid-cols-2 gap-2 ${searchTerm === undefined ? "sm:grid-cols-3" : "sm:grid-cols-4"}`}>
+      {searchTerm !== undefined && (
+        <label className="grid gap-1 text-caption text-muted">
+          Danh mục
+          <select className={select} value={filters.category ?? ""} onChange={(event) => {
+            update({ ...filters, category: event.target.value || undefined });
+          }}>
+            {availableCategories.map(({ label, value }) => <option key={label} value={value ?? ""}>{label}</option>)}
+          </select>
+        </label>
+      )}
       <label className="grid gap-1 text-caption text-muted">
         Thành phố
         <select className={select} value={filters.city ?? ""} onChange={(event) => {
-          router.push(catalogHref({ ...filters, city: event.target.value || undefined }));
+          update({ ...filters, city: event.target.value || undefined });
         }}>
           <option value="">Tất cả</option>
           {availableCities.map((city) => <option key={city}>{city}</option>)}
@@ -56,7 +73,7 @@ export function CatalogFiltersBar({ filters }: { filters: CatalogFilters }) {
         Thời gian
         <select className={select} value={filters.when ?? "all"} onChange={(event) => {
           const when = event.target.value;
-          router.push(catalogHref({ ...filters, when: when === "weekend" || when === "month" ? when : undefined }));
+          update({ ...filters, when: when === "weekend" || when === "month" ? when : undefined });
         }}>
           <option value="all">Mọi lúc</option>
           <option value="weekend">Cuối tuần này</option>

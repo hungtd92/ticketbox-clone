@@ -1,13 +1,11 @@
 package vn.ticketbox.catalog;
 
 import java.nio.charset.StandardCharsets;
-import java.text.Normalizer;
 import java.time.Instant;
 import java.time.OffsetDateTime;
 import java.time.temporal.ChronoUnit;
 import java.util.Arrays;
 import java.util.List;
-import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
 import java.util.UUID;
@@ -398,9 +396,7 @@ ON CONFLICT (name, address, city) DO UPDATE SET name = EXCLUDED.name RETURNING i
 
     private static String slug(String title) {
         String slug =
-                Normalizer.normalize(title.toLowerCase(Locale.ROOT), Normalizer.Form.NFD)
-                        .replace('đ', 'd')
-                        .replaceAll("\\p{M}+", "")
+                VietnameseText.normalize(title)
                         .replaceAll("[^a-z0-9]+", "-")
                         .replaceAll("^-|-$", "");
         return switch (slug) {

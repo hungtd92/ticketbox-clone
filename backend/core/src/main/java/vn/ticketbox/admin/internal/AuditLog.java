@@ -10,6 +10,7 @@ import org.springframework.stereotype.Component;
 import vn.ticketbox.api.model.AdminAuditEntry;
 import vn.ticketbox.api.model.AdminAuditPage;
 import vn.ticketbox.catalog.EventReviewed;
+import vn.ticketbox.catalog.SearchReindexRequested;
 import vn.ticketbox.organizer.OrganizerReviewed;
 import vn.ticketbox.platform.id.UuidV7;
 
@@ -42,6 +43,18 @@ public class AuditLog {
                 "organizer",
                 event.targetId(),
                 event.note(),
+                event.occurredAt());
+    }
+
+    @ApplicationModuleListener
+    public void onSearchReindexRequested(SearchReindexRequested event) {
+        append(
+                event.sourceEventId(),
+                event.actorUserId(),
+                "reindex",
+                "search",
+                event.sourceEventId(),
+                null,
                 event.occurredAt());
     }
 

@@ -36,7 +36,14 @@ logging:
   structured:
     format:
       console: ecs
+jobrunr:
+  background-job-server:
+    enabled: true
+    poll-interval-in-seconds: 5
 ticketbox:
+  search:
+    url: ${MEILI_URL:http://127.0.0.1:7700}
+    key: ${MEILI_MASTER_KEY:}
   auth:
     private-key: ${JWT_PRIVATE_KEY_PATH}
     public-key: ${JWT_PUBLIC_KEY_PATH}

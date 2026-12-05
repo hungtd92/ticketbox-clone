@@ -19,12 +19,22 @@ export function catalogFilters(category: unknown, city: unknown, when: unknown):
 }
 
 export function catalogHref(filters: CatalogFilters) {
+  return href("/", filters, new URLSearchParams());
+}
+
+export function searchHref(q: string, filters: CatalogFilters, page = 1) {
   const params = new URLSearchParams();
+  if (q) params.set("q", q);
+  if (page > 1) params.set("page", String(page));
+  return href("/search", filters, params);
+}
+
+function href(path: string, filters: CatalogFilters, params: URLSearchParams) {
   if (filters.category) params.set("category", filters.category);
   if (filters.city) params.set("city", filters.city);
   if (filters.when) params.set("when", filters.when);
   const query = params.toString();
-  return query ? `/?${query}` : "/";
+  return query ? `${path}?${query}` : path;
 }
 
 const vietnam = { timeZone: "Asia/Ho_Chi_Minh" };
