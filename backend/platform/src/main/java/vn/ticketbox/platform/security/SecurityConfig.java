@@ -93,6 +93,8 @@ class SecurityConfig {
                                                 "/api/v1/auth/logout",
                                                 "/error")
                                         .permitAll()
+                                        .requestMatchers("/api/v1/admin/**")
+                                        .hasRole("admin")
                                         .anyRequest()
                                         .authenticated())
                 .exceptionHandling(errors -> errors.authenticationEntryPoint(unauthorized))

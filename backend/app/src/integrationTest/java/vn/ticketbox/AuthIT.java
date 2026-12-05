@@ -141,6 +141,12 @@ class AuthIT {
     void otpIsSingleUseAndCreatesBuyer() throws Exception {
         String email = email();
         String code = requestCode(email);
+        assertThat(
+                        jdbc.queryForObject(
+                                "SELECT count(*) FROM app.event_publication WHERE event_type = ?",
+                                Integer.class,
+                                "vn.ticketbox.auth.OtpRequested"))
+                .isZero();
         var session = verify(email, code);
         assertThat(session.getStatusCode().value()).isEqualTo(200);
         assertThat(session.getBody().at("/user/role").asText()).isEqualTo("buyer");

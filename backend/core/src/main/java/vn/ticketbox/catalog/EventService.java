@@ -2,6 +2,7 @@ package vn.ticketbox.catalog;
 
 import java.nio.charset.StandardCharsets;
 import java.text.Normalizer;
+import java.time.Instant;
 import java.time.OffsetDateTime;
 import java.time.temporal.ChronoUnit;
 import java.util.Arrays;
@@ -10,6 +11,7 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
 import java.util.UUID;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.RowMapper;
 import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
@@ -38,7 +40,8 @@ public class EventService {
                                     row.getObject("id", UUID.class),
                                     row.getString("slug"),
                                     OrgEvent.StatusEnum.fromValue(row.getString("status")))
-                            .coverUrl(row.getString("cover_url"));
+                            .coverUrl(row.getString("cover_url"))
+                            .reviewNote(row.getString("review_note"));
 
     private static final String SHOWTIMES =
             """
@@ -63,9 +66,78 @@ public class EventService {
     private final NamedParameterJdbcTemplate jdbc;
     private final CoverStorage covers;
 
-    EventService(NamedParameterJdbcTemplate jdbc, CoverStorage covers) {
+    private final ApplicationEventPublisher events;
+
+    EventService(
+            NamedParameterJdbcTemplate jdbc,
+            CoverStorage covers,
+            ApplicationEventPublisher events) {
         this.jdbc = jdbc;
         this.covers = covers;
+        this.events = events;
+    }
+
+    public record ReviewItem(UUID id, String title, UUID organizerId, OffsetDateTime submittedAt) {}
+
+    public record ReviewDetail(OrgEvent event, UUID organizerId, List<OrgShowtime> showtimes) {}
+
+    public List<ReviewItem> awaitingReview() {
+        return jdbc.getJdbcTemplate()
+                .query(
+                        "SELECT id, title, organizer_id, submitted_at FROM app.events WHERE status"
+                                + " = 'review' ORDER BY submitted_at, id",
+                        (row, index) ->
+                                new ReviewItem(
+                                        row.getObject("id", UUID.class),
+                                        row.getString("title"),
+                                        row.getObject("organizer_id", UUID.class),
+                                        row.getObject("submitted_at", OffsetDateTime.class)));
+    }
+
+    @Transactional(readOnly = true)
+    public ReviewDetail reviewDetail(UUID id) {
+        var event =
+                jdbc
+                        .getJdbcTemplate()
+                        .query(
+                                "SELECT * FROM app.events WHERE id = ?",
+                                (row, index) ->
+                                        new ReviewDetail(
+                                                EVENT.mapRow(row, index),
+                                                row.getObject("organizer_id", UUID.class),
+                                                List.of()),
+                                id)
+                        .stream()
+                        .findFirst()
+                        .orElseThrow(EventService::notFound);
+        return new ReviewDetail(event.event(), event.organizerId(), eventShowtimes(id));
+    }
+
+    @Transactional
+    public void review(UUID id, UUID actor, String rejectionNote) {
+        boolean approve = rejectionNote == null;
+        int changed =
+                jdbc.getJdbcTemplate()
+                        .update(
+                                "UPDATE app.events SET status = ?, review_note = ? WHERE id = ? AND"
+                                        + " status = 'review'",
+                                approve ? "published" : "draft",
+                                rejectionNote,
+                                id);
+        if (changed != 1) {
+            throw new CatalogException(
+                    HttpStatus.CONFLICT,
+                    "invalid_state_transition",
+                    "The event must be awaiting review.");
+        }
+        events.publishEvent(
+                new EventReviewed(
+                        UuidV7.next(),
+                        id,
+                        approve ? "approve" : "reject",
+                        actor,
+                        rejectionNote,
+                        Instant.now()));
     }
 
     public List<OrgEvent> list(List<UUID> scope) {
@@ -140,7 +212,8 @@ ON CONFLICT (slug) DO NOTHING RETURNING *
         requireDraft(scope, id);
         return jdbc.getJdbcTemplate()
                 .queryForObject(
-                        "UPDATE app.events SET status = 'review' WHERE id = ? RETURNING *",
+                        "UPDATE app.events SET status = 'review', submitted_at = now(), review_note"
+                                + " = NULL WHERE id = ? RETURNING *",
                         EVENT,
                         id);
     }
@@ -148,6 +221,10 @@ ON CONFLICT (slug) DO NOTHING RETURNING *
     @Transactional(readOnly = true)
     public List<OrgShowtime> showtimes(List<UUID> scope, UUID event) {
         get(scope, event);
+        return eventShowtimes(event);
+    }
+
+    private List<OrgShowtime> eventShowtimes(UUID event) {
         return jdbc.getJdbcTemplate()
                 .query(
                         SHOWTIMES + "WHERE s.event_id = ? ORDER BY s.starts_at, s.id",
