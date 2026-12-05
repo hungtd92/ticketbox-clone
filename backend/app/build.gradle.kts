@@ -7,6 +7,12 @@ configurations.named("integrationTestImplementation") {
     extendsFrom(configurations.implementation.get())
 }
 
+tasks.named<Test>("integrationTest") {
+    val composeFile = rootProject.layout.projectDirectory.file("../infra/docker-compose.yml")
+    inputs.file(composeFile)
+    systemProperty("ticketbox.compose.file", composeFile.asFile.absolutePath)
+}
+
 tasks.register<JavaExec>("seed") {
     description = "Runs the Flyway migrations with the dev profile."
     classpath = sourceSets.main.get().runtimeClasspath

@@ -30,6 +30,7 @@ openApiGenerate {
     configOptions.set(
         mapOf(
             "interfaceOnly" to "true",
+            "useTags" to "true",
             "skipDefaultInterface" to "true",
             "useSpringBoot3" to "true",
             "sourceFolder" to ".",

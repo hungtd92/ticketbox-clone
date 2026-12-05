@@ -15,7 +15,7 @@ Từ terminal khác, chạy `curl -fsS http://127.0.0.1:8080/actuator/health` đ
 
 PostgreSQL dùng cổng `5432`, Redis dùng `6379`, Mailpit nhận SMTP tại `127.0.0.1:1025` và có giao diện tại <http://127.0.0.1:8025>. Các cổng chỉ mở trên loopback.
 
-Meilisearch (`7700`) và MinIO (API `9000`, console `9001`) bật theo profile. Dùng `COMPOSE_PROFILES=search,storage task infra:up` để bật cả hai, hoặc đặt `COMPOSE_PROFILES` trong `.env` để bật cho mọi lệnh `task`.
+MinIO khởi động cùng hạ tầng dev (API `9000`, console `9001`) và tự tạo bucket ảnh sự kiện theo `S3_BUCKET`. Meilisearch (`7700`) dùng profile `search`, bật bằng `COMPOSE_PROFILES=search task infra:up` hoặc đặt `COMPOSE_PROFILES=search` trong `.env`.
 
 `task lint` kiểm tra cấu hình Compose và định dạng Java. `task test:unit` chạy không cần Docker. `task test:integration` dùng Testcontainers để chạy với PostgreSQL và Redis riêng. `task gen` báo trạng thái chờ contract ở M0.3.
 

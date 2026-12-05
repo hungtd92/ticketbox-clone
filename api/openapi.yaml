@@ -5,6 +5,7 @@ info:
 paths:
   /healthz:
     get:
+      tags: [Healthz]
       operationId: getHealth
       summary: Check API health
       responses:
@@ -18,6 +19,7 @@ paths:
                 $ref: '#/components/schemas/Problem'
   /api/v1/auth/otp/request:
     post:
+      tags: [Api]
       operationId: requestOtp
       parameters:
         - $ref: '#/components/parameters/IdempotencyKey'
@@ -54,6 +56,7 @@ paths:
                 $ref: '#/components/schemas/Problem'
   /api/v1/auth/otp/verify:
     post:
+      tags: [Api]
       operationId: verifyOtp
       parameters:
         - $ref: '#/components/parameters/IdempotencyKey'
@@ -100,6 +103,7 @@ paths:
                 $ref: '#/components/schemas/Problem'
   /api/v1/auth/refresh:
     post:
+      tags: [Api]
       operationId: refreshSession
       parameters:
         - $ref: '#/components/parameters/IdempotencyKey'
@@ -132,6 +136,7 @@ paths:
                 $ref: '#/components/schemas/Problem'
   /api/v1/auth/logout:
     post:
+      tags: [Api]
       operationId: logout
       parameters:
         - $ref: '#/components/parameters/IdempotencyKey'
@@ -154,6 +159,7 @@ paths:
                 $ref: '#/components/schemas/Problem'
   /api/v1/me:
     get:
+      tags: [Api]
       operationId: getMe
       security:
         - bearerAuth: []
@@ -172,6 +178,7 @@ paths:
                 $ref: '#/components/schemas/Problem'
   /.well-known/jwks.json:
     get:
+      tags: [WellKnown]
       operationId: getJwks
       responses:
         '200':
@@ -180,6 +187,473 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/JwkSet'
+  /api/v1/org/organizers:
+    post:
+      tags: [Organizer]
+      operationId: registerOrganizer
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/OrganizerInput'
+      responses:
+        '201':
+          description: Success.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Organizer'
+        '400':
+          description: Malformed request.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '401':
+          description: Authentication required.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+  /api/v1/org/organizers/me:
+    get:
+      tags: [Organizer]
+      operationId: getOrganizer
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Success.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Organizer'
+        '401':
+          description: Authentication required.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '404':
+          description: Resource unavailable to the caller.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+  /api/v1/org/events:
+    get:
+      tags: [Organizer]
+      operationId: listOrgEvents
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Success.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/OrgEvent'
+        '401':
+          description: Authentication required.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+    post:
+      tags: [Organizer]
+      operationId: createOrgEvent
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/OrgEventInput'
+      responses:
+        '201':
+          description: Success.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OrgEvent'
+        '400':
+          description: Malformed request.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '401':
+          description: Authentication required.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '403':
+          description: organizer_not_approved.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+  /api/v1/org/events/{id}:
+    get:
+      tags: [Organizer]
+      operationId: getOrgEvent
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/ResourceId'
+      responses:
+        '200':
+          description: Success.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OrgEvent'
+        '401':
+          description: Authentication required.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '404':
+          description: Resource unavailable to the caller.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+    patch:
+      tags: [Organizer]
+      operationId: updateOrgEvent
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/ResourceId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/OrgEventPatch'
+      responses:
+        '200':
+          description: Success.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OrgEvent'
+        '400':
+          description: Malformed request.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '401':
+          description: Authentication required.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '404':
+          description: Resource unavailable to the caller.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '409':
+          description: event_not_editable.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+    delete:
+      tags: [Organizer]
+      operationId: deleteOrgEvent
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/ResourceId'
+      responses:
+        '204':
+          description: Success.
+        '400':
+          description: Malformed request.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '401':
+          description: Authentication required.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '404':
+          description: Resource unavailable to the caller.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '409':
+          description: event_not_editable.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+  /api/v1/org/events/{id}/submit:
+    post:
+      tags: [Organizer]
+      operationId: submitOrgEvent
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/ResourceId'
+        - $ref: '#/components/parameters/IdempotencyKey'
+      responses:
+        '200':
+          description: Success.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OrgEvent'
+        '400':
+          description: Malformed request.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '401':
+          description: Authentication required.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '404':
+          description: Resource unavailable to the caller.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '409':
+          description: event_not_editable.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+  /api/v1/org/events/{id}/showtimes:
+    get:
+      tags: [Organizer]
+      operationId: listOrgShowtimes
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/ResourceId'
+      responses:
+        '200':
+          description: Success.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/OrgShowtime'
+        '401':
+          description: Authentication required.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '404':
+          description: Resource unavailable to the caller.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+    post:
+      tags: [Organizer]
+      operationId: createOrgShowtime
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/ResourceId'
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/OrgShowtimeInput'
+      responses:
+        '201':
+          description: Success.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OrgShowtime'
+        '400':
+          description: Malformed request or invalid_schedule.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '401':
+          description: Authentication required.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '404':
+          description: Resource unavailable to the caller.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '409':
+          description: event_not_editable.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+  /api/v1/org/showtimes/{id}:
+    patch:
+      tags: [Organizer]
+      operationId: updateOrgShowtime
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/ResourceId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/OrgShowtimePatch'
+      responses:
+        '200':
+          description: Success.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OrgShowtime'
+        '400':
+          description: Malformed request or invalid_schedule.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '401':
+          description: Authentication required.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '404':
+          description: Resource unavailable to the caller.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '409':
+          description: event_not_editable.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+    delete:
+      tags: [Organizer]
+      operationId: deleteOrgShowtime
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/ResourceId'
+      responses:
+        '204':
+          description: Success.
+        '400':
+          description: Malformed request.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '401':
+          description: Authentication required.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '404':
+          description: Resource unavailable to the caller.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '409':
+          description: event_not_editable.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+  /api/v1/org/events/{id}/cover:
+    post:
+      tags: [Organizer]
+      operationId: uploadOrgCover
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/ResourceId'
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [file]
+              properties:
+                file:
+                  type: string
+                  format: binary
+                  description: JPEG, PNG or WebP, at most 5 MiB.
+      responses:
+        '200':
+          description: Success.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OrgEvent'
+        '400':
+          description: Malformed request or upload_invalid.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '401':
+          description: Authentication required.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '404':
+          description: Resource unavailable to the caller.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '409':
+          description: event_not_editable.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
 components:
   securitySchemes:
     bearerAuth:
@@ -187,6 +661,13 @@ components:
       scheme: bearer
       bearerFormat: JWT
   parameters:
+    ResourceId:
+      name: id
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
     IdempotencyKey:
       name: Idempotency-Key
       in: header
@@ -311,3 +792,106 @@ components:
         use:
           type: string
           example: sig
+
+    OrganizerInput:
+      type: object
+      required: [name]
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 200
+    Organizer:
+      allOf:
+        - $ref: '#/components/schemas/OrganizerInput'
+        - type: object
+          required: [id, status]
+          properties:
+            id:
+              type: string
+              format: uuid
+            status:
+              type: string
+              enum: [pending, approved, suspended]
+    OrgEventInput:
+      type: object
+      required: [title, category, description]
+      properties: &orgEventProperties
+        title:
+          type: string
+          minLength: 1
+          maxLength: 200
+        category:
+          type: string
+          minLength: 1
+          maxLength: 80
+        description:
+          type: string
+          maxLength: 10000
+    OrgEventPatch:
+      type: object
+      properties: *orgEventProperties
+    OrgEvent:
+      allOf:
+        - $ref: '#/components/schemas/OrgEventInput'
+        - type: object
+          required: [id, slug, status]
+          properties:
+            id:
+              type: string
+              format: uuid
+            slug:
+              type: string
+            status:
+              type: string
+              enum: [draft, review, published, cancelled]
+            coverUrl:
+              type: string
+    OrgVenue:
+      type: object
+      required: [name, address, city]
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 200
+        address:
+          type: string
+          minLength: 1
+          maxLength: 300
+        city:
+          type: string
+          minLength: 1
+          maxLength: 120
+    OrgShowtimeInput:
+      type: object
+      required: [venue, startsAt, endsAt, saleStartsAt, saleEndsAt, queueEnabled]
+      properties: &orgShowtimeProperties
+        venue:
+          $ref: '#/components/schemas/OrgVenue'
+        startsAt:
+          type: string
+          format: date-time
+        endsAt:
+          type: string
+          format: date-time
+        saleStartsAt:
+          type: string
+          format: date-time
+        saleEndsAt:
+          type: string
+          format: date-time
+        queueEnabled:
+          type: boolean
+    OrgShowtimePatch:
+      type: object
+      properties: *orgShowtimeProperties
+    OrgShowtime:
+      allOf:
+        - $ref: '#/components/schemas/OrgShowtimeInput'
+        - type: object
+          required: [id]
+          properties:
+            id:
+              type: string
+              format: uuid

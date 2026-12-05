@@ -1,4 +1,9 @@
 const messages: Record<string, string> = {
+  http_404: "Không tìm thấy nội dung yêu cầu.",
+  organizer_not_approved: "Ban tổ chức cần được duyệt trước khi tạo sự kiện.",
+  event_not_editable: "Chỉ có thể chỉnh sửa sự kiện ở trạng thái Nháp.",
+  invalid_schedule: "Giờ kết thúc phải sau giờ bắt đầu. Giờ mở bán phải trước giờ đóng bán, và giờ đóng bán phải trước hoặc đúng giờ bắt đầu suất diễn.",
+  upload_invalid: "Chọn ảnh JPEG, PNG hoặc WebP có dung lượng tối đa 5 MB.",
   otp_invalid: "Mã xác thực không đúng.",
   otp_expired: "Mã đã hết hạn. Vui lòng gửi lại mã.",
   otp_locked: "Bạn đã nhập sai quá nhiều lần. Vui lòng thử lại sau.",
