@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<configuration xmlns="http://www.jooq.org/xsd/jooq-codegen-3.19.0.xsd">
+    <generator>
+        <database>
+            <name>org.jooq.meta.extensions.ddl.DDLDatabase</name>
+            <inputSchema>inventory</inputSchema>
+            <properties>
+                <property>
+                    <key>scripts</key>
+                    <value>src/main/resources/db/migration/inventory/V[23]__*.sql</value>
+                </property>
+                <property>
+                    <key>sort</key>
+                    <value>flyway</value>
+                </property>
+                <property>
+                    <key>defaultNameCase</key>
+                    <value>lower</value>
+                </property>
+            </properties>
+            <forcedTypes>
+                <forcedType>
+                    <name>JSONB</name>
+                    <includeExpression>.*\.items</includeExpression>
+                </forcedType>
+            </forcedTypes>
+        </database>
+        <target>
+            <packageName>vn.ticketbox.inventory.internal.jooq</packageName>
+            <directory>build/generated/jooq</directory>
+        </target>
+    </generator>
+</configuration>

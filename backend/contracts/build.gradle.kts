@@ -80,5 +80,5 @@ tasks.named("resolveDependencies") {
 }
 
 tasks.register("generateContracts") {
-    dependsOn(tasks.openApiGenerate, "generateProto")
+    dependsOn(tasks.openApiGenerate, "generateProto", ":modules:inventory:generateJooq")
 }

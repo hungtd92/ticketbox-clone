@@ -1,0 +1,428 @@
+package vn.ticketbox.inventory.internal;
+
+import static org.jooq.impl.DSL.val;
+import static vn.ticketbox.inventory.internal.jooq.Tables.HOLDS;
+import static vn.ticketbox.inventory.internal.jooq.Tables.TICKET_TYPES;
+
+import com.fasterxml.jackson.core.JsonProcessingException;
+import com.fasterxml.jackson.core.type.TypeReference;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.google.protobuf.Timestamp;
+import java.time.Duration;
+import java.time.OffsetDateTime;
+import java.time.ZoneOffset;
+import java.time.temporal.ChronoUnit;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.TreeMap;
+import java.util.UUID;
+import org.jooq.DSLContext;
+import org.jooq.Field;
+import org.jooq.JSONB;
+import org.jooq.exception.IntegrityConstraintViolationException;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.dao.DuplicateKeyException;
+import org.springframework.stereotype.Service;
+import ticketbox.inventory.v1.GetAvailabilityResponse;
+import ticketbox.inventory.v1.HoldItem;
+import ticketbox.inventory.v1.HoldRequest;
+import ticketbox.inventory.v1.HoldResponse;
+import ticketbox.inventory.v1.TicketAvailability;
+import vn.ticketbox.inventory.api.InventoryException;
+import vn.ticketbox.inventory.api.SoldOutException;
+import vn.ticketbox.inventory.internal.jooq.tables.records.HoldsRecord;
+import vn.ticketbox.inventory.internal.jooq.tables.records.TicketTypesRecord;
+import vn.ticketbox.platform.id.UuidV7;
+
+@Service
+public class HoldService {
+    private static final String ACTIVE = "active";
+    private static final String CONFIRMED = "confirmed";
+    private static final String RELEASED = "released";
+    private static final TypeReference<List<Line>> LINES = new TypeReference<>() {};
+    private static final TypeReference<TreeMap<UUID, Integer>> LEGACY_ITEMS =
+            new TypeReference<>() {};
+
+    private record Line(UUID ticketTypeId, int qty) {}
+
+    private final DSLContext db;
+    private final InventoryScripts redis;
+    private final ObjectMapper json;
+    private final Duration ttl;
+
+    HoldService(
+            DSLContext db,
+            InventoryScripts redis,
+            ObjectMapper json,
+            @Value("${ticketbox.hold-ttl:10m}") Duration ttl) {
+        if (ttl.toMillis() <= 0) {
+            throw new IllegalArgumentException("Hold TTL must be positive.");
+        }
+        this.db = db;
+        this.redis = redis;
+        this.json = json;
+        this.ttl = ttl;
+    }
+
+    public HoldResponse hold(HoldRequest request) {
+        String requestId = requestId(request.getRequestId());
+        UUID buyer = id(request.getUserId());
+        UUID showtime = id(request.getShowtimeId());
+        var lines =
+                request.getItemsList().stream()
+                        .map(item -> new Line(id(item.getTicketTypeId()), item.getQty()))
+                        .toList();
+        if (lines.isEmpty() || lines.stream().anyMatch(item -> item.qty() < 1)) {
+            throw InventoryException.invalidRequest();
+        }
+
+        var items = quantities(lines);
+        UUID holdId = UuidV7.next();
+        // The request lock serializes only retries of the same operation.
+        try {
+            return db.transactionResult(
+                    configuration -> {
+                        var tx = configuration.dsl();
+                        lockRequest(tx, "hold", requestId);
+                        var replay =
+                                tx.selectFrom(HOLDS)
+                                        .where(HOLDS.REQUEST_ID.eq(requestId))
+                                        .fetchOne();
+                        if (replay != null) {
+                            if (!buyer.equals(replay.getUserId())
+                                    || !showtime.equals(replay.getShowtimeId())
+                                    || !lines.equals(readLines(replay))) {
+                                throw InventoryException.idempotencyConflict();
+                            }
+                            return response(replay.getId(), replay.getExpiresAt(), lines);
+                        }
+
+                        var types =
+                                tx.selectFrom(TICKET_TYPES)
+                                        .where(
+                                                TICKET_TYPES
+                                                        .SHOWTIME_ID
+                                                        .eq(showtime)
+                                                        .and(TICKET_TYPES.ID.in(items.keySet())))
+                                        .fetchMap(TICKET_TYPES.ID);
+                        var now = OffsetDateTime.now(ZoneOffset.UTC);
+                        items.forEach(
+                                (id, qty) -> {
+                                    var type = types.get(id);
+                                    if (type == null
+                                            || !saleStatus(type, now, 1).equals("on_sale")) {
+                                        throw InventoryException.saleNotOpen();
+                                    }
+                                    if (qty > type.getMaxPerOrder()) {
+                                        throw InventoryException.limitExceeded();
+                                    }
+                                });
+                        lockRequest(tx, "buyer-showtime", buyer + ":" + showtime);
+                        if (hasActiveHold(tx, buyer, showtime)) {
+                            throw InventoryException.activeHoldExists();
+                        }
+
+                        long reserved = -2;
+                        for (int attempt = 0; attempt < 3 && reserved == -2; attempt++) {
+                            types.values().forEach(type -> remaining(tx, type));
+                            reserved = redis.hold(showtime, requestId, holdId, ttl, items);
+                        }
+                        if (reserved == 0) {
+                            throw new SoldOutException();
+                        }
+                        if (reserved == -1) {
+                            throw InventoryException.idempotencyConflict();
+                        }
+                        if (reserved != 1) {
+                            throw new IllegalStateException(
+                                    "Inventory cache unavailable during reservation.");
+                        }
+
+                        var allocated =
+                                TICKET_TYPES
+                                        .SOLD_QTY
+                                        .cast(Long.class)
+                                        .add(TICKET_TYPES.HELD_QTY.cast(Long.class));
+                        for (var item : items.entrySet()) {
+                            int qty = item.getValue();
+                            int changed =
+                                    tx.update(TICKET_TYPES)
+                                            .set(
+                                                    TICKET_TYPES.HELD_QTY,
+                                                    TICKET_TYPES.HELD_QTY.add(qty))
+                                            .where(
+                                                    TICKET_TYPES
+                                                            .ID
+                                                            .eq(item.getKey())
+                                                            .and(
+                                                                    allocated
+                                                                            .add(val((long) qty))
+                                                                            .le(
+                                                                                    TICKET_TYPES
+                                                                                            .TOTAL_QTY
+                                                                                            .cast(
+                                                                                                    Long
+                                                                                                            .class))))
+                                            .execute();
+                            if (changed == 0) {
+                                throw new GuardRejected();
+                            }
+                        }
+
+                        // Match the precision PostgreSQL stores so that replays return the same
+                        // timestamp.
+                        var created = now.truncatedTo(ChronoUnit.MICROS);
+                        var expires = created.plus(ttl).truncatedTo(ChronoUnit.MICROS);
+                        tx.insertInto(HOLDS)
+                                .set(HOLDS.ID, holdId)
+                                .set(HOLDS.REQUEST_ID, requestId)
+                                .set(HOLDS.USER_ID, buyer)
+                                .set(HOLDS.SHOWTIME_ID, showtime)
+                                .set(HOLDS.ITEMS, writeLines(lines))
+                                .set(HOLDS.CREATED_AT, created)
+                                .set(HOLDS.EXPIRES_AT, expires)
+                                .set(HOLDS.STATUS, ACTIVE)
+                                .execute();
+                        return response(holdId, expires, lines);
+                    });
+        } catch (RuntimeException failure) {
+            if (failure instanceof InventoryException) {
+                throw failure;
+            }
+            try {
+                redis.release(
+                        showtime,
+                        requestId,
+                        holdId,
+                        ttl,
+                        failure instanceof GuardRejected ? "repair" : "rollback",
+                        items,
+                        Map.of());
+            } catch (RuntimeException compensationFailure) {
+                failure.addSuppressed(compensationFailure);
+            }
+            if (failure instanceof GuardRejected) {
+                throw new SoldOutException();
+            }
+            if ((failure instanceof IntegrityConstraintViolationException
+                            || failure instanceof DuplicateKeyException)
+                    && hasActiveHold(db, buyer, showtime)) {
+                throw InventoryException.activeHoldExists();
+            }
+            throw failure;
+        }
+    }
+
+    public void release(String requestId, String holdId, String userId) {
+        transition(
+                requestId(requestId), id(holdId), userId.isEmpty() ? null : id(userId), RELEASED);
+    }
+
+    public void confirm(String requestId, String holdId) {
+        transition(requestId(requestId), id(holdId), null, CONFIRMED);
+    }
+
+    private void transition(String requestId, UUID holdId, UUID buyer, String target) {
+        boolean release = target.equals(RELEASED);
+        Field<String> action = release ? HOLDS.RELEASE_REQUEST_ID : HOLDS.CONFIRM_REQUEST_ID;
+        db.transaction(
+                configuration -> {
+                    var tx = configuration.dsl();
+                    lockRequest(tx, target, requestId);
+                    var hold =
+                            tx.selectFrom(HOLDS).where(HOLDS.ID.eq(holdId)).forUpdate().fetchOne();
+                    if (hold == null || (buyer != null && !buyer.equals(hold.getUserId()))) {
+                        throw InventoryException.holdNotFound();
+                    }
+                    var previous =
+                            tx.select(HOLDS.ID)
+                                    .from(HOLDS)
+                                    .where(action.eq(requestId))
+                                    .fetchOne(HOLDS.ID);
+                    if (previous != null && !previous.equals(holdId)) {
+                        throw InventoryException.idempotencyConflict();
+                    }
+                    if (!ACTIVE.equals(hold.getStatus())) {
+                        if (!release && !CONFIRMED.equals(hold.getStatus())) {
+                            throw InventoryException.holdNotFound();
+                        }
+                        return;
+                    }
+
+                    var items = quantities(readLines(hold));
+                    var ceilings = new HashMap<UUID, Integer>();
+                    items.forEach(
+                            (id, qty) -> {
+                                var ticket =
+                                        tx.update(TICKET_TYPES)
+                                                .set(
+                                                        TICKET_TYPES.HELD_QTY,
+                                                        TICKET_TYPES.HELD_QTY.sub(qty))
+                                                .set(
+                                                        TICKET_TYPES.SOLD_QTY,
+                                                        TICKET_TYPES.SOLD_QTY.add(
+                                                                release ? 0 : qty))
+                                                .where(TICKET_TYPES.ID.eq(id))
+                                                .returning()
+                                                .fetchSingle();
+                                ceilings.put(id, remainingInDatabase(ticket));
+                            });
+                    tx.update(HOLDS)
+                            .set(HOLDS.STATUS, target)
+                            .set(action, requestId)
+                            .where(HOLDS.ID.eq(holdId))
+                            .execute();
+                    if (release) {
+                        redis.release(
+                                hold.getShowtimeId(),
+                                hold.getRequestId(),
+                                holdId,
+                                ttl,
+                                "release",
+                                items,
+                                ceilings);
+                    }
+                });
+    }
+
+    public GetAvailabilityResponse getAvailability(String showtimeId) {
+        var now = OffsetDateTime.now(ZoneOffset.UTC);
+        var response = GetAvailabilityResponse.newBuilder();
+        db.selectFrom(TICKET_TYPES)
+                .where(TICKET_TYPES.SHOWTIME_ID.eq(id(showtimeId)))
+                .orderBy(TICKET_TYPES.PRICE, TICKET_TYPES.ID)
+                .forEach(
+                        type -> {
+                            int remaining = remaining(db, type);
+                            response.addItems(
+                                    TicketAvailability.newBuilder()
+                                            .setTicketTypeId(type.getId().toString())
+                                            .setName(type.getName())
+                                            .setPrice(type.getPrice())
+                                            .setRemaining(remaining)
+                                            .setMaxPerOrder(type.getMaxPerOrder())
+                                            .setSaleStatus(saleStatus(type, now, remaining)));
+                        });
+        return response.build();
+    }
+
+    private int remaining(DSLContext tx, TicketTypesRecord type) {
+        UUID showtime = type.getShowtimeId();
+        UUID id = type.getId();
+        String remaining = redis.remaining(showtime, id);
+        if (remaining == null) {
+            var current = tx.selectFrom(TICKET_TYPES).where(TICKET_TYPES.ID.eq(id)).fetchSingle();
+            int available = remainingInDatabase(current);
+            redis.initialize(showtime, id, available);
+            remaining = redis.remaining(showtime, id);
+            if (remaining == null) {
+                return available;
+            }
+        }
+        return Math.max(0, Integer.parseInt(remaining));
+    }
+
+    private static int remainingInDatabase(TicketTypesRecord type) {
+        return type.getTotalQty() - type.getSoldQty() - type.getHeldQty();
+    }
+
+    private static String saleStatus(TicketTypesRecord type, OffsetDateTime now, int remaining) {
+        if (now.isBefore(type.getSaleStartsAt())) {
+            return "upcoming";
+        }
+        if (!now.isBefore(type.getSaleEndsAt())) {
+            return "ended";
+        }
+        return remaining == 0 ? "sold_out" : "on_sale";
+    }
+
+    private static boolean hasActiveHold(DSLContext tx, UUID buyer, UUID showtime) {
+        return tx.fetchExists(
+                tx.selectOne()
+                        .from(HOLDS)
+                        .where(
+                                HOLDS.USER_ID
+                                        .eq(buyer)
+                                        .and(HOLDS.SHOWTIME_ID.eq(showtime))
+                                        .and(HOLDS.STATUS.eq(ACTIVE))));
+    }
+
+    private static void lockRequest(DSLContext tx, String operation, String requestId) {
+        tx.fetch(
+                "select pg_advisory_xact_lock(hashtextextended({0}, 0))",
+                val("inventory:" + operation + ":" + requestId));
+    }
+
+    private static Map<UUID, Integer> quantities(List<Line> lines) {
+        var quantities = new TreeMap<UUID, Integer>();
+        lines.forEach(
+                line ->
+                        quantities.merge(
+                                line.ticketTypeId(),
+                                line.qty(),
+                                (first, second) -> {
+                                    if ((long) first + second > Integer.MAX_VALUE) {
+                                        throw InventoryException.limitExceeded();
+                                    }
+                                    return first + second;
+                                }));
+        return quantities;
+    }
+
+    private static HoldResponse response(UUID id, OffsetDateTime expires, List<Line> lines) {
+        var response =
+                HoldResponse.newBuilder()
+                        .setHoldId(id.toString())
+                        .setExpiresAt(
+                                Timestamp.newBuilder()
+                                        .setSeconds(expires.toEpochSecond())
+                                        .setNanos(expires.getNano()));
+        lines.forEach(
+                line ->
+                        response.addItems(
+                                HoldItem.newBuilder()
+                                        .setTicketTypeId(line.ticketTypeId().toString())
+                                        .setQty(line.qty())));
+        return response.build();
+    }
+
+    private List<Line> readLines(HoldsRecord hold) {
+        try {
+            String items = hold.getItems().data();
+            if (items.startsWith("{")) {
+                return json.readValue(items, LEGACY_ITEMS).entrySet().stream()
+                        .map(entry -> new Line(entry.getKey(), entry.getValue()))
+                        .toList();
+            }
+            return json.readValue(items, LINES);
+        } catch (JsonProcessingException failure) {
+            throw new IllegalStateException("Stored hold items are invalid.", failure);
+        }
+    }
+
+    private JSONB writeLines(List<Line> lines) {
+        try {
+            return JSONB.valueOf(json.writeValueAsString(lines));
+        } catch (JsonProcessingException failure) {
+            throw new IllegalStateException("Could not serialize hold items.", failure);
+        }
+    }
+
+    private static UUID id(String value) {
+        try {
+            return UUID.fromString(value);
+        } catch (IllegalArgumentException failure) {
+            throw InventoryException.invalidRequest();
+        }
+    }
+
+    private static String requestId(String value) {
+        if (value.isBlank() || value.length() > 128) {
+            throw InventoryException.invalidRequest();
+        }
+        return value;
+    }
+
+    private static final class GuardRejected extends RuntimeException {}
+}
