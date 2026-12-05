@@ -1,0 +1,37 @@
+# Rules cho Codex trong repo Ticketbox Clone. Xem AGENTS.md mục 1 và 1.1.
+# Chỉ người dùng được sửa file này (AGENTS.md mục 1.1, quy tắc 9).
+
+# Nhóm B1: chạy ngoài sandbox KHÔNG cần duyệt — chỉ kiểm tra, không đổi trạng thái hệ thống.
+prefix_rule(
+    pattern = ["task", ["lint", "lint:fe", "test:unit", "test:fe", "gen", "smoke", "infra:ps", "progress"]],
+    decision = "allow",
+    justification = "Lint, unit test, gen, smoke chạy thường xuyên (AGENTS.md mục 1, nhóm B1).",
+    match = [
+        "task lint",
+        "task test:unit",
+        "task test:unit -- --tests '*Hold*'",
+        "task gen",
+        "task smoke",
+    ],
+    not_match = [
+        "task deps",
+        "task infra:up",
+        "task test:integration",
+        "task dev",
+        "task seed",
+    ],
+)
+
+# Cấm: người dùng tự commit và push sau khi review (AGENTS.md mục 1.1, quy tắc 8).
+prefix_rule(
+    pattern = ["git", ["commit", "push", "reset", "rebase"]],
+    decision = "forbidden",
+    justification = "Người dùng tự commit và push sau khi review.",
+)
+
+# Cấm: lệnh Docker xoá dữ liệu hoặc container.
+prefix_rule(
+    pattern = ["docker", ["system", "volume", "rm", "rmi"]],
+    decision = "forbidden",
+    justification = "Xoá container, volume, image do người dùng tự làm.",
+)

@@ -20,39 +20,43 @@ task lint:fe            # eslint + tsc (frontend)
 task test:fe            # vitest (frontend)
 buf lint                # lint proto
 
-# Nhóm B — phải XIN DUYỆT chạy ngoài sandbox (xem mục 1.1)
-task deps               # tải dependency: Gradle, pnpm, Go, buf plugin → vào .cache/
-task gen                # sinh code từ api/openapi.yaml và proto/ (gọi Gradle + pnpm)
-task lint               # toàn bộ lint, gồm Gradle (spotless/checkstyle) + lint:fe + buf lint
+# Nhóm B1 — chạy NGOÀI sandbox, KHÔNG cần duyệt (cho phép trong .codex/rules/ticketbox.rules)
+task gen                # sinh code từ api/openapi.yaml và proto/ (Gradle --offline + pnpm)
+task lint               # toàn bộ lint, gồm Gradle (spotless) + lint:fe + buf lint
 task test:unit          # unit test BE (Gradle) + test:fe, KHÔNG dùng Testcontainers
+task smoke              # gọi các endpoint local (health, ...) để kiểm tra nhanh
+task infra:ps           # trạng thái container
+
+# Nhóm B2 — chạy ngoài sandbox, PHẢI XIN DUYỆT (xem mục 1.1)
+task deps               # tải dependency: Gradle, pnpm, Go, buf plugin → vào .cache/
 task test:integration   # test dùng Testcontainers (cần Docker)
 task test               # = test:unit + test:integration
-task infra:up           # docker compose up -d (postgres, redis, mailpit, ...)
+task infra:up           # docker compose up -d (postgres, redis, mailpit, minio, ...)
 task infra:down         # docker compose down
-task infra:ps           # trạng thái container
 task dev                # infra:up + backend + web
-task smoke              # gọi các endpoint local (health, ...) để kiểm tra nhanh
 task seed               # seed dữ liệu mẫu (cần Postgres)
 task load               # chạy k6 (Phase 4)
 pnpm exec playwright install   # tải trình duyệt cho E2E, một lần (M2.6)
 ```
+
+Lệnh nhóm A và B1 được chạy bất cứ lúc nào cần, không phải hỏi. Lệnh nhóm B2 luôn phải xin duyệt.
 
 ## 1.1 Sandbox
 
 Dự án chạy Codex ở chế độ `--sandbox workspace-write --ask-for-approval on-request`. Sandbox **không có mạng** (kể cả `localhost`) và **chỉ cho ghi trong repo**. Vì vậy các lỗi sau là **đúng thiết kế**, không phải lỗi cần sửa:
 
 - Docker socket bị chặn (`operation not permitted`).
-- Gradle bị chặn khi mở socket nội bộ (client ↔ daemon ↔ worker chạy test). Mọi lệnh Gradle build/lint/test đều thuộc nhóm B.
+- Gradle bị chặn khi mở socket nội bộ (client ↔ daemon ↔ worker chạy test). Vì vậy lệnh Gradle thuộc nhóm B1 hoặc B2, không chạy trong sandbox.
 - Không tải được dependency, không gọi được API đang chạy local, không gọi được dịch vụ ngoài.
 
 **Quy tắc:**
 
 1. **Không tìm cách vượt sandbox.** Không đổi cấu hình sandbox, không bật `network_access`, không dùng `danger-full-access`, không đi đường vòng (TCP socket, `sudo`, đổi quyền file, script bọc lệnh, `--offline` giả để né lỗi).
-2. **Chỉ xin duyệt các lệnh trong nhóm B ở mục 1**, mỗi lần một lệnh, đúng nguyên văn. Được thêm tham số lọc test (ví dụ `task test:unit -- --tests '*Hold*'`). Ngoài ra chỉ được xin `docker compose -f infra/<file>.yml ps | logs <service>` để xem trạng thái/log.
+2. **Nhóm B1 chạy thẳng; chỉ xin duyệt các lệnh trong nhóm B2 ở mục 1**, mỗi lần một lệnh, đúng nguyên văn. Được thêm tham số lọc test (ví dụ `task test:unit -- --tests '*Hold*'`). Ngoài ra chỉ được xin `docker compose -f infra/<file>.yml ps | logs <service>` để xem trạng thái/log.
    Lệnh khác (`docker run/exec/rm`, `docker volume rm`, `docker system prune`, `curl` ra ngoài, cài phần mềm hệ thống…) **không được xin**. Nếu thật sự cần, ghi vào "Câu hỏi mở" và hỏi người dùng.
 3. **Khi xin duyệt, ghi rõ lý do** bằng một câu, ví dụ: "Chạy `task test:integration` để kiểm tra AC6 của M2.1".
 4. **Nếu bị từ chối hoặc chưa được duyệt:** không thử lại bằng cách khác. Dừng lại, báo người dùng lệnh cần chạy, ghi vào "Nhật ký" rằng phần kiểm tra còn chờ (ví dụ `M2.1 · chờ chạy task test:integration`). Milestone giữ `[~]`.
-5. **Thứ tự kiểm tra:** chạy nhóm A trước (`task lint:fe`, `task test:fe`, `buf lint`); khi đã sạch mới xin `task lint`, rồi `task test:unit`, cuối cùng `task test:integration`. Không xin lại một lệnh đã pass nếu code không đổi.
+5. **Thứ tự kiểm tra:** chạy nhóm A trước (`task lint:fe`, `task test:fe`, `buf lint`); khi đã sạch thì chạy `task lint`, rồi `task test:unit` (nhóm B1, không cần hỏi); cuối cùng mới xin `task test:integration`. Không chạy lại một lệnh đã pass nếu code không đổi.
 6. **Phân loại test:** test dùng Testcontainers đặt trong source set `integrationTest` (Gradle) và có hậu tố `IT` (ví dụ `HoldConcurrencyIT`); unit test không được phụ thuộc Docker.
 7. **Cache nằm trong repo**, để chạy được với quyền ghi của sandbox và tải một lần dùng nhiều lần:
    - `GRADLE_USER_HOME=.cache/gradle`
@@ -60,7 +64,8 @@ Dự án chạy Codex ở chế độ `--sandbox workspace-write --ask-for-appro
    - `GOMODCACHE=.cache/go/mod`, `GOCACHE=.cache/go/build` (Phase 6)
 
    Khai báo trong `Taskfile.yml` (khối `env:`) và `.env.example`; thư mục `.cache/` nằm trong `.gitignore`. Thêm dependency mới → xin chạy `task deps` trước khi build.
-8. **Git:** agent **không** `git commit`, `git push`, `git reset`, `git rebase` hay tạo branch. Khi xong milestone, in sẵn câu lệnh commit gợi ý (xem mục 5) để người dùng tự review và chạy.
+8. **Git:** agent **không** `git commit`, `git push`, `git reset`, `git rebase` hay tạo branch (các lệnh này bị chặn trong `.codex/rules/ticketbox.rules`). Khi xong milestone, in sẵn câu lệnh commit gợi ý (xem mục 5) để người dùng tự review và chạy.
+9. **Không sửa cấu hình của agent:** không tạo, sửa hay xoá file trong `.codex/` (`config.toml`, `rules/`), kể cả để thêm lệnh vào nhóm B1. Muốn thay đổi thì ghi vào "Câu hỏi mở" để người dùng quyết định.
 
 ## 2. Quy tắc kiến trúc
 
@@ -95,9 +100,9 @@ Dự án chạy Codex ở chế độ `--sandbox workspace-write --ask-for-appro
 ## 5. Định nghĩa "xong" cho một milestone
 
 - [ ] Mọi mục trong milestone đã làm, mục "Kiểm tra" đạt.
-- [ ] `task lint`, `task test:unit` và (nếu milestone có test `IT`) `task test:integration` pass **trên code cuối cùng của milestone**: chạy trong sandbox nếu được, hoặc qua bước xin duyệt ở mục 1.1. Sửa code sau lần chạy thì phải chạy lại.
+- [ ] `task lint`, `task test:unit` (nhóm B1) và (nếu milestone có test `IT`) `task test:integration` (nhóm B2, qua bước xin duyệt ở mục 1.1) pass **trên code cuối cùng của milestone**. Sửa code sau lần chạy thì phải chạy lại.
 - [ ] `task gen` không tạo diff.
-- [ ] Nhật ký ghi rõ cách đã kiểm tra, ví dụ: `M2.1 · lint + test:unit + test:integration pass (ngoài sandbox, đã duyệt)`.
+- [ ] Nhật ký ghi rõ cách đã kiểm tra, ví dụ: `M2.1 · lint + test:unit pass (B1); test:integration pass (B2, đã duyệt)`.
 - [ ] Không thêm tính năng ngoài phạm vi milestone.
 - [ ] Cập nhật `IMPLEMENTATION_PLAN.md`: đánh dấu `[x]`, thêm một dòng vào "Nhật ký".
 - [ ] Nếu có quyết định kiến trúc mới: thêm file ADR ngắn trong `docs/adr/` (ADR-001 ghi quyết định dùng Spring modular monolith và kế hoạch tách core nóng sang Go).
