@@ -326,7 +326,11 @@ ON CONFLICT (name, address, city) DO UPDATE SET name = EXCLUDED.name RETURNING i
                         .replaceAll("\\p{M}+", "")
                         .replaceAll("[^a-z0-9]+", "-")
                         .replaceAll("^-|-$", "");
-        return slug.isEmpty() ? "su-kien" : slug;
+        return switch (slug) {
+            case "" -> "su-kien";
+            case "featured" -> "featured-event";
+            default -> slug;
+        };
     }
 
     private static CatalogException notFound() {

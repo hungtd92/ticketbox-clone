@@ -1,8 +1,10 @@
 package vn.ticketbox.platform.error;
 
 import jakarta.servlet.http.HttpServletRequest;
+import jakarta.validation.ConstraintViolationException;
 import java.net.URI;
 import org.springframework.http.HttpHeaders;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.HttpStatusCode;
 import org.springframework.http.MediaType;
 import org.springframework.http.ProblemDetail;
@@ -33,6 +35,19 @@ public class ProblemDetailsAdvice extends ResponseEntityExceptionHandler {
         return response.body(problem);
     }
 
+    @ExceptionHandler(ConstraintViolationException.class)
+    ResponseEntity<ProblemDetail> handleConstraintViolation(
+            ConstraintViolationException exception, HttpServletRequest request) {
+        var problem =
+                ProblemDetail.forStatusAndDetail(
+                        HttpStatus.BAD_REQUEST, "Invalid request parameters.");
+        problem.setInstance(URI.create(request.getRequestURI()));
+        problem.setProperty("code", "http_400");
+        return ResponseEntity.badRequest()
+                .contentType(MediaType.APPLICATION_PROBLEM_JSON)
+                .body(problem);
+    }
+
     @Override
     protected ResponseEntity<Object> handleMaxUploadSizeExceededException(
             MaxUploadSizeExceededException exception,
@@ -41,8 +56,7 @@ public class ProblemDetailsAdvice extends ResponseEntityExceptionHandler {
             WebRequest request) {
         var problem =
                 ProblemDetail.forStatusAndDetail(
-                        org.springframework.http.HttpStatus.BAD_REQUEST,
-                        "The uploaded file exceeds the permitted size.");
+                        HttpStatus.BAD_REQUEST, "The uploaded file exceeds the permitted size.");
         problem.setProperty("code", "upload_invalid");
         return ResponseEntity.badRequest()
                 .contentType(MediaType.APPLICATION_PROBLEM_JSON)

@@ -44,6 +44,11 @@ public class OrganizerService {
         return new Organizer(name.strip(), id, Organizer.StatusEnum.PENDING);
     }
 
+    public String name(UUID organizerId) {
+        return jdbc.queryForObject(
+                "SELECT name FROM app.organizers WHERE id = ?", String.class, organizerId);
+    }
+
     public Organizer profile(UUID user) {
         return access.memberships(user).stream()
                 .findFirst()

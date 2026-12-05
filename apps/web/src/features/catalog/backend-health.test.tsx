@@ -1,7 +1,7 @@
 import { cleanup, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { Providers } from "../../components/providers";
-import HomePage from "./page";
+import HomePage from "./backend-health";
 
 const { get } = vi.hoisted(() => ({ get: vi.fn() }));
 
