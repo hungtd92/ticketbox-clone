@@ -38,6 +38,11 @@ ticketbox-clone/
 ├─ .env.example
 ├─ .gitignore  .editorconfig
 │
+├─ .codex/                            # cấu hình Codex cho repo — chỉ người dùng sửa (AGENTS.md 1.1, quy tắc 9)
+│  ├─ config.toml                     # sandbox workspace-write, approval on-request, không mạng
+│  └─ rules/
+│     └─ ticketbox.rules              # lệnh chạy ngoài sandbox không cần duyệt (nhóm B1) / bị cấm
+│
 ├─ api/
 │  └─ openapi.yaml                    # contract REST cho client (spec-first)
 │
@@ -363,6 +368,8 @@ services/inventory-go/
 | `buf.yaml` | lint và breaking check cho `proto/`. Java sinh local bằng plugin Gradle |
 | `pnpm-workspace.yaml` | `apps/*`, `packages/*` |
 | `infra/docker-compose.yml` | postgres:16, redis:7, mailpit, meilisearch, minio |
+| `.codex/config.toml` | Sandbox của Codex: `workspace-write`, `on-request`, `network_access = false` |
+| `.codex/rules/ticketbox.rules` | Nhóm B1 (`gen`, `lint`, `test:unit`, `smoke`, `infra:ps`) chạy không cần duyệt; cấm `git commit/push/reset/rebase` và lệnh Docker xoá dữ liệu |
 
 ---
 
