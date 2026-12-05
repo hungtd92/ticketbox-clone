@@ -1,4 +1,6 @@
 const messages: Record<string, string> = {
+  invalid_state_transition: "Mục này đã được xử lý hoặc không còn chờ duyệt.",
+  review_note_required: "Nhập ghi chú từ 1 đến 1.000 ký tự.",
   http_404: "Không tìm thấy nội dung yêu cầu.",
   organizer_not_approved: "Ban tổ chức cần được duyệt trước khi tạo sự kiện.",
   event_not_editable: "Chỉ có thể chỉnh sửa sự kiện ở trạng thái Nháp.",

@@ -81,7 +81,7 @@ export function EventsPage() {
               <Card className="grid gap-3 p-3">
                 <Cover event={event} />
                 <h2 className="break-words font-semibold">{event.title}</h2>
-                <p><EventStatus status={event.status} /></p>
+                <p>{event.reviewNote ? <Badge variant="danger">Bị từ chối</Badge> : <EventStatus status={event.status} />}</p>
               </Card>
             </Link>
           </li>)}
@@ -147,7 +147,7 @@ export function EventPage({ id }: { id: string }) {
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h1 className="break-words text-section font-bold">{event.title}</h1>
-          <EventStatus status={event.status} />
+          {event.reviewNote ? <Badge variant="danger">Bị từ chối · Nháp</Badge> : <EventStatus status={event.status} />}
         </div>
         {editable && <div className="flex flex-wrap gap-2">
           <Button variant="danger-outline" disabled={busy} onClick={() => {
@@ -157,6 +157,10 @@ export function EventPage({ id }: { id: string }) {
         </div>}
       </div>
       {profile.isError && <p role="alert">{profile.error.message}</p>}
+      {event.reviewNote && <Card className="grid gap-2 p-5">
+        <h2 className="font-semibold">Ghi chú từ chối của quản trị viên</h2>
+        <p className="whitespace-pre-wrap break-words">{event.reviewNote}</p>
+      </Card>}
       {(remove.error || submit.error) && <p role="alert" className="text-danger">{(remove.error || submit.error)?.message}</p>}
       <Card className="p-5">
         {editable ? <EventForm event={event} save={save.mutate} busy={busy} error={save.error} />

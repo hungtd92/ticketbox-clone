@@ -75,7 +75,7 @@ Dự án chạy Codex ở chế độ `--sandbox workspace-write --ask-for-appro
 4. Core nóng chỉ dùng **jOOQ** và file Lua trong `scripts/redis/`. Không JPA, không viết Lua inline trong Java.
 5. Phần CRUD trong `backend/core` dùng JPA được, nhưng mỗi package Spring Modulith chỉ gọi nhau qua service public hoặc domain event. Test `ApplicationModules.of(App.class).verify()` phải pass.
 6. Side effect (email, phát hành vé, analytics, đồng bộ search) chỉ đi qua domain event + `@ApplicationModuleListener`; việc hẹn giờ dùng JobRunr. **Không** gọi trực tiếp trong transaction.
-7. Không dùng chung transaction giữa các module. Không thêm foreign key giữa các schema.
+7. Không dùng chung transaction giữa các module. Không thêm foreign key giữa các schema. Khi thao tác ở module này cần ghi nhận sang module khác (audit log, thống kê, đồng bộ tìm kiếm…), module sở hữu dữ liệu phát domain event trong transaction của chính nó (được Event Publication Registry lưu cùng transaction), và module kia ghi nhận bằng `@ApplicationModuleListener` idempotent (khoá theo id của event). Không xin ngoại lệ cho quy tắc này.
 8. **Seed dữ liệu dev:** milestone tạo bảng mới thì thêm seed cho bảng đó theo cơ chế của M0.6: file `R__seed_<schema>.sql` trong module sở hữu schema (thư mục `db/seed/<schema>`), UUID cố định, `INSERT ... ON CONFLICT DO NOTHING`, chỉ nạp ở profile `dev`. Seed tham chiếu dữ liệu của module khác chỉ bằng UUID cố định đã seed, không join hay ghi sang schema khác.
 
 ## 3. Quy tắc code

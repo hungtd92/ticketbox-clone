@@ -40,6 +40,7 @@ export function SiteHeader() {
         <nav aria-label="Điều hướng chính" className="flex flex-wrap items-center gap-2 text-base">
           <Link href="/me/tickets" className={navigationLink}>Vé của tôi</Link>
           <Link href="/org/events" className={navigationLink}>Dành cho BTC</Link>
+          {session?.user.role === "admin" && <Link href="/admin" className={navigationLink}>Quản trị</Link>}
           {session ? (
             <>
               <span className="break-all px-inset text-ink">{session.user.name || session.user.email}</span>

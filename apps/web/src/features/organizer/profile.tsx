@@ -31,7 +31,8 @@ export function ProfilePage() {
               <h2 className="font-semibold">{profile.data.name}</h2>
               <p>{profile.data.status === "approved" ? <Badge variant="success">Đã duyệt</Badge>
                 : profile.data.status === "pending" ? <Badge variant="warning">Chờ duyệt</Badge>
-                : <Badge variant="danger">Tạm ngưng</Badge>}</p>
+                : <Badge variant="danger">{profile.data.status === "rejected" ? "Bị từ chối" : "Tạm ngưng"}</Badge>}</p>
+              {profile.data.reviewNote && <p className="whitespace-pre-wrap break-words">{profile.data.reviewNote}</p>}
             </>
           ) : (
             <form className="grid gap-4" onSubmit={(event) => {

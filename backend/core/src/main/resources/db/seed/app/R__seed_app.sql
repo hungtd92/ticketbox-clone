@@ -41,3 +41,33 @@ FROM (VALUES
     ('019b76da-a800-7000-8000-000000000044', '019b76da-a800-7000-8000-000000000033', '019b76da-a800-7000-8000-000000000022', 50)
 ) AS seed(id, event_id, venue_id, days)
 ON CONFLICT DO NOTHING;
+
+INSERT INTO app.users (id, email, name, role)
+VALUES ('019b76da-a800-7000-8000-000000000004', 'pending@vehub.local', 'BTC Sân Khấu Mới', 'organizer')
+ON CONFLICT DO NOTHING;
+
+INSERT INTO app.organizers (id, name, status)
+VALUES ('019b76da-a800-7000-8000-000000000011', 'Sân Khấu Mới', 'pending')
+ON CONFLICT DO NOTHING;
+
+INSERT INTO app.organizer_members (organizer_id, user_id, role)
+VALUES ('019b76da-a800-7000-8000-000000000011', '019b76da-a800-7000-8000-000000000004', 'owner')
+ON CONFLICT DO NOTHING;
+
+INSERT INTO app.events (id, organizer_id, slug, title, category, description, status)
+VALUES ('019b76da-a800-7000-8000-000000000034', '019b76da-a800-7000-8000-000000000010',
+        'dem-nhac-mua-dong', 'Đêm nhạc mùa đông', 'Nhạc sống', 'Đêm nhạc của VéHub Live.', 'review')
+ON CONFLICT DO NOTHING;
+
+INSERT INTO app.showtimes (id, event_id, venue_id, starts_at, ends_at, sale_starts_at, sale_ends_at, queue_enabled)
+VALUES ('019b76da-a800-7000-8000-000000000045', '019b76da-a800-7000-8000-000000000034',
+        '019b76da-a800-7000-8000-000000000021', now() + interval '60 days',
+        now() + interval '60 days 2 hours', now() - interval '1 day',
+        now() + interval '59 days', false)
+ON CONFLICT DO NOTHING;
+
+INSERT INTO app.audit_logs (id, source_event_id, actor_user_id, action, target_type, target_id, created_at)
+VALUES ('019b76da-a800-7000-8000-000000000051', '019b76da-a800-7000-8000-000000000052',
+        '019b76da-a800-7000-8000-000000000001', 'approve', 'organizer',
+        '019b76da-a800-7000-8000-000000000010', now())
+ON CONFLICT DO NOTHING;

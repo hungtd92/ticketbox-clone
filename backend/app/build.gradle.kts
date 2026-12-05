@@ -29,6 +29,8 @@ dependencies {
     implementation(project(":modules:inventory"))
     implementation(project(":modules:checkin"))
     implementation(libs.spring.modulith.core)
+    implementation("org.springframework.modulith:spring-modulith-events-core:${libs.versions.spring.modulith.get()}")
+    runtimeOnly("org.springframework.modulith:spring-modulith-starter-jdbc:${libs.versions.spring.modulith.get()}")
     implementation("org.springframework.boot:spring-boot-starter-web")
     implementation("org.springframework.boot:spring-boot-starter-actuator")
     implementation("org.springframework.boot:spring-boot-starter-jdbc")

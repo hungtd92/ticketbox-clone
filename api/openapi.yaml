@@ -738,6 +738,194 @@ paths:
             application/problem+json:
               schema:
                 $ref: '#/components/schemas/Problem'
+  /api/v1/admin/organizers:
+    get:
+      tags: [Admin]
+      operationId: listAdminOrganizers
+      security: [{bearerAuth: []}]
+      parameters:
+        - name: status
+          in: query
+          schema: {type: string, enum: [pending], default: pending}
+      responses:
+        '200':
+          description: Review data.
+          content:
+            application/json:
+              schema: {type: array, items: {$ref: '#/components/schemas/AdminOrganizer'}}
+        '403':
+          description: Admin role required.
+          content:
+            application/problem+json:
+              schema: {$ref: '#/components/schemas/Problem'}
+  /api/v1/admin/organizers/{id}/approve:
+    post:
+      tags: [Admin]
+      operationId: approveAdminOrganizer
+      security: [{bearerAuth: []}]
+      parameters:
+        - $ref: '#/components/parameters/ResourceId'
+        - $ref: '#/components/parameters/IdempotencyKey'
+      responses:
+        '204':
+          description: Review completed.
+        '403':
+          description: Admin role required.
+          content:
+            application/problem+json:
+              schema: {$ref: '#/components/schemas/Problem'}
+        '409':
+          description: invalid_state_transition.
+          content:
+            application/problem+json:
+              schema: {$ref: '#/components/schemas/Problem'}
+  /api/v1/admin/organizers/{id}/reject:
+    post:
+      tags: [Admin]
+      operationId: rejectAdminOrganizer
+      security: [{bearerAuth: []}]
+      parameters:
+        - $ref: '#/components/parameters/ResourceId'
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/ReviewRejection'}
+      responses:
+        '204':
+          description: Review completed.
+        '403':
+          description: Admin role required.
+          content:
+            application/problem+json:
+              schema: {$ref: '#/components/schemas/Problem'}
+        '409':
+          description: invalid_state_transition.
+          content:
+            application/problem+json:
+              schema: {$ref: '#/components/schemas/Problem'}
+        '400':
+          description: review_note_required.
+          content:
+            application/problem+json:
+              schema: {$ref: '#/components/schemas/Problem'}
+  /api/v1/admin/events:
+    get:
+      tags: [Admin]
+      operationId: listAdminEvents
+      security: [{bearerAuth: []}]
+      parameters:
+        - name: status
+          in: query
+          schema: {type: string, enum: [review], default: review}
+      responses:
+        '200':
+          description: Review data.
+          content:
+            application/json:
+              schema: {type: array, items: {$ref: '#/components/schemas/AdminEvent'}}
+        '403':
+          description: Admin role required.
+          content:
+            application/problem+json:
+              schema: {$ref: '#/components/schemas/Problem'}
+  /api/v1/admin/events/{id}:
+    get:
+      tags: [Admin]
+      operationId: getAdminEvent
+      security: [{bearerAuth: []}]
+      parameters:
+        - $ref: '#/components/parameters/ResourceId'
+      responses:
+        '200':
+          description: Review data.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/AdminEventDetail'}
+        '403':
+          description: Admin role required.
+          content:
+            application/problem+json:
+              schema: {$ref: '#/components/schemas/Problem'}
+        '404':
+          description: Resource not found.
+          content:
+            application/problem+json:
+              schema: {$ref: '#/components/schemas/Problem'}
+  /api/v1/admin/events/{id}/approve:
+    post:
+      tags: [Admin]
+      operationId: approveAdminEvent
+      security: [{bearerAuth: []}]
+      parameters:
+        - $ref: '#/components/parameters/ResourceId'
+        - $ref: '#/components/parameters/IdempotencyKey'
+      responses:
+        '204':
+          description: Review completed.
+        '403':
+          description: Admin role required.
+          content:
+            application/problem+json:
+              schema: {$ref: '#/components/schemas/Problem'}
+        '409':
+          description: invalid_state_transition.
+          content:
+            application/problem+json:
+              schema: {$ref: '#/components/schemas/Problem'}
+  /api/v1/admin/events/{id}/reject:
+    post:
+      tags: [Admin]
+      operationId: rejectAdminEvent
+      security: [{bearerAuth: []}]
+      parameters:
+        - $ref: '#/components/parameters/ResourceId'
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/ReviewRejection'}
+      responses:
+        '204':
+          description: Review completed.
+        '403':
+          description: Admin role required.
+          content:
+            application/problem+json:
+              schema: {$ref: '#/components/schemas/Problem'}
+        '409':
+          description: invalid_state_transition.
+          content:
+            application/problem+json:
+              schema: {$ref: '#/components/schemas/Problem'}
+        '400':
+          description: review_note_required.
+          content:
+            application/problem+json:
+              schema: {$ref: '#/components/schemas/Problem'}
+  /api/v1/admin/audit-logs:
+    get:
+      tags: [Admin]
+      operationId: listAdminAuditLogs
+      security: [{bearerAuth: []}]
+      parameters:
+        - name: cursor
+          in: query
+          schema: {type: string, format: uuid}
+        - name: limit
+          in: query
+          schema: {type: integer, minimum: 1, maximum: 100, default: 25}
+      responses:
+        '200':
+          description: Audit entries, newest first.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/AdminAuditPage'}
+        '403':
+          description: Admin role required.
+          content:
+            application/problem+json:
+              schema: {$ref: '#/components/schemas/Problem'}
 components:
   securitySchemes:
     bearerAuth:
@@ -761,6 +949,55 @@ components:
         minLength: 1
         maxLength: 128
   schemas:
+    ReviewRejection:
+      type: object
+      description: A rejection requires 1 to 1000 characters after trimming.
+      properties:
+        note: {type: string}
+    AdminOrganizer:
+      type: object
+      required: [id, name, submittedAt]
+      properties:
+        id: {type: string, format: uuid}
+        name: {type: string}
+        submittedAt: {type: string, format: date-time}
+    AdminEvent:
+      type: object
+      required: [id, title, organizerName, submittedAt]
+      properties:
+        id: {type: string, format: uuid}
+        title: {type: string}
+        organizerName: {type: string}
+        submittedAt: {type: string, format: date-time}
+    AdminEventDetail:
+      type: object
+      required: [event, organizerName, organizerStatus, showtimes]
+      properties:
+        event: {$ref: '#/components/schemas/OrgEvent'}
+        organizerName: {type: string}
+        organizerStatus: {type: string}
+        showtimes:
+          type: array
+          items: {$ref: '#/components/schemas/OrgShowtime'}
+    AdminAuditEntry:
+      type: object
+      required: [id, actorUserId, action, targetType, targetId, createdAt]
+      properties:
+        id: {type: string, format: uuid}
+        actorUserId: {type: string, format: uuid}
+        action: {type: string, enum: [approve, reject]}
+        targetType: {type: string, enum: [organizer, event]}
+        targetId: {type: string, format: uuid}
+        note: {type: string}
+        createdAt: {type: string, format: date-time}
+    AdminAuditPage:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items: {$ref: '#/components/schemas/AdminAuditEntry'}
+        nextCursor: {type: string, format: uuid}
     PublicSaleStatus:
       type: string
       enum: [upcoming_sale, on_sale, sale_ended]
@@ -962,7 +1199,8 @@ components:
               format: uuid
             status:
               type: string
-              enum: [pending, approved, suspended]
+              enum: [pending, approved, suspended, rejected]
+            reviewNote: {type: string}
     OrgEventInput:
       type: object
       required: [title, category, description]
@@ -997,6 +1235,7 @@ components:
               enum: [draft, review, published, cancelled]
             coverUrl:
               type: string
+            reviewNote: {type: string}
     OrgVenue:
       type: object
       required: [name, address, city]
