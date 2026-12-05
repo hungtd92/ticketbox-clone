@@ -80,10 +80,10 @@
 - [x] Seed dev: 1 admin, 1 buyer (`R__seed_app.sql`).
 - **Kiểm tra:** đăng nhập bằng email trên web, xem OTP trong Mailpit; test sai OTP 5 lần → bị khoá.
 
-### [ ] M1.4 Organizer tạo sự kiện
-- [ ] Đăng ký Organizer (`pending`); CRUD sự kiện, suất diễn (bảng organizers, organizer_members, venues, events, showtimes trong schema app); upload ảnh lên MinIO.
-- [ ] RBAC theo `organizer_members`.
-- [ ] Seed dev: 1 organizer đã duyệt, 3 sự kiện, mỗi sự kiện 1–2 suất diễn (`R__seed_app.sql`).
+### [x] M1.4 Organizer tạo sự kiện
+- [x] Đăng ký Organizer (`pending`); CRUD sự kiện, suất diễn (bảng organizers, organizer_members, venues, events, showtimes trong schema app); upload ảnh lên MinIO.
+- [x] RBAC theo `organizer_members`.
+- [x] Seed dev: 1 organizer đã duyệt, 3 sự kiện, mỗi sự kiện 1–2 suất diễn (`R__seed_app.sql`).
 - **Kiểm tra:** organizer A không sửa được sự kiện của organizer B (test).
 
 ### [ ] M1.3 Catalog đọc
@@ -211,8 +211,13 @@ Thứ tự: Queue → Inventory → Check-in. Mỗi core lặp lại các bướ
 
 _(Agent ghi vào đây khi gặp điểm không rõ hoặc cần vượt phạm vi. Mỗi dòng: ngày · milestone · câu hỏi.)_
 
-
 ## Nhật ký
+
+- 2026-12-05 · M1.4 · Bỏ UID 0 để MinIO dev chạy bằng user mặc định của image Chainguard. Thư mục dữ liệu trên volume cũ không ghi được bằng user đó, nên Compose tạo volume `minio-data-nonroot` và gắn vào `/data`. `task infra:up`, `task infra:ps` và `task test:integration` pass ngoài sandbox, đã duyệt. MinIO healthy và bài upload ảnh pass.
+
+- 2026-12-05 · M1.4 · Chuyển dev và Testcontainers sang hai image MinIO Chainguard ghim digest từ tag `latest` ngày 2026-12-05 theo ADR-003. Compose dùng `mc` để tạo bucket và kiểm tra health, giữ volume hiện có với UID 0. `task infra:up`, `task infra:ps` và `task test:integration` pass ngoài sandbox, đã duyệt. MinIO healthy, log xác nhận API 9000 và console 9001. Cả 7 bài OrganizerIT pass, gồm upload và đọc lại ảnh từ MinIO.
+
+- 2026-12-05 · M1.4 · `task lint:fe`, `task test:fe` và Buf lint pass trong sandbox. `task deps`, `task gen`, `task infra:up`, `task infra:ps`, `task seed`, `task lint`, `task test:unit`, `task test:integration` và `task smoke` pass ngoài sandbox, đã duyệt. Sinh lại contract không đổi. MinIO healthy sau khi tạo bucket. Bảy OrganizerIT pass với Postgres, Redis và MinIO thật, và `ApplicationModules.verify()` pass. Với `task dev`, đã đăng nhập bằng OTP trên Chrome, xem đủ ba sự kiện seed và mở chi tiết Đêm nhạc sống với hai suất diễn.
 
 - 2026-12-04 · CR-001 · Cập nhật tài liệu, không đổi code.
 

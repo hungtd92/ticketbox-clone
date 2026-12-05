@@ -5,7 +5,8 @@
     "./button": "./src/components/button.tsx",
     "./badge": "./src/components/badge.tsx",
     "./card": "./src/components/card.tsx",
-    "./field": "./src/components/field.tsx"
+    "./field": "./src/components/field.tsx",
+    "./image-placeholder": "./src/components/image-placeholder.tsx"
   },
   "peerDependencies": {
     "react": "^19"

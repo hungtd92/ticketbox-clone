@@ -1,5 +1,9 @@
 name: ticketbox
 
+x-minio-images: &minio-images
+  minio-server: docker-image://cgr.dev/chainguard/minio@sha256:7cba7a29c46ea160cf4680fec4071732fb46837c2ef403bd322cd8ed8a7c2589 # latest, 2026-12-05
+  minio-client: docker-image://cgr.dev/chainguard/minio-client@sha256:6e5e793e3197a0a5135a3f8fcbddfdef3fb7bdcaf43b1da742387ada1f6c7a98 # latest, 2026-12-05
+
 services:
   postgres:
     image: postgres:16
@@ -58,19 +62,38 @@ services:
       retries: 12
 
   minio:
-    image: quay.io/minio/minio:RELEASE.2025-09-06T17-38-46Z
-    profiles: ["storage"]
+    pull_policy: build
+    build:
+      context: .
+      additional_contexts: *minio-images
+      dockerfile_inline: |
+        FROM minio-client AS client
+        FROM minio-server
+        COPY --from=client /usr/bin/mc /usr/bin/mc
     command: ["server", "/data", "--console-address", ":9001"]
+    post_start:
+      - command: ["/usr/bin/mc", "ready", "local"]
+      - command:
+          - /usr/bin/mc
+          - alias
+          - set
+          - storage
+          - http://127.0.0.1:9000
+          - ${S3_ACCESS_KEY:-ticketbox}
+          - ${S3_SECRET_KEY:-ticketbox-local-storage}
+      - command: ["/usr/bin/mc", "mb", "--ignore-existing", "storage/${S3_BUCKET:-event-covers}"]
+      - command: ["/usr/bin/mc", "anonymous", "set", "download", "storage/${S3_BUCKET:-event-covers}"]
     environment:
       MINIO_ROOT_USER: ${S3_ACCESS_KEY:-ticketbox}
       MINIO_ROOT_PASSWORD: ${S3_SECRET_KEY:-ticketbox-local-storage}
+      MC_CONFIG_DIR: /tmp/minio-client
     ports:
       - "127.0.0.1:9000:9000"
       - "127.0.0.1:9001:9001"
     volumes:
-      - minio-data:/data
+      - minio-data-nonroot:/data
     healthcheck:
-      test: ["CMD", "mc", "ready", "local"]
+      test: ["CMD", "/usr/bin/mc", "stat", "storage/${S3_BUCKET:-event-covers}"]
       interval: 5s
       timeout: 3s
       retries: 12
@@ -79,4 +102,4 @@ volumes:
   postgres-data:
   redis-data:
   meili-data:
-  minio-data:
+  minio-data-nonroot:
