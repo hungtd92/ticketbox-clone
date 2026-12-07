@@ -25,6 +25,8 @@ import vn.ticketbox.inventory.api.InventoryPort;
         classes = InventoryIntegrationSupport.TestApplication.class,
         webEnvironment = SpringBootTest.WebEnvironment.NONE,
         properties = {
+            "jobrunr.job-scheduler.enabled=false",
+            "jobrunr.background-job-server.enabled=false",
             "spring.flyway.schemas=inventory",
             "spring.flyway.locations=classpath:db/migration/inventory"
         })

@@ -120,10 +120,10 @@
 - [x] Trang chủ và tìm kiếm hiện giá, bộ lọc giá và trạng thái Hết vé.
 - [x] Trang chi tiết hiện bảng hạng vé và làm mới tồn kho trong giờ bán. Panel Admin hiện số hạng và tổng vé.
 
-### [ ] M2.2 Hết hạn hold
-- [ ] JobRunr job `releaseHold` hẹn đúng `expiresAt`; idempotent.
-- [ ] Job đối soát Redis từ DB mỗi phút, gồm cả thay đổi tổng vé chưa đồng bộ được sau commit.
-- **Kiểm tra:** SPEC AC2 (vé quay lại kho ≤ 30 giây); test E2 (xoá key Redis → vẫn không oversell).
+### [x] M2.2 Hết hạn hold
+- [x] JobRunr job `releaseExpiredHold` hẹn đúng `expiresAt`, có job quét dự phòng mỗi 15 giây.
+- [x] Job đối soát Redis từ DB mỗi phút, gồm cả thay đổi tổng vé chưa đồng bộ được sau commit.
+- **Kiểm tra:** SPEC AC2 (vé quay lại kho ≤ 30 giây), AC7 (200 luồng không oversell) và E2 (khoá Redis thiếu hoặc lệch).
 
 ### [ ] M2.3 Ordering
 - [ ] `POST /orders` từ hold, `GET /orders/{id}`; state machine order; `Idempotency-Key`.
@@ -219,6 +219,9 @@ _(Agent ghi vào đây khi gặp điểm không rõ hoặc cần vượt phạm 
 
 ## Nhật ký
 
+- 2026-12-07 · M2.2 · `task lint` và `task test:unit` pass (B1). `task gen` không tạo diff. `task deps`, `task infra:up`, `task seed` và `task test:integration` pass (B2, đã duyệt). Cả 54 integration test pass, gồm AC2 với TTL 2 giây, E2, 50 lượt confirm tranh với hết hạn và AC7 với 200 luồng. `task dev` khởi động web, backend và JobRunr. `task smoke` pass.
+- 2026-12-07 · M2.2 · Đối soát hạng vé của suất bookable khi `sale_ends_at > now() - hold-ttl`. Khoảng đệm cấu hình phủ lượt giữ chỗ sát giờ đóng bán. Giữ nguyên contract Inventory.
+- 2026-12-07 · M2.2 · `task lint:fe` và `task test:fe` pass. Tạm dừng triển khai để làm rõ nguồn giờ bắt đầu suất cho job đối soát.
 - 2026-12-06 · M2.1b · Buf lint, Buf breaking, `task lint` và `task test:unit` pass, gồm Spring Modulith và NoCrossSchemaAccessTest. `task gen` chạy lại không đổi. `task infra:up`, `task seed` và `task test:integration` pass (B2, đã duyệt). Cả 45 integration test pass, gồm kiểm tra giữ chỗ trước/sau duyệt, phân quyền BTC, AC7 với 200 luồng, tăng tồn kho Redis và giá sau duyệt. `task dev` khởi động web và backend, `task smoke` pass. Kiểm tra trực quan chưa thực hiện được do trình duyệt không kết nối.
 - 2026-12-05 · M2.1b · Sự kiện published chỉ được tăng tổng vé, kể cả trước giờ bán. Kiểm tra sửa giá lúc draft rồi duyệt để xác nhận chỉ mục nhận giá mới.
 - 2026-12-05 · M2.1b · Draft được thêm, sửa, xoá hạng vé tự do, không áp khoá E10. Inventory chỉ cho giữ chỗ sau khi catalog chuyển quyền bookable qua sự kiện Admin duyệt.

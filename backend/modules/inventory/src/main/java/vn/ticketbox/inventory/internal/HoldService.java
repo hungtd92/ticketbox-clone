@@ -9,6 +9,7 @@ import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.google.protobuf.Timestamp;
+import java.time.Clock;
 import java.time.Duration;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
@@ -18,18 +19,29 @@ import java.util.List;
 import java.util.Map;
 import java.util.TreeMap;
 import java.util.UUID;
+import org.jobrunr.scheduling.JobScheduler;
 import org.jooq.DSLContext;
 import org.jooq.Field;
 import org.jooq.JSONB;
 import org.jooq.exception.IntegrityConstraintViolationException;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.ObjectProvider;
+import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.context.ApplicationEventPublisher;
+import org.springframework.core.task.TaskExecutor;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 import ticketbox.inventory.v1.GetAvailabilityResponse;
 import ticketbox.inventory.v1.HoldItem;
 import ticketbox.inventory.v1.HoldRequest;
 import ticketbox.inventory.v1.HoldResponse;
 import ticketbox.inventory.v1.TicketAvailability;
+import vn.ticketbox.inventory.api.InventoryEvents.HoldReleased;
+import vn.ticketbox.inventory.api.InventoryEvents.ReleaseReason;
 import vn.ticketbox.inventory.api.InventoryException;
 import vn.ticketbox.inventory.api.SoldOutException;
 import vn.ticketbox.inventory.internal.jooq.tables.records.HoldsRecord;
@@ -38,7 +50,8 @@ import vn.ticketbox.platform.id.UuidV7;
 
 @Service
 public class HoldService {
-    private static final String ACTIVE = "active";
+    private static final Logger LOG = LoggerFactory.getLogger(HoldService.class);
+    static final String ACTIVE = "active";
     private static final String CONFIRMED = "confirmed";
     private static final String RELEASED = "released";
     private static final TypeReference<List<Line>> LINES = new TypeReference<>() {};
@@ -51,11 +64,21 @@ public class HoldService {
     private final InventoryScripts redis;
     private final ObjectMapper json;
     private final Duration ttl;
+    private final Clock clock;
+    private final ObjectProvider<JobScheduler> scheduler;
+    private final TaskExecutor expiryExecutor;
+    private final ApplicationEventPublisher events;
+    private final InventoryMetrics metrics;
 
     HoldService(
             DSLContext db,
             InventoryScripts redis,
             ObjectMapper json,
+            @Qualifier("inventoryClock") Clock clock,
+            ObjectProvider<JobScheduler> scheduler,
+            @Qualifier("applicationTaskExecutor") TaskExecutor expiryExecutor,
+            ApplicationEventPublisher events,
+            InventoryMetrics metrics,
             @Value("${ticketbox.hold-ttl:10m}") Duration ttl) {
         if (ttl.toMillis() <= 0) {
             throw new IllegalArgumentException("Hold TTL must be positive.");
@@ -64,6 +87,11 @@ public class HoldService {
         this.redis = redis;
         this.json = json;
         this.ttl = ttl;
+        this.clock = clock;
+        this.scheduler = scheduler;
+        this.expiryExecutor = expiryExecutor;
+        this.events = events;
+        this.metrics = metrics;
     }
 
     public HoldResponse hold(HoldRequest request) {
@@ -111,7 +139,7 @@ public class HoldService {
                                                         .eq(showtime)
                                                         .and(TICKET_TYPES.ID.in(items.keySet())))
                                         .fetchMap(TICKET_TYPES.ID);
-                        var now = OffsetDateTime.now(ZoneOffset.UTC);
+                        var now = now();
                         items.forEach(
                                 (id, qty) -> {
                                     var type = types.get(id);
@@ -189,6 +217,7 @@ public class HoldService {
                                 .set(HOLDS.EXPIRES_AT, expires)
                                 .set(HOLDS.STATUS, ACTIVE)
                                 .execute();
+                        afterCommit(() -> enqueueExpiry(holdId, expires));
                         return response(holdId, expires, lines);
                     });
         } catch (RuntimeException failure) {
@@ -221,38 +250,72 @@ public class HoldService {
 
     public void release(String requestId, String holdId, String userId) {
         transition(
-                requestId(requestId), id(holdId), userId.isEmpty() ? null : id(userId), RELEASED);
+                requestId(requestId),
+                id(holdId),
+                userId.isEmpty() ? null : id(userId),
+                ReleaseReason.cancelled);
     }
 
     public void confirm(String requestId, String holdId) {
-        transition(requestId(requestId), id(holdId), null, CONFIRMED);
+        transition(requestId(requestId), id(holdId), null, null);
     }
 
-    private void transition(String requestId, UUID holdId, UUID buyer, String target) {
-        boolean release = target.equals(RELEASED);
+    void releaseExpiredHold(UUID holdId) {
+        transition(null, holdId, null, ReleaseReason.expired);
+    }
+
+    private void transition(String requestId, UUID holdId, UUID buyer, ReleaseReason reason) {
+        boolean release = reason != null;
+        boolean expiry = reason == ReleaseReason.expired;
+        String target = release ? RELEASED : CONFIRMED;
         Field<String> action = release ? HOLDS.RELEASE_REQUEST_ID : HOLDS.CONFIRM_REQUEST_ID;
         db.transaction(
                 configuration -> {
                     var tx = configuration.dsl();
-                    lockRequest(tx, target, requestId);
-                    var hold =
-                            tx.selectFrom(HOLDS).where(HOLDS.ID.eq(holdId)).forUpdate().fetchOne();
-                    if (hold == null || (buyer != null && !buyer.equals(hold.getUserId()))) {
-                        throw InventoryException.holdNotFound();
-                    }
-                    var previous =
-                            tx.select(HOLDS.ID)
-                                    .from(HOLDS)
-                                    .where(action.eq(requestId))
-                                    .fetchOne(HOLDS.ID);
-                    if (previous != null && !previous.equals(holdId)) {
-                        throw InventoryException.idempotencyConflict();
-                    }
-                    if (!ACTIVE.equals(hold.getStatus())) {
-                        if (!release && !CONFIRMED.equals(hold.getStatus())) {
+                    HoldsRecord hold;
+                    if (expiry) {
+                        hold =
+                                tx.update(HOLDS)
+                                        .set(HOLDS.STATUS, RELEASED)
+                                        .where(
+                                                HOLDS.ID
+                                                        .eq(holdId)
+                                                        .and(HOLDS.STATUS.eq(ACTIVE))
+                                                        .and(HOLDS.EXPIRES_AT.le(now())))
+                                        .returning()
+                                        .fetchOne();
+                        if (hold == null) {
+                            return;
+                        }
+                    } else {
+                        lockRequest(tx, target, requestId);
+                        hold =
+                                tx.selectFrom(HOLDS)
+                                        .where(HOLDS.ID.eq(holdId))
+                                        .forUpdate()
+                                        .fetchOne();
+                        if (hold == null || (buyer != null && !buyer.equals(hold.getUserId()))) {
                             throw InventoryException.holdNotFound();
                         }
-                        return;
+                        var previous =
+                                tx.select(HOLDS.ID)
+                                        .from(HOLDS)
+                                        .where(action.eq(requestId))
+                                        .fetchOne(HOLDS.ID);
+                        if (previous != null && !previous.equals(holdId)) {
+                            throw InventoryException.idempotencyConflict();
+                        }
+                        if (!ACTIVE.equals(hold.getStatus())) {
+                            if (!release && !CONFIRMED.equals(hold.getStatus())) {
+                                throw InventoryException.holdNotFound();
+                            }
+                            return;
+                        }
+                        tx.update(HOLDS)
+                                .set(HOLDS.STATUS, target)
+                                .set(action, requestId)
+                                .where(HOLDS.ID.eq(holdId).and(HOLDS.STATUS.eq(ACTIVE)))
+                                .execute();
                     }
 
                     var items = quantities(readLines(hold));
@@ -268,31 +331,89 @@ public class HoldService {
                                                         TICKET_TYPES.SOLD_QTY,
                                                         TICKET_TYPES.SOLD_QTY.add(
                                                                 release ? 0 : qty))
-                                                .where(TICKET_TYPES.ID.eq(id))
+                                                .where(
+                                                        TICKET_TYPES
+                                                                .ID
+                                                                .eq(id)
+                                                                .and(TICKET_TYPES.HELD_QTY.ge(qty)))
                                                 .returning()
                                                 .fetchSingle();
                                 ceilings.put(id, remainingInDatabase(ticket));
                             });
-                    tx.update(HOLDS)
-                            .set(HOLDS.STATUS, target)
-                            .set(action, requestId)
-                            .where(HOLDS.ID.eq(holdId))
-                            .execute();
                     if (release) {
-                        redis.release(
-                                hold.getShowtimeId(),
-                                hold.getRequestId(),
-                                holdId,
-                                ttl,
-                                "release",
-                                items,
-                                ceilings);
+                        events.publishEvent(new HoldReleased(holdId, reason));
+                        afterCommit(() -> restoreCachedInventory(hold, reason, items, ceilings));
                     }
                 });
     }
 
+    private void enqueueExpiry(UUID holdId, OffsetDateTime expires) {
+        try {
+            JobScheduler jobs = scheduler.getIfAvailable();
+            if (jobs != null) {
+                // Spring still holds the transaction connection during afterCommit.
+                // JobRunr needs a separate connection, so don't wait for it on this thread.
+                expiryExecutor.execute(() -> scheduleExpiry(jobs, holdId, expires));
+            }
+        } catch (RuntimeException failure) {
+            logSchedulingFailure(holdId, failure);
+        }
+    }
+
+    private void scheduleExpiry(JobScheduler jobs, UUID holdId, OffsetDateTime expires) {
+        try {
+            jobs.<InventoryJobs>schedule(
+                    holdId, expires.toInstant(), job -> job.releaseExpiredHold(holdId));
+        } catch (RuntimeException failure) {
+            logSchedulingFailure(holdId, failure);
+        }
+    }
+
+    private static void logSchedulingFailure(UUID holdId, RuntimeException failure) {
+        LOG.warn(
+                "Could not schedule expiry for hold {} ({}). The sweep will pick it up.",
+                holdId,
+                failure.getClass().getSimpleName());
+    }
+
+    private void restoreCachedInventory(
+            HoldsRecord hold,
+            ReleaseReason reason,
+            Map<UUID, Integer> items,
+            Map<UUID, Integer> ceilings) {
+        metrics.holdReleased(reason);
+        try {
+            redis.release(
+                    hold.getShowtimeId(),
+                    hold.getRequestId(),
+                    hold.getId(),
+                    ttl,
+                    "release",
+                    items,
+                    ceilings);
+        } catch (RuntimeException failure) {
+            LOG.warn(
+                    "Could not restore cached inventory for hold {}. Reconciliation will retry.",
+                    hold.getId());
+        }
+    }
+
+    private static void afterCommit(Runnable action) {
+        TransactionSynchronizationManager.registerSynchronization(
+                new TransactionSynchronization() {
+                    @Override
+                    public void afterCommit() {
+                        action.run();
+                    }
+                });
+    }
+
+    private OffsetDateTime now() {
+        return OffsetDateTime.ofInstant(clock.instant(), ZoneOffset.UTC);
+    }
+
     public GetAvailabilityResponse getAvailability(String showtimeId) {
-        var now = OffsetDateTime.now(ZoneOffset.UTC);
+        var now = now();
         var response = GetAvailabilityResponse.newBuilder();
         db.selectFrom(TICKET_TYPES)
                 .where(TICKET_TYPES.SHOWTIME_ID.eq(id(showtimeId)))
@@ -332,7 +453,7 @@ public class HoldService {
         return Math.max(0, Integer.parseInt(remaining));
     }
 
-    private static int remainingInDatabase(TicketTypesRecord type) {
+    static int remainingInDatabase(TicketTypesRecord type) {
         return type.getTotalQty() - type.getSoldQty() - type.getHeldQty();
     }
 
