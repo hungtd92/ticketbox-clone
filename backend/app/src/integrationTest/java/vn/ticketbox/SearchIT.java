@@ -129,6 +129,7 @@ class SearchIT {
         }
     }
 
+    @Autowired private vn.ticketbox.inventory.api.InventoryPort inventory;
     @Autowired private JdbcTemplate jdbc;
     @Autowired private ObjectMapper json;
     @Autowired private JwtIssuer jwt;
@@ -151,12 +152,47 @@ class SearchIT {
         String buyer = jwt.issue(UUID.randomUUID(), "buyer");
 
         UUID music =
-                event("weekend-music", "Đêm Nhạc", "Nhạc sống", "review", DALAT, NOW.plusHours(4));
+                event("weekend-music", "Đêm Nhạc", "Nhạc sống", "draft", DALAT, NOW.plusHours(4));
         UUID workshop =
                 event("month-workshop", "Workshop", "Hội thảo", "review", HANOI, NOW.plusDays(5));
         event("seeded-music", "Hòa âm", "Nhạc sống", "published", DALAT, NOW.plusHours(8));
         event("draft-music", "Nhạc nháp", "Nhạc sống", "draft", DALAT, NOW.plusHours(8));
         event("pending-music", "Nhạc chờ duyệt", "Nhạc sống", "review", DALAT, NOW.plusHours(8));
+
+        var musicShowtime =
+                jdbc.queryForObject(
+                        "SELECT id FROM app.showtimes WHERE event_id = ?", UUID.class, music);
+        var settings =
+                ticketbox.inventory.v1.TicketTypeSettings.newBuilder()
+                        .setName("Phổ thông")
+                        .setPrice(100000)
+                        .setTotalQty(0)
+                        .setMaxPerOrder(1)
+                        .setSaleStartsAt(
+                                com.google.protobuf.Timestamp.newBuilder()
+                                        .setSeconds(NOW.minusHours(1).toEpochSecond()))
+                        .setSaleEndsAt(
+                                com.google.protobuf.Timestamp.newBuilder()
+                                        .setSeconds(NOW.plusHours(1).toEpochSecond()));
+        var ticket =
+                inventory
+                        .createTicketType(
+                                ticketbox.inventory.v1.CreateTicketTypeRequest.newBuilder()
+                                        .setShowtimeId(musicShowtime.toString())
+                                        .setRequestId("search-create")
+                                        .setSettings(settings)
+                                        .build())
+                        .getItem();
+        inventory.updateTicketType(
+                ticketbox.inventory.v1.UpdateTicketTypeRequest.newBuilder()
+                        .setShowtimeId(musicShowtime.toString())
+                        .setTicketTypeId(ticket.getId())
+                        .setRequestId("search-update")
+                        .setSettings(
+                                ticketbox.inventory.v1.TicketTypeSettings.newBuilder()
+                                        .setPrice(500000))
+                        .build());
+        jdbc.update("UPDATE app.events SET status = 'review' WHERE id = ?", music);
 
         assertThat(post("/admin/events/" + music + "/approve", admin).statusCode()).isEqualTo(204);
         assertThat(post("/admin/events/" + workshop + "/approve", admin).statusCode())
@@ -165,6 +201,12 @@ class SearchIT {
                 .untilAsserted(
                         () -> {
                             assertSlugs("?q=nhac", "weekend-music");
+                            assertSlugs("?price=500k_1m", "weekend-music");
+                            assertSlugs("?price=under_500k");
+                            assertThat(search("?price=500k_1m").at("/items/0/minPrice").asLong())
+                                    .isEqualTo(500000);
+                            assertThat(search("?price=500k_1m").at("/items/0/soldOut").asBoolean())
+                                    .isTrue();
                             assertSlugs("?q=da+lat", "weekend-music");
                             assertSlugs("?q=doi+gio", "weekend-music", "month-workshop");
                             assertThat(

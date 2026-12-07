@@ -65,14 +65,75 @@ public class EventService {
     private final CoverStorage covers;
 
     private final ApplicationEventPublisher events;
+    private final vn.ticketbox.inventory.api.InventoryPort inventoryPort;
 
     EventService(
             NamedParameterJdbcTemplate jdbc,
             CoverStorage covers,
-            ApplicationEventPublisher events) {
+            ApplicationEventPublisher events,
+            vn.ticketbox.inventory.api.InventoryPort inventoryPort) {
         this.jdbc = jdbc;
         this.covers = covers;
         this.events = events;
+        this.inventoryPort = inventoryPort;
+    }
+
+    public record TicketShowtime(UUID id, OrgEvent.StatusEnum status, OffsetDateTime startsAt) {}
+
+    public List<TicketShowtime> ticketShowtimes(
+            List<UUID> organizers, UUID showtime, boolean lock) {
+        if (organizers.isEmpty()) {
+            return List.of();
+        }
+        return jdbc.query(
+                """
+                SELECT s.id, s.starts_at, e.status FROM app.showtimes s
+                JOIN app.events e ON e.id = s.event_id
+                WHERE e.organizer_id IN (:organizers)
+                  AND (CAST(:showtime AS uuid) IS NULL OR s.id = :showtime)
+                ORDER BY e.id, s.id
+                """
+                        + (lock ? " FOR UPDATE OF e" : ""),
+                new org.springframework.jdbc.core.namedparam.MapSqlParameterSource(
+                                "organizers", organizers)
+                        .addValue("showtime", showtime),
+                (row, index) ->
+                        new TicketShowtime(
+                                row.getObject("id", UUID.class),
+                                OrgEvent.StatusEnum.fromValue(row.getString("status")),
+                                row.getObject("starts_at", OffsetDateTime.class)));
+    }
+
+    @org.springframework.context.event.EventListener(
+            org.springframework.boot.context.event.ApplicationReadyEvent.class)
+    public void enableExistingPublishedShowtimes() {
+        var ids =
+                jdbc.getJdbcTemplate()
+                        .query(
+                                """
+SELECT s.id FROM app.showtimes s JOIN app.events e ON e.id = s.event_id
+WHERE e.status = 'published'
+""",
+                                (row, index) -> row.getObject(1, UUID.class).toString());
+        if (!ids.isEmpty()) {
+            inventoryPort.setShowtimesBookable(
+                    ticketbox.inventory.v1.SetShowtimesBookableRequest.newBuilder()
+                            .addAllShowtimeId(ids)
+                            .build());
+        }
+    }
+
+    @org.springframework.modulith.ApplicationModuleListener
+    public void enablePublishedShowtimes(EventReviewed review) {
+        if ("approve".equals(review.action())) {
+            inventoryPort.setShowtimesBookable(
+                    ticketbox.inventory.v1.SetShowtimesBookableRequest.newBuilder()
+                            .addAllShowtimeId(
+                                    eventShowtimes(review.targetId()).stream()
+                                            .map(showtime -> showtime.getId().toString())
+                                            .toList())
+                            .build());
+        }
     }
 
     public record ReviewItem(UUID id, String title, UUID organizerId, OffsetDateTime submittedAt) {}

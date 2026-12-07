@@ -5,7 +5,8 @@ import { Button } from "@ticketbox/ui/button";
 import { Card } from "@ticketbox/ui/card";
 import { Field } from "@ticketbox/ui/field";
 import { useState, type FormEvent } from "react";
-import type { Showtime, ShowtimeInput } from "./api";
+import type { Event, Showtime, ShowtimeInput } from "./api";
+import { TicketTypes } from "./ticket-types";
 import { useOrganizer } from "./shell";
 
 const fields = [
@@ -63,7 +64,7 @@ function ShowtimeForm({ showtime, busy, save, cancel }: {
   );
 }
 
-export function Showtimes({ eventId, editable }: { eventId: string; editable: boolean }) {
+export function Showtimes({ eventId, editable, status }: { eventId: string; editable: boolean; status: Event["status"] }) {
   const { api, key } = useOrganizer();
   const cache = useQueryClient();
   const queryKey = [...key, "showtimes", eventId];
@@ -98,7 +99,7 @@ export function Showtimes({ eventId, editable }: { eventId: string; editable: bo
         : list.isError ? <p role="alert">{list.error.message}</p>
         : list.data.length === 0 ? <p>Chưa có suất diễn.</p>
         : <ul className="divide-y divide-border">
-          {list.data.map((showtime) => <li key={showtime.id} className="flex flex-wrap items-start justify-between gap-2 py-3">
+          {list.data.map((showtime) => <li key={showtime.id} className="grid gap-3 py-3">
             <div className="grid gap-1">
               <p className="font-semibold">{showtime.venue.name}</p>
               <p>{showtime.venue.address}, {showtime.venue.city}</p>
@@ -118,6 +119,7 @@ export function Showtimes({ eventId, editable }: { eventId: string; editable: bo
                 }
               }}>Xoá</Button>
             </div>}
+            <TicketTypes showtime={showtime} status={status} />
           </li>)}
         </ul>}
       {(save.error || remove.error) && <p role="alert" className="text-danger">{(save.error || remove.error)?.message}</p>}

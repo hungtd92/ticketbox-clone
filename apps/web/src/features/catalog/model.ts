@@ -7,13 +7,33 @@ export type EventDetailData = NonNullable<Awaited<ReturnType<typeof loadEventDet
 export type CatalogFilters = {
   category?: string;
   city?: string;
+  price?: PriceRange;
   when?: "weekend" | "month";
 };
 
-export function catalogFilters(category: unknown, city: unknown, when: unknown): CatalogFilters {
+export const priceRanges = {
+  free: "Miễn phí",
+  under_500k: "Dưới 500.000 đ",
+  "500k_1m": "500.000–1.000.000 đ",
+  over_1m: "Trên 1.000.000 đ",
+} as const;
+type PriceRange = keyof typeof priceRanges;
+
+export function priceRange(value: unknown): PriceRange | undefined {
+  return typeof value === "string" && Object.hasOwn(priceRanges, value) ? value as PriceRange : undefined;
+}
+
+const vnd = new Intl.NumberFormat("vi-VN");
+
+export function ticketPrice(value: number) {
+  return value === 0 ? "Miễn phí" : `${vnd.format(value)} đ`;
+}
+
+export function catalogFilters(category: unknown, city: unknown, when: unknown, price?: unknown): CatalogFilters {
   return {
     category: typeof category === "string" && category ? category : undefined,
     city: typeof city === "string" && city ? city : undefined,
+    price: priceRange(price),
     when: when === "weekend" || when === "month" ? when : undefined,
   };
 }
@@ -32,6 +52,7 @@ export function searchHref(q: string, filters: CatalogFilters, page = 1) {
 function href(path: string, filters: CatalogFilters, params: URLSearchParams) {
   if (filters.category) params.set("category", filters.category);
   if (filters.city) params.set("city", filters.city);
+  if (filters.price) params.set("price", filters.price);
   if (filters.when) params.set("when", filters.when);
   const query = params.toString();
   return query ? `${path}?${query}` : path;

@@ -25,8 +25,8 @@ class PublicEventController implements CatalogApi {
 
     @Override
     public ResponseEntity<PublicEventPage> listPublicEvents(
-            String category, String city, String when, String cursor, Integer limit) {
-        return cached(catalog.list(category, city, when, cursor, limit));
+            String category, String city, String price, String when, String cursor, Integer limit) {
+        return cached(catalog.list(category, city, price, when, cursor, limit));
     }
 
     @Override

@@ -19,8 +19,14 @@ class SearchController implements SearchApi, SearchAdminApi {
 
     @Override
     public ResponseEntity<SearchEventPage> searchEvents(
-            String q, String category, String city, String when, Integer page, Integer limit) {
-        return ResponseEntity.ok(search.search(q, category, city, when, page, limit));
+            String q,
+            String category,
+            String city,
+            String price,
+            String when,
+            Integer page,
+            Integer limit) {
+        return ResponseEntity.ok(search.search(q, category, city, price, when, page, limit));
     }
 
     @Override

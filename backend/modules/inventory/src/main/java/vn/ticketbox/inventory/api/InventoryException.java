@@ -42,4 +42,28 @@ public class InventoryException extends BusinessException {
         return new InventoryException(
                 HttpStatus.BAD_REQUEST, "http_400", "Invalid inventory request.");
     }
+
+    public static InventoryException invalidSaleWindow() {
+        return new InventoryException(
+                HttpStatus.BAD_REQUEST, "invalid_sale_window", "Invalid ticket sale window.");
+    }
+
+    public static InventoryException ticketTypeLocked() {
+        return new InventoryException(
+                HttpStatus.CONFLICT,
+                "ticket_type_locked",
+                "This ticket type is locked after publication.");
+    }
+
+    public static InventoryException quantityBelowCommitted() {
+        return new InventoryException(
+                HttpStatus.CONFLICT,
+                "quantity_below_committed",
+                "Total quantity is below sold and held tickets.");
+    }
+
+    public static InventoryException ticketTypeNotFound() {
+        return new InventoryException(
+                HttpStatus.NOT_FOUND, "ticket_type_not_found", "Ticket type not found.");
+    }
 }

@@ -83,17 +83,25 @@ public class HoldController implements InventoryApi {
                         .map(
                                 item ->
                                         new TicketTypeAvailability(
-                                                UUID.fromString(item.getTicketTypeId()),
-                                                item.getName(),
-                                                item.getPrice(),
-                                                item.getRemaining(),
-                                                item.getMaxPerOrder(),
-                                                TicketTypeAvailability.SaleStatusEnum.fromValue(
-                                                        item.getSaleStatus())))
+                                                        UUID.fromString(item.getTicketTypeId()),
+                                                        item.getName(),
+                                                        item.getPrice(),
+                                                        item.getRemaining(),
+                                                        item.getMaxPerOrder(),
+                                                        TicketTypeAvailability.SaleStatusEnum
+                                                                .fromValue(item.getSaleStatus()))
+                                                .description(item.getDescription())
+                                                .totalQty(item.getTotalQty())
+                                                .saleStartsAt(time(item.getSaleStartsAt()))
+                                                .saleEndsAt(time(item.getSaleEndsAt())))
                         .toList();
         return ResponseEntity.ok()
                 .header(HttpHeaders.CACHE_CONTROL, "public, max-age=2")
                 .body(new ShowtimeAvailability(items));
+    }
+
+    private static java.time.OffsetDateTime time(com.google.protobuf.Timestamp time) {
+        return Instant.ofEpochSecond(time.getSeconds(), time.getNanos()).atOffset(ZoneOffset.UTC);
     }
 
     private static String subject() {

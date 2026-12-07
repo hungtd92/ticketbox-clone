@@ -45,6 +45,7 @@ public class SearchIndexer {
     private final SearchOrganizerNames organizers;
     private final ApplicationEventPublisher events;
     private final Clock clock;
+    private final CatalogInventory catalogInventory;
 
     SearchIndexer(
             @Value("${ticketbox.search.url}") String url,
@@ -53,13 +54,15 @@ public class SearchIndexer {
             NamedParameterJdbcTemplate jdbc,
             SearchOrganizerNames organizers,
             ApplicationEventPublisher events,
-            Clock clock) {
+            Clock clock,
+            CatalogInventory catalogInventory) {
         this.client = key.isBlank() ? null : new Client(new Config(url, key));
         this.json = json;
         this.jdbc = jdbc;
         this.organizers = organizers;
         this.events = events;
         this.clock = clock;
+        this.catalogInventory = catalogInventory;
     }
 
     public boolean configured() {
@@ -67,12 +70,22 @@ public class SearchIndexer {
     }
 
     SearchEventPage search(
-            String q, String category, String city, String when, int page, int limit) {
+            String q,
+            String category,
+            String city,
+            String price,
+            String when,
+            int page,
+            int limit) {
         var now = clock.instant().atOffset(ZoneOffset.UTC);
         var window = CatalogDateWindow.from(now, when);
         var filters = new ArrayList<String>();
         addEquality(filters, "category", category);
         addEquality(filters, "city", city);
+        var priceFilter = PriceFilter.from(price);
+        if (priceFilter != null) {
+            filters.add(priceFilter.expression("minPrice"));
+        }
         if (window != null) {
             filters.add(
                     "nextShowtimeAt >= "
@@ -95,9 +108,15 @@ public class SearchIndexer {
                 throw unavailable();
             }
             var result = (SearchResultPaginated) client.index(EVENTS).search(request);
-            return new SearchEventPage(
-                    result.getHits().stream().map(hit -> card(hit, now)).toList(),
-                    (long) result.getTotalHits());
+            var cards = new java.util.LinkedHashMap<UUID, PublicEventCard>();
+            result.getHits()
+                    .forEach(
+                            hit ->
+                                    cards.put(
+                                            UUID.fromString((String) hit.get("id")),
+                                            card(hit, now)));
+            catalogInventory.populateSoldOut(cards, now);
+            return new SearchEventPage(List.copyOf(cards.values()), (long) result.getTotalHits());
         } catch (MeilisearchException ex) {
             throw unavailable();
         }
@@ -114,9 +133,22 @@ public class SearchIndexer {
             return;
         }
         lockIndex();
-        var index = ensureIndex(EVENTS, false);
-        var documents = documents(event.targetId(), null);
+        catalogInventory.refreshPrices(List.of(event.targetId()));
+        indexEvent(event.targetId());
+    }
+
+    @ApplicationModuleListener
+    public void onCatalogPriceChanged(CatalogPriceChanged event) {
+        if (configured()) {
+            lockIndex();
+            indexEvent(event.eventId());
+        }
+    }
+
+    private void indexEvent(UUID eventId) {
+        var documents = documents(eventId, null);
         if (!documents.isEmpty()) {
+            var index = ensureIndex(EVENTS, false);
             await(index, index.addDocuments(encode(documents), "id"));
         }
     }
@@ -139,7 +171,7 @@ public class SearchIndexer {
     public void initialize(boolean dev) {
         lockIndex();
         var index = ensureIndex(EVENTS, true);
-        if (dev && index.getStats().getNumberOfDocuments() == 0) {
+        if (dev) {
             rebuild(index);
         }
     }
@@ -152,6 +184,8 @@ public class SearchIndexer {
         do {
             batch = documents(null, cursor);
             if (!batch.isEmpty()) {
+                catalogInventory.refreshPrices(batch.stream().map(SearchDocument::id).toList());
+                batch = documents(null, cursor);
                 await(staging, staging.addDocuments(encode(batch), "id"));
                 cursor = batch.getLast().id();
             }
@@ -193,8 +227,8 @@ public class SearchIndexer {
                                         "title", "searchText", "venueName", "organizerName"
                                     })
                             .setFilterableAttributes(
-                                    new String[] {"category", "city", "nextShowtimeAt"})
-                            .setSortableAttributes(new String[] {"nextShowtimeAt"});
+                                    new String[] {"category", "city", "nextShowtimeAt", "minPrice"})
+                            .setSortableAttributes(new String[] {"nextShowtimeAt", "minPrice"});
             await(index, index.updateSettings(settings));
         }
         return index;
@@ -212,20 +246,20 @@ public class SearchIndexer {
         var rows =
                 jdbc.query(
                         """
-                        SELECT e.id, e.slug, e.title, e.category, e.cover_url, e.organizer_id,
-                               s.city, s.name, s.starts_at, s.sale_starts_at, s.sale_ends_at
-                        FROM app.events e
-                        LEFT JOIN LATERAL (
-                            SELECT v.city, v.name, st.starts_at, st.sale_starts_at, st.sale_ends_at
-                            FROM app.showtimes st JOIN app.venues v ON v.id = st.venue_id
-                            WHERE st.event_id = e.id AND st.starts_at >= :now
-                            ORDER BY st.starts_at, st.id LIMIT 1
-                        ) s ON TRUE
-                        WHERE e.status = 'published'
-                          AND (CAST(:id AS uuid) IS NULL OR e.id = :id)
-                          AND (CAST(:after AS uuid) IS NULL OR e.id > :after)
-                        ORDER BY e.id LIMIT :limit
-                        """,
+SELECT e.id, e.slug, e.title, e.category, e.cover_url, e.organizer_id, e.min_price,
+       s.city, s.name, s.starts_at, s.sale_starts_at, s.sale_ends_at
+FROM app.events e
+LEFT JOIN LATERAL (
+    SELECT v.city, v.name, st.starts_at, st.sale_starts_at, st.sale_ends_at
+    FROM app.showtimes st JOIN app.venues v ON v.id = st.venue_id
+    WHERE st.event_id = e.id AND st.starts_at >= :now
+    ORDER BY st.starts_at, st.id LIMIT 1
+) s ON TRUE
+WHERE e.status = 'published'
+  AND (CAST(:id AS uuid) IS NULL OR e.id = :id)
+  AND (CAST(:after AS uuid) IS NULL OR e.id > :after)
+ORDER BY e.id LIMIT :limit
+""",
                         new MapSqlParameterSource("id", id)
                                 .addValue("after", after)
                                 .addValue("now", clock.instant().atOffset(ZoneOffset.UTC))
@@ -244,7 +278,8 @@ public class SearchIndexer {
                                                 row.getObject(
                                                         "sale_starts_at", OffsetDateTime.class)),
                                         millis(row.getObject("sale_ends_at", OffsetDateTime.class)),
-                                        row.getString("cover_url")));
+                                        row.getString("cover_url"),
+                                        row.getObject("min_price", Long.class)));
         var names =
                 organizers.names(rows.stream().map(DocumentRow::organizerId).distinct().toList());
         return rows.stream().map(row -> row.document(names.get(row.organizerId()))).toList();
@@ -272,13 +307,17 @@ public class SearchIndexer {
         boolean upcoming = next != null && !next.isBefore(now);
         var card =
                 new PublicEventCard(
-                        (String) hit.get("slug"),
-                        (String) hit.get("title"),
-                        (String) hit.get("category"),
-                        upcoming ? (String) hit.get("city") : null,
-                        (String) hit.get("coverUrl"),
-                        upcoming ? next : null,
-                        status);
+                                (String) hit.get("slug"),
+                                (String) hit.get("title"),
+                                (String) hit.get("category"),
+                                upcoming ? (String) hit.get("city") : null,
+                                (String) hit.get("coverUrl"),
+                                upcoming ? next : null,
+                                status)
+                        .minPrice(
+                                hit.get("minPrice") instanceof Number price
+                                        ? price.longValue()
+                                        : null);
         if (status == PublicSaleStatus.UPCOMING_SALE) {
             card.setSaleStartsAt(opens);
         }
@@ -312,7 +351,8 @@ public class SearchIndexer {
             Long nextShowtimeAt,
             Long saleStartsAt,
             Long saleEndsAt,
-            String coverUrl) {
+            String coverUrl,
+            Long minPrice) {
         SearchDocument document(String organizerName) {
             String text =
                     String.join(
@@ -333,6 +373,7 @@ public class SearchIndexer {
                     saleStartsAt,
                     saleEndsAt,
                     coverUrl,
+                    minPrice,
                     VietnameseText.normalize(text).strip());
         }
 
@@ -353,5 +394,6 @@ public class SearchIndexer {
             Long saleStartsAt,
             Long saleEndsAt,
             String coverUrl,
+            Long minPrice,
             String searchText) {}
 }

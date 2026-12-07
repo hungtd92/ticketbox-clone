@@ -9,6 +9,16 @@ const showtimeListPath = "/api/v1/org/events/{id}/showtimes";
 const eventsPath = "/api/v1/org/events";
 const organizersPath = "/api/v1/org/organizers";
 
+export type TicketTypeInput = {
+  name: string;
+  description: string;
+  price: number;
+  totalQty: number;
+  maxPerOrder: number;
+  saleStartsAt: string;
+  saleEndsAt: string;
+};
+
 export type EventInput = { title: string; category: string; description: string };
 export type ShowtimeInput = {
   venue: { name: string; address: string; city: string };
@@ -66,6 +76,21 @@ export function organizerApi(token: string) {
         },
       }));
     },
+    async ticketTypes(id: string) {
+      return dataOrError(await api.GET("/api/v1/org/showtimes/{id}/ticket-types", { headers, params: params(id) }));
+    },
+    async createTicketType(id: string, body: TicketTypeInput, requestId: string) {
+      return dataOrError(await api.POST("/api/v1/org/showtimes/{id}/ticket-types", {
+        headers, params: { ...params(id), header: { "Idempotency-Key": requestId } }, body,
+      }));
+    },
+    async updateTicketType(id: string, body: Partial<TicketTypeInput>) {
+      return dataOrError(await api.PATCH("/api/v1/org/ticket-types/{id}", { headers, params: params(id), body }));
+    },
+    async deleteTicketType(id: string) {
+      const result = await api.DELETE("/api/v1/org/ticket-types/{id}", { headers, params: params(id) });
+      if (!result.response.ok) throw new ApiProblem(result.error);
+    },
     async showtimes(id: string) {
       return dataOrError(await api.GET(showtimeListPath, { headers, params: params(id) }));
     },
@@ -85,3 +110,5 @@ export function organizerApi(token: string) {
 export type OrganizerApi = ReturnType<typeof organizerApi>;
 export type Event = Awaited<ReturnType<OrganizerApi["event"]>>;
 export type Showtime = Awaited<ReturnType<OrganizerApi["createShowtime"]>>;
+
+export type TicketType = Awaited<ReturnType<OrganizerApi["createTicketType"]>>;

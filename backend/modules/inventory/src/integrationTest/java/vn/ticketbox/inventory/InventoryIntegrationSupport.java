@@ -68,6 +68,15 @@ abstract class InventoryIntegrationSupport {
     }
 
     UUID ticket(int stock, int limit) {
+        UUID id = unbookableTicket(stock, limit);
+        inventory.setShowtimesBookable(
+                ticketbox.inventory.v1.SetShowtimesBookableRequest.newBuilder()
+                        .addShowtimeId(showtime.toString())
+                        .build());
+        return id;
+    }
+
+    UUID unbookableTicket(int stock, int limit) {
         UUID id = UUID.randomUUID();
         jdbc.update(
                 """

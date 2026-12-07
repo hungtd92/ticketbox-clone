@@ -113,15 +113,16 @@
 - [x] Seed dev: tổng 5 hạng vé cho các suất đã seed (`R__seed_inventory.sql`, dùng đúng UUID suất diễn của M1.4).
 - **Kiểm tra:** test Testcontainers **500 virtual thread tranh 50 vé → đúng 50 hold** (SPEC AC6), không oversell (AC7); test E1, E2, E5, E6.
 
-### [ ] M2.1b Hạng vé trong sản phẩm
-- [ ] BTC cấu hình hạng vé (`POST /org/showtimes/{id}/ticket-types`) qua InventoryPort.
-- [ ] Khoá sửa hạng vé khi đang bán (E10).
-- [ ] Trang chủ và trang chi tiết hiện giá “Từ ...”, bộ lọc giá và trạng thái Hết vé.
-- [ ] Trang chi tiết hiện bảng hạng vé, giá và trạng thái qua GetAvailability.
+### [x] M2.1b Hạng vé trong sản phẩm
+- [x] BTC liệt kê, thêm, sửa và xoá hạng vé theo quyền sở hữu và trạng thái sự kiện qua InventoryPort.
+- [x] Khoá E10, guard số vé đã bán và đang giữ, đồng bộ Redis sau commit.
+- [x] Chỉ mở quyền giữ chỗ khi Admin duyệt. RPC đặt quyền có thể gọi lại an toàn.
+- [x] Trang chủ và tìm kiếm hiện giá, bộ lọc giá và trạng thái Hết vé.
+- [x] Trang chi tiết hiện bảng hạng vé và làm mới tồn kho trong giờ bán. Panel Admin hiện số hạng và tổng vé.
 
 ### [ ] M2.2 Hết hạn hold
 - [ ] JobRunr job `releaseHold` hẹn đúng `expiresAt`; idempotent.
-- [ ] Job đối soát Redis từ DB mỗi phút.
+- [ ] Job đối soát Redis từ DB mỗi phút, gồm cả thay đổi tổng vé chưa đồng bộ được sau commit.
 - **Kiểm tra:** SPEC AC2 (vé quay lại kho ≤ 30 giây); test E2 (xoá key Redis → vẫn không oversell).
 
 ### [ ] M2.3 Ordering
@@ -217,6 +218,10 @@ Thứ tự: Queue → Inventory → Check-in. Mỗi core lặp lại các bướ
 _(Agent ghi vào đây khi gặp điểm không rõ hoặc cần vượt phạm vi. Mỗi dòng: ngày · milestone · câu hỏi.)_
 
 ## Nhật ký
+
+- 2026-12-06 · M2.1b · Buf lint, Buf breaking, `task lint` và `task test:unit` pass, gồm Spring Modulith và NoCrossSchemaAccessTest. `task gen` chạy lại không đổi. `task infra:up`, `task seed` và `task test:integration` pass (B2, đã duyệt). Cả 45 integration test pass, gồm kiểm tra giữ chỗ trước/sau duyệt, phân quyền BTC, AC7 với 200 luồng, tăng tồn kho Redis và giá sau duyệt. `task dev` khởi động web và backend, `task smoke` pass. Kiểm tra trực quan chưa thực hiện được do trình duyệt không kết nối.
+- 2026-12-05 · M2.1b · Sự kiện published chỉ được tăng tổng vé, kể cả trước giờ bán. Kiểm tra sửa giá lúc draft rồi duyệt để xác nhận chỉ mục nhận giá mới.
+- 2026-12-05 · M2.1b · Draft được thêm, sửa, xoá hạng vé tự do, không áp khoá E10. Inventory chỉ cho giữ chỗ sau khi catalog chuyển quyền bookable qua sự kiện Admin duyệt.
 
 - 2026-12-05 · M2.1a · Buf lint và Buf breaking pass; `task lint` và `task test:unit` pass (B1), gồm NoCrossSchemaAccessTest và Spring Modulith. `task gen` chạy lại không đổi. `task infra:up`, `task seed`, `task test:integration` và `task dev` pass (B2, đã duyệt); `task smoke` pass (B1). 39 integration test pass, gồm E1, E2, E5, E6 và 500 virtual thread tranh 50 vé → đúng 50 hold, held_qty = 50, Redis = 0; truy vấn AC7 trả 0 dòng.
 - 2026-12-05 · M1.6 · `task lint:fe`, `task test:fe`, Buf lint, `task lint` và `task test:unit` pass, gồm `ApplicationModules.verify()`. `task deps` hoàn tất, `task gen` chạy lại không đổi. `task infra:up` và `task seed` pass. `task infra:ps` xác nhận Meilisearch healthy tại `127.0.0.1:7700`. Có 28 integration test pass, gồm SearchIT kiểm tra duyệt, chuẩn hoá tiếng Việt, bộ lọc, phân trang, reindex hai lần và phát lại sau khi Meilisearch khởi động lại. `task dev` và `task smoke` pass. Trên Chrome, tìm `nhac` từ header ra hai sự kiện Nhạc. Chọn Hội thảo cập nhật URL và hiện trạng thái rỗng, bộ lọc Giá tắt với nhãn M2.1.

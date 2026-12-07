@@ -5,7 +5,7 @@ import BackendHealth from "../../features/catalog/backend-health";
 import { loadEventDetail, loadEventPage, loadFeaturedEvent } from "../../features/catalog/catalog-api";
 import { CatalogFiltersBar } from "../../features/catalog/catalog-filters";
 import { CatalogResults } from "../../features/catalog/catalog-results";
-import { EventCover, EventResultsState, SaleBadge } from "../../features/catalog/event-card";
+import { EventCover, EventPrice, EventResultsState, SaleBadge } from "../../features/catalog/event-card";
 import { catalogFilters, eventTime, type CatalogFilters } from "../../features/catalog/model";
 
 type SearchParams = Promise<Record<string, string | string[] | undefined>>;
@@ -27,6 +27,7 @@ async function FeaturedEvent() {
         <p className="text-ui text-muted">
           {[location, event.nextShowtimeAt && eventTime(event.nextShowtimeAt)].filter(Boolean).join(" · ")}
         </p>
+        <EventPrice minPrice={event.minPrice} />
         <div className="flex flex-wrap gap-3">
           <Button asChild><Link href={`/events/${encodeURIComponent(event.slug)}`}>Xem chi tiết</Link></Button>
           <Button disabled variant="secondary">Nhắc tôi khi mở bán</Button>
@@ -42,8 +43,8 @@ async function Events({ filters }: { filters: CatalogFilters }) {
 }
 
 export default async function HomePage({ searchParams }: { searchParams: SearchParams }) {
-  const { category, city, when } = await searchParams;
-  const filters = catalogFilters(category, city, when);
+  const { category, city, when, price } = await searchParams;
+  const filters = catalogFilters(category, city, when, price);
 
   return (
     <div className="space-y-7">

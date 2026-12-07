@@ -94,7 +94,7 @@ Mockup: `source/EventDetail.dc.html` · ảnh `screens/02-chi-tiet.png`
 - Bố cục 2 cột: nội dung (`flex: 999 1 560px`) + thẻ "Đơn của bạn" bên phải (`flex: 1 1 300px`, sticky). Ở màn hẹp, thẻ đơn xuống dưới.
 - **Chọn suất diễn**: các nút suất (ngày + giờ); suất đang chọn viền primary 2px nền primary-soft.
 - **Thông báo bắt buộc trước khi chọn vé** (SPEC E6): dải warning "Suất này mở bán lúc ... và có phòng chờ. Tối đa N vé mỗi đơn." — N lấy từ `max_per_order`.
-- **Bảng hạng vé**: tên + mô tả, giá, trạng thái (Còn vé / Sắp hết / Hết vé), `QuantityStepper`. Hết vé → stepper tắt. Tổng số vé chạm giới hạn → nút + tắt.
+- **Bảng hạng vé**: tên + mô tả, giá, trạng thái (Còn vé / Sắp hết / Hết vé), `QuantityStepper`. Sắp hết khi số vé còn lại lớn hơn 0 và không quá 10% tổng số vé hoặc không quá 5 vé. Hết vé → stepper tắt. Tổng số vé chạm giới hạn → nút + tắt.
 - Thẻ "Đơn của bạn": các dòng hạng × số lượng, phí dịch vụ, tổng; nút "Mua vé" → nếu `queue_enabled` thì `/queue/{showtimeId}`, ngược lại gọi `POST /holds` rồi tới `/checkout/{holdId}`. Ghi chú "Vé được giữ 10 phút sau khi chọn".
 - Khối Giới thiệu, Địa điểm (ô bản đồ), Chính sách vé.
 - Số lượng còn vé đọc từ `GET /showtimes/{id}/availability`, làm mới mỗi 5 giây khi đang trong giờ mở bán.
