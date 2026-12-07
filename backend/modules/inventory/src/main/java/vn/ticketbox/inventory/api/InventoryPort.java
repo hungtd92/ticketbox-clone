@@ -5,6 +5,8 @@ import ticketbox.inventory.v1.*;
 public interface InventoryPort {
     HoldResponse hold(HoldRequest request);
 
+    GetHoldResponse getHold(GetHoldRequest request);
+
     ReleaseResponse release(ReleaseRequest request);
 
     ConfirmResponse confirm(ConfirmRequest request);

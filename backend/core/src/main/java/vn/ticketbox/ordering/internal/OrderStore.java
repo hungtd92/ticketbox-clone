@@ -1,0 +1,195 @@
+package vn.ticketbox.ordering.internal;
+
+import java.time.OffsetDateTime;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+import java.util.UUID;
+import org.springframework.jdbc.core.simple.JdbcClient;
+import org.springframework.stereotype.Repository;
+import vn.ticketbox.ordering.OrderStatus;
+import vn.ticketbox.platform.id.UuidV7;
+
+@Repository
+public class OrderStore {
+    public record Order(
+            UUID id,
+            UUID holdId,
+            OrderStatus status,
+            long subtotal,
+            long discount,
+            long fee,
+            long total,
+            OffsetDateTime expiresAt) {}
+
+    public record Line(UUID ticketTypeId, String name, int qty, long unitPrice) {}
+
+    private final JdbcClient db;
+
+    OrderStore(JdbcClient db) {
+        this.db = db;
+    }
+
+    public void lock(String scope, UUID id) {
+        db.sql("SELECT pg_advisory_xact_lock(hashtextextended(:key, 0))")
+                .param("key", "ordering:" + scope + ":" + id)
+                .query((row, index) -> true)
+                .single();
+    }
+
+    public Optional<Order> byKey(UUID userId, String key) {
+        return db.sql(
+                        """
+                        SELECT o.* FROM app.orders o
+                        JOIN app.order_request_keys k ON k.order_id = o.id
+                        WHERE k.user_id = :user AND k.idempotency_key = :key
+                        """)
+                .param("user", userId)
+                .param("key", key)
+                .query(Order.class)
+                .optional();
+    }
+
+    public Optional<Order> byHold(UUID userId, UUID holdId) {
+        return db.sql("SELECT * FROM app.orders WHERE user_id = :user AND hold_id = :hold")
+                .param("user", userId)
+                .param("hold", holdId)
+                .query(Order.class)
+                .optional();
+    }
+
+    public Optional<Order> byOwner(UUID userId, UUID orderId) {
+        return db.sql("SELECT * FROM app.orders WHERE user_id = :user AND id = :order")
+                .param("user", userId)
+                .param("order", orderId)
+                .query(Order.class)
+                .optional();
+    }
+
+    public List<Line> lines(UUID orderId) {
+        return db.sql(
+                        """
+                        SELECT ticket_type_id, name, qty, unit_price FROM app.order_items
+                        WHERE order_id = :order ORDER BY ticket_type_id
+                        """)
+                .param("order", orderId)
+                .query(Line.class)
+                .list();
+    }
+
+    public long committedQty(UUID userId, UUID ticketTypeId) {
+        return db.sql(
+                        """
+                        SELECT coalesce(sum(i.qty), 0)
+                        FROM app.orders o JOIN app.order_items i ON i.order_id = o.id
+                        WHERE o.user_id = :user AND i.ticket_type_id = :type
+                          AND o.status IN ('pending', 'paid')
+                        """)
+                .param("user", userId)
+                .param("type", ticketTypeId)
+                .query(Long.class)
+                .single();
+    }
+
+    public void insert(Order order, UUID userId, UUID showtimeId, String key, List<Line> lines) {
+        db.sql(
+                        """
+INSERT INTO app.orders
+    (id, user_id, showtime_id, hold_id, status, subtotal, discount, fee, total,
+     expires_at, idempotency_key, created_at, updated_at)
+VALUES (:id, :user, :showtime, :hold, 'pending', :subtotal, 0, 0, :subtotal,
+        :expires, :key, now(), now())
+""")
+                .params(
+                        Map.of(
+                                "id",
+                                order.id(),
+                                "user",
+                                userId,
+                                "showtime",
+                                showtimeId,
+                                "hold",
+                                order.holdId(),
+                                "subtotal",
+                                order.subtotal(),
+                                "expires",
+                                order.expiresAt(),
+                                "key",
+                                key))
+                .update();
+        for (Line line : lines) {
+            db.sql(
+                            """
+INSERT INTO app.order_items (id, order_id, ticket_type_id, name, qty, unit_price)
+VALUES (:id, :order, :type, :name, :qty, :price)
+""")
+                    .params(
+                            Map.of(
+                                    "id",
+                                    UuidV7.next(),
+                                    "order",
+                                    order.id(),
+                                    "type",
+                                    line.ticketTypeId(),
+                                    "name",
+                                    line.name(),
+                                    "qty",
+                                    line.qty(),
+                                    "price",
+                                    line.unitPrice()))
+                    .update();
+        }
+        bindKey(userId, key, order.id());
+    }
+
+    public void bindKey(UUID userId, String key, UUID orderId) {
+        db.sql(
+                        """
+                        INSERT INTO app.order_request_keys (user_id, idempotency_key, order_id)
+                        VALUES (:user, :key, :order)
+                        """)
+                .params(Map.of("user", userId, "key", key, "order", orderId))
+                .update();
+    }
+
+    public int transition(UUID orderId, OrderStatus source, OrderStatus target) {
+        return db.sql(
+                        """
+                        UPDATE app.orders SET status = :target, updated_at = now(),
+                            paid_at = CASE WHEN :target = 'paid' THEN now() ELSE paid_at END
+                        WHERE id = :id AND status = :source
+                        """)
+                .params(Map.of("id", orderId, "source", source.name(), "target", target.name()))
+                .update();
+    }
+
+    public boolean wasReleased(UUID holdId) {
+        return db.sql("SELECT EXISTS (SELECT 1 FROM app.order_hold_releases WHERE hold_id = :hold)")
+                .param("hold", holdId)
+                .query(Boolean.class)
+                .single();
+    }
+
+    public void applyRelease(UUID holdId, OrderStatus target) {
+        lock("hold", holdId);
+        int changed =
+                db.sql(
+                                """
+                                UPDATE app.orders SET status = :target, updated_at = now()
+                                WHERE hold_id = :hold AND status = 'pending'
+                                """)
+                        .params(Map.of("hold", holdId, "target", target.name()))
+                        .update();
+        if (changed == 0) {
+            // Preserve the release only when it could have crossed an in-flight Inventory read.
+            db.sql(
+                            """
+INSERT INTO app.order_hold_releases (hold_id)
+SELECT :hold WHERE NOT EXISTS (SELECT 1 FROM app.orders WHERE hold_id = :hold)
+ON CONFLICT DO NOTHING
+""")
+                    .param("hold", holdId)
+                    .update();
+        }
+    }
+}

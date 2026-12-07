@@ -1,4 +1,5 @@
 dependencies {
+    add("implementation", project(":contracts"))
     add("implementation", project(":platform"))
     add("implementation", "com.fasterxml.jackson.core:jackson-databind")
     add("implementation", "software.amazon.awssdk:s3:2.31.78")

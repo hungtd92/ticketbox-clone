@@ -33,9 +33,15 @@ import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.core.task.TaskExecutor;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Isolation;
+import org.springframework.transaction.annotation.Propagation;
+import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.support.TransactionSynchronization;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
 import ticketbox.inventory.v1.GetAvailabilityResponse;
+import ticketbox.inventory.v1.GetHoldRequest;
+import ticketbox.inventory.v1.GetHoldResponse;
+import ticketbox.inventory.v1.HeldTicketDetails;
 import ticketbox.inventory.v1.HoldItem;
 import ticketbox.inventory.v1.HoldRequest;
 import ticketbox.inventory.v1.HoldResponse;
@@ -246,6 +252,41 @@ public class HoldService {
             }
             throw failure;
         }
+    }
+
+    @Transactional(
+            readOnly = true,
+            propagation = Propagation.REQUIRES_NEW,
+            isolation = Isolation.REPEATABLE_READ)
+    public GetHoldResponse getHold(GetHoldRequest request) {
+        var hold = db.selectFrom(HOLDS).where(HOLDS.ID.eq(id(request.getHoldId()))).fetchOne();
+        if (hold == null) {
+            throw InventoryException.holdNotFound();
+        }
+        var items = quantities(readLines(hold));
+        var types =
+                db.selectFrom(TICKET_TYPES)
+                        .where(TICKET_TYPES.ID.in(items.keySet()))
+                        .fetchMap(TICKET_TYPES.ID);
+        var result =
+                GetHoldResponse.newBuilder()
+                        .setHoldId(hold.getId().toString())
+                        .setUserId(hold.getUserId().toString())
+                        .setShowtimeId(hold.getShowtimeId().toString())
+                        .setStatus(hold.getStatus())
+                        .setExpiresAt(timestamp(hold.getExpiresAt()));
+        items.forEach(
+                (ticketId, qty) -> {
+                    var type = types.get(ticketId);
+                    result.addItems(
+                            HeldTicketDetails.newBuilder()
+                                    .setTicketTypeId(ticketId.toString())
+                                    .setName(type.getName())
+                                    .setQty(qty)
+                                    .setUnitPrice(type.getPrice())
+                                    .setMaxPerOrder(type.getMaxPerOrder()));
+                });
+        return result.build();
     }
 
     public void release(String requestId, String holdId, String userId) {
