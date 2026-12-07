@@ -15,3 +15,7 @@ fi
 if [[ ! -s "$keys_dir/otp-hmac.key" ]]; then
   openssl rand -base64 32 > "$keys_dir/otp-hmac.key"
 fi
+
+if [[ ! -s "$keys_dir/mock-payment-hmac.key" ]]; then
+  openssl rand -base64 32 > "$keys_dir/mock-payment-hmac.key"
+fi

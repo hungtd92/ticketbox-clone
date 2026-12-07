@@ -197,8 +197,7 @@ modules/inventory/
    │     ├─ TicketTypeRepository.java
    │     ├─ InventoryScripts.java     # hold.lua, release.lua
    │     ├─ ReleaseHoldJob.java       # JobRunr
-   │     ├─ RedisReconcileJob.java    # đồng bộ Redis từ DB mỗi phút
-   │     └─ OrderPaidListener.java    # @ApplicationModuleListener → confirm
+   │     └─ RedisReconcileJob.java    # đồng bộ Redis từ DB mỗi phút
    ├─ main/resources/db/migration/inventory/
    │  ├─ V1__ticket_types.sql
    │  └─ V2__holds.sql
@@ -239,15 +238,15 @@ core/src/main/java/vn/ticketbox/
 │  └─ internal/  (UserEntity, OtpStore → Redis)
 ├─ ordering/
 │  ├─ OrderService.java  OrderController.java
-│  ├─ OrderEvents.java                                   # OrderCreated, OrderExpired
-│  └─ internal/  (OrderEntity, OrderItemEntity, OrderStateMachine)
+│  ├─ OrderEvents.java                                   # OrderCreated, OrderPaid, OrderConfirmed
+│  ├─ PaymentEvents.java                                 # contract sự kiện Payment phát cho Ordering
+│  └─ internal/  (OrderEntity, OrderItemEntity, OrderStateMachine, OrderPaidListener)
 ├─ payment/
-│  ├─ PaymentWebhookController.java
-│  ├─ PaymentEvents.java                                 # OrderPaid
-│  └─ internal/  (PaymentEntity, MockGatewayClient, VnPayClient [V2], SignatureVerifier)
+│  ├─ PaymentWebhookController.java                     # xác thực raw body
+│  └─ PaymentService.java                                # lưu webhook, phát sự kiện
 ├─ ticketing/
 │  ├─ TicketService.java  MyTicketsController.java
-│  └─ internal/  (TicketEntity, QrIssuer, OrderPaidListener)
+│  └─ internal/  (TicketEntity, QrIssuer, OrderConfirmedListener)
 ├─ organizer/
 │  ├─ OrganizerService.java  OrgEventController.java  OrgStatsController.java
 │  └─ internal/  (OrganizerEntity, OrganizerMemberEntity, OrgAccessGuard)

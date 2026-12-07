@@ -28,6 +28,7 @@ tasks:
   smoke:
     desc: Kiểm tra health contract, Actuator và rewrite của web local
     cmds:
+      - curl --fail --silent --show-error --max-time 10 http://127.0.0.1:8081/health
       - curl --fail --silent --show-error --max-time 10 http://127.0.0.1:8080/healthz
       - curl --fail --silent --show-error --max-time 10 http://127.0.0.1:8080/actuator/health
       - curl --fail --silent --show-error --max-time 10 http://127.0.0.1:3000/api/healthz
@@ -59,17 +60,30 @@ tasks:
 
   dev:servers:
     internal: true
-    deps: [dev:backend, dev:web]
+    cmds:
+      - bash scripts/dev/gen-keys.sh
+      - task: dev:apps
+
+  dev:apps:
+    internal: true
+    deps: [dev:backend, dev:mock-payment, dev:web]
 
   dev:backend:
     internal: true
     cmds:
-      - bash scripts/dev/gen-keys.sh
       - |
           export JWT_PRIVATE_KEY_PATH="${JWT_PRIVATE_KEY_PATH:-{{.ROOT_DIR}}/.cache/auth/jwt-private.pem}"
           export JWT_PUBLIC_KEY_PATH="${JWT_PUBLIC_KEY_PATH:-{{.ROOT_DIR}}/.cache/auth/jwt-public.pem}"
           export OTP_HMAC_SECRET="${OTP_HMAC_SECRET:-$(cat '{{.ROOT_DIR}}/.cache/auth/otp-hmac.key')}"
+          export MOCK_PAYMENT_SECRET="${MOCK_PAYMENT_SECRET:-$(cat '{{.ROOT_DIR}}/.cache/auth/mock-payment-hmac.key')}"
           {{.GRADLE}} :app:bootRun --args=--spring.profiles.active=dev
+
+  dev:mock-payment:
+    internal: true
+    cmds:
+      - |
+          export MOCK_PAYMENT_SECRET="${MOCK_PAYMENT_SECRET:-$(cat '{{.ROOT_DIR}}/.cache/auth/mock-payment-hmac.key')}"
+          {{.GRADLE}} :mock-payment:bootRun --args=--spring.profiles.active=dev
 
   dev:web:
     internal: true

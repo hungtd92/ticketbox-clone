@@ -38,11 +38,13 @@ import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.support.TransactionSynchronization;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
+import ticketbox.inventory.v1.ConfirmResult;
 import ticketbox.inventory.v1.GetAvailabilityResponse;
 import ticketbox.inventory.v1.GetHoldRequest;
 import ticketbox.inventory.v1.GetHoldResponse;
 import ticketbox.inventory.v1.HeldTicketDetails;
 import ticketbox.inventory.v1.HoldItem;
+import ticketbox.inventory.v1.HoldPurpose;
 import ticketbox.inventory.v1.HoldRequest;
 import ticketbox.inventory.v1.HoldResponse;
 import ticketbox.inventory.v1.TicketAvailability;
@@ -102,6 +104,10 @@ public class HoldService {
 
     public HoldResponse hold(HoldRequest request) {
         String requestId = requestId(request.getRequestId());
+        boolean late = request.getPurpose() == HoldPurpose.HOLD_PURPOSE_LATE_PAYMENT;
+        if (request.getPurpose() == HoldPurpose.UNRECOGNIZED) {
+            throw InventoryException.invalidRequest();
+        }
         UUID buyer = id(request.getUserId());
         UUID showtime = id(request.getShowtimeId());
         var lines =
@@ -127,14 +133,17 @@ public class HoldService {
                         if (replay != null) {
                             if (!buyer.equals(replay.getUserId())
                                     || !showtime.equals(replay.getShowtimeId())
+                                    || late != replay.getLatePayment()
                                     || !lines.equals(readLines(replay))) {
                                 throw InventoryException.idempotencyConflict();
                             }
                             return response(replay.getId(), replay.getExpiresAt(), lines);
                         }
 
-                        if (!tx.fetchExists(
-                                BOOKABLE_SHOWTIMES, BOOKABLE_SHOWTIMES.SHOWTIME_ID.eq(showtime))) {
+                        if (!late
+                                && !tx.fetchExists(
+                                        BOOKABLE_SHOWTIMES,
+                                        BOOKABLE_SHOWTIMES.SHOWTIME_ID.eq(showtime))) {
                             throw InventoryException.saleNotOpen();
                         }
                         var types =
@@ -149,23 +158,30 @@ public class HoldService {
                         items.forEach(
                                 (id, qty) -> {
                                     var type = types.get(id);
+                                    if (type == null && late) {
+                                        throw new SoldOutException();
+                                    }
                                     if (type == null
-                                            || !saleStatus(type, now, 1).equals("on_sale")) {
+                                            || (!late
+                                                    && !saleStatus(type, now, 1)
+                                                            .equals("on_sale"))) {
                                         throw InventoryException.saleNotOpen();
                                     }
-                                    if (qty > type.getMaxPerOrder()) {
+                                    if (!late && qty > type.getMaxPerOrder()) {
                                         throw InventoryException.limitExceeded();
                                     }
                                 });
-                        lockRequest(tx, "buyer-showtime", buyer + ":" + showtime);
-                        if (hasActiveHold(tx, buyer, showtime)) {
-                            throw InventoryException.activeHoldExists();
+                        if (!late) {
+                            lockRequest(tx, "buyer-showtime", buyer + ":" + showtime);
+                            if (hasActiveHold(tx, buyer, showtime)) {
+                                throw InventoryException.activeHoldExists();
+                            }
                         }
 
                         long reserved = -2;
                         for (int attempt = 0; attempt < 3 && reserved == -2; attempt++) {
                             types.values().forEach(type -> remaining(tx, type));
-                            reserved = redis.hold(showtime, requestId, holdId, ttl, items);
+                            reserved = redis.hold(showtime, requestId, holdId, ttl, items, late);
                         }
                         if (reserved == 0) {
                             throw new SoldOutException();
@@ -222,6 +238,7 @@ public class HoldService {
                                 .set(HOLDS.CREATED_AT, created)
                                 .set(HOLDS.EXPIRES_AT, expires)
                                 .set(HOLDS.STATUS, ACTIVE)
+                                .set(HOLDS.LATE_PAYMENT, late)
                                 .execute();
                         afterCommit(() -> enqueueExpiry(holdId, expires));
                         return response(holdId, expires, lines);
@@ -236,7 +253,7 @@ public class HoldService {
                         requestId,
                         holdId,
                         ttl,
-                        failure instanceof GuardRejected ? "repair" : "rollback",
+                        late || failure instanceof GuardRejected ? "repair" : "rollback",
                         items,
                         Map.of());
             } catch (RuntimeException compensationFailure) {
@@ -245,7 +262,8 @@ public class HoldService {
             if (failure instanceof GuardRejected) {
                 throw new SoldOutException();
             }
-            if ((failure instanceof IntegrityConstraintViolationException
+            if (!late
+                    && (failure instanceof IntegrityConstraintViolationException
                             || failure instanceof DuplicateKeyException)
                     && hasActiveHold(db, buyer, showtime)) {
                 throw InventoryException.activeHoldExists();
@@ -297,20 +315,26 @@ public class HoldService {
                 ReleaseReason.cancelled);
     }
 
-    public void confirm(String requestId, String holdId) {
-        transition(requestId(requestId), id(holdId), null, null);
+    public ConfirmResult confirm(String requestId, String holdId) {
+        UUID id = id(holdId);
+        var result = transition(requestId(requestId), id, null, null);
+        if (result == ConfirmResult.CONFIRM_RESULT_HOLD_NOT_ACTIVE) {
+            releaseExpiredHold(id);
+        }
+        return result;
     }
 
     void releaseExpiredHold(UUID holdId) {
         transition(null, holdId, null, ReleaseReason.expired);
     }
 
-    private void transition(String requestId, UUID holdId, UUID buyer, ReleaseReason reason) {
+    private ConfirmResult transition(
+            String requestId, UUID holdId, UUID buyer, ReleaseReason reason) {
         boolean release = reason != null;
         boolean expiry = reason == ReleaseReason.expired;
         String target = release ? RELEASED : CONFIRMED;
         Field<String> action = release ? HOLDS.RELEASE_REQUEST_ID : HOLDS.CONFIRM_REQUEST_ID;
-        db.transaction(
+        return db.transactionResult(
                 configuration -> {
                     var tx = configuration.dsl();
                     HoldsRecord hold;
@@ -326,7 +350,7 @@ public class HoldService {
                                         .returning()
                                         .fetchOne();
                         if (hold == null) {
-                            return;
+                            return ConfirmResult.CONFIRM_RESULT_UNSPECIFIED;
                         }
                     } else {
                         lockRequest(tx, target, requestId);
@@ -338,6 +362,12 @@ public class HoldService {
                         if (hold == null || (buyer != null && !buyer.equals(hold.getUserId()))) {
                             throw InventoryException.holdNotFound();
                         }
+                        if (!release
+                                && !CONFIRMED.equals(hold.getStatus())
+                                && (!ACTIVE.equals(hold.getStatus())
+                                        || !hold.getExpiresAt().isAfter(now()))) {
+                            return ConfirmResult.CONFIRM_RESULT_HOLD_NOT_ACTIVE;
+                        }
                         var previous =
                                 tx.select(HOLDS.ID)
                                         .from(HOLDS)
@@ -347,10 +377,9 @@ public class HoldService {
                             throw InventoryException.idempotencyConflict();
                         }
                         if (!ACTIVE.equals(hold.getStatus())) {
-                            if (!release && !CONFIRMED.equals(hold.getStatus())) {
-                                throw InventoryException.holdNotFound();
-                            }
-                            return;
+                            return release
+                                    ? ConfirmResult.CONFIRM_RESULT_UNSPECIFIED
+                                    : ConfirmResult.CONFIRM_RESULT_ALREADY_CONFIRMED;
                         }
                         tx.update(HOLDS)
                                 .set(HOLDS.STATUS, target)
@@ -385,6 +414,9 @@ public class HoldService {
                         events.publishEvent(new HoldReleased(holdId, reason));
                         afterCommit(() -> restoreCachedInventory(hold, reason, items, ceilings));
                     }
+                    return release
+                            ? ConfirmResult.CONFIRM_RESULT_UNSPECIFIED
+                            : ConfirmResult.CONFIRM_RESULT_CONFIRMED;
                 });
     }
 
@@ -523,6 +555,7 @@ public class HoldService {
                                 HOLDS.USER_ID
                                         .eq(buyer)
                                         .and(HOLDS.SHOWTIME_ID.eq(showtime))
+                                        .and(HOLDS.LATE_PAYMENT.isFalse())
                                         .and(HOLDS.STATUS.eq(ACTIVE))));
     }
 

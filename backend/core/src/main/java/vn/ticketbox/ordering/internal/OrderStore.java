@@ -8,6 +8,7 @@ import java.util.UUID;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Repository;
 import vn.ticketbox.ordering.OrderStatus;
+import vn.ticketbox.ordering.PaymentEvents.PaymentSucceeded;
 import vn.ticketbox.platform.id.UuidV7;
 
 @Repository
@@ -28,6 +29,88 @@ public class OrderStore {
 
     OrderStore(JdbcClient db) {
         this.db = db;
+    }
+
+    public record PaymentOrder(UUID holdId, UUID userId, UUID showtimeId) {}
+
+    public Optional<Long> paymentTotal(UUID orderId) {
+        return db.sql("SELECT total FROM app.orders WHERE id = :id")
+                .param("id", orderId)
+                .query(Long.class)
+                .optional();
+    }
+
+    public UUID originalHold(UUID orderId) {
+        return db.sql("SELECT coalesce(original_hold_id, hold_id) FROM app.orders WHERE id = :id")
+                .param("id", orderId)
+                .query(UUID.class)
+                .single();
+    }
+
+    public boolean markPaid(PaymentSucceeded event) {
+        return db.sql(
+                                """
+                                UPDATE app.orders SET status = 'paid', payment_id = :payment,
+                                    paid_at = :paid, updated_at = now()
+                                WHERE id = :id AND status IN ('pending', 'expired', 'cancelled')
+                                """)
+                        .param("id", event.orderId())
+                        .param("payment", event.paymentId())
+                        .param("paid", event.occurredAt().atOffset(java.time.ZoneOffset.UTC))
+                        .update()
+                == 1;
+    }
+
+    public void recordFailure(UUID orderId, UUID paymentId) {
+        db.sql(
+                        """
+                        INSERT INTO app.order_failed_payments (payment_id, order_id)
+                        VALUES (:payment, :id) ON CONFLICT DO NOTHING
+                        """)
+                .param("id", orderId)
+                .param("payment", paymentId)
+                .update();
+    }
+
+    public Optional<PaymentOrder> waitingForConfirmation(UUID orderId, UUID paymentId) {
+        return db.sql(
+                        """
+                        SELECT hold_id, user_id, showtime_id FROM app.orders
+                        WHERE id = :id AND payment_id = :payment AND status = 'paid'
+                          AND confirmed_at IS NULL
+                        """)
+                .param("id", orderId)
+                .param("payment", paymentId)
+                .query(PaymentOrder.class)
+                .optional();
+    }
+
+    public boolean confirm(UUID orderId, UUID paymentId, UUID holdId) {
+        return db.sql(
+                                """
+UPDATE app.orders SET original_hold_id = coalesce(original_hold_id, hold_id),
+    hold_id = :hold, confirmed_at = now(), updated_at = now()
+WHERE id = :id AND payment_id = :payment AND status = 'paid'
+  AND confirmed_at IS NULL
+""")
+                        .param("id", orderId)
+                        .param("payment", paymentId)
+                        .param("hold", holdId)
+                        .update()
+                == 1;
+    }
+
+    public boolean refundRequired(UUID orderId, UUID paymentId) {
+        return db.sql(
+                                """
+UPDATE app.orders SET status = 'refund_required', updated_at = now()
+WHERE id = :id AND payment_id = :payment AND status = 'paid'
+  AND confirmed_at IS NULL
+""")
+                        .param("id", orderId)
+                        .param("payment", paymentId)
+                        .update()
+                == 1;
     }
 
     public void lock(String scope, UUID id) {

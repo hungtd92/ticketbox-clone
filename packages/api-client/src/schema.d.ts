@@ -4,6 +4,22 @@
  */
 
 export interface paths {
+    "/api/v1/payments/mock/webhook": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["receiveMockPaymentWebhook"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/orders": {
         parameters: {
             query?: never;
@@ -569,6 +585,17 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        MockPaymentWebhook: {
+            txnId: string;
+            /** Format: uuid */
+            orderId: string;
+            /** Format: int64 */
+            amount: number;
+            /** @enum {string} */
+            status: "SUCCEEDED" | "FAILED";
+            /** Format: date-time */
+            occurredAt: string;
+        };
         CreateOrderRequest: {
             /** Format: uuid */
             holdId: string;
@@ -922,6 +949,51 @@ export interface components {
 }
 export type $defs = Record<string, never>;
 export interface operations {
+    receiveMockPaymentWebhook: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Unix timestamp in seconds. */
+                "X-Timestamp"?: string;
+                /** @description Hex HMAC-SHA256 of the timestamp, a dot, and the exact request body. */
+                "X-Signature"?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MockPaymentWebhook"];
+            };
+        };
+        responses: {
+            /** @description Webhook accepted or already processed */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description payment_amount_mismatch or invalid webhook payload */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description signature_invalid */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
     createOrder: {
         parameters: {
             query?: never;

@@ -71,3 +71,21 @@ VALUES ('019b76da-a800-7000-8000-000000000051', '019b76da-a800-7000-8000-0000000
         '019b76da-a800-7000-8000-000000000001', 'approve', 'organizer',
         '019b76da-a800-7000-8000-000000000010', now())
 ON CONFLICT DO NOTHING;
+
+-- Lần thanh toán thất bại của một đơn đã hủy. Không thay đổi tồn kho.
+INSERT INTO app.orders (id, user_id, showtime_id, hold_id, status, subtotal, discount, fee,
+                        total, expires_at, idempotency_key, created_at, updated_at)
+VALUES ('019b76da-a800-7000-8000-000000000091', '019b76da-a800-7000-8000-000000000002',
+        '019b76da-a800-7000-8000-000000000041', '019b76da-a800-7000-8000-000000000092',
+        'cancelled', 150000, 0, 0, 150000, '2026-01-01T00:10:00Z', 'seed-mock-payment',
+        '2026-01-01T00:00:00Z', '2026-01-01T00:02:00Z')
+ON CONFLICT DO NOTHING;
+
+INSERT INTO app.payments (id, order_id, provider, provider_txn_id, amount, status, occurred_at)
+VALUES ('019b76da-a800-7000-8000-000000000093', '019b76da-a800-7000-8000-000000000091',
+        'mock', 'seed-mock-failed', 150000, 'FAILED', '2026-01-01T00:01:00Z')
+ON CONFLICT DO NOTHING;
+
+INSERT INTO app.order_failed_payments (payment_id, order_id)
+VALUES ('019b76da-a800-7000-8000-000000000093', '019b76da-a800-7000-8000-000000000091')
+ON CONFLICT DO NOTHING;

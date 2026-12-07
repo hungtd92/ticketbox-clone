@@ -86,6 +86,9 @@ class SecurityConfig {
                                                 "/api/v1/showtimes/*/availability")
                                         .permitAll()
                                         .requestMatchers(
+                                                HttpMethod.POST, "/api/v1/payments/mock/webhook")
+                                        .permitAll()
+                                        .requestMatchers(
                                                 "/healthz",
                                                 "/actuator/health",
                                                 "/.well-known/jwks.json",

@@ -31,11 +31,18 @@ message HoldItem {
   int32 qty = 2;
 }
 
+enum HoldPurpose {
+  HOLD_PURPOSE_UNSPECIFIED = 0;
+  HOLD_PURPOSE_DEFAULT = 2;
+  HOLD_PURPOSE_LATE_PAYMENT = 1;
+}
+
 message HoldRequest {
   string request_id = 1;
   string user_id = 2;
   string showtime_id = 3;
   repeated HoldItem items = 4;
+  HoldPurpose purpose = 5;
 }
 
 message HoldResponse {
@@ -58,7 +65,16 @@ message ConfirmRequest {
   string hold_id = 2;
 }
 
-message ConfirmResponse {}
+enum ConfirmResult {
+  CONFIRM_RESULT_UNSPECIFIED = 0;
+  CONFIRM_RESULT_CONFIRMED = 1;
+  CONFIRM_RESULT_ALREADY_CONFIRMED = 2;
+  CONFIRM_RESULT_HOLD_NOT_ACTIVE = 3;
+}
+
+message ConfirmResponse {
+  ConfirmResult result = 1;
+}
 
 message GetAvailabilityRequest {
   string showtime_id = 1;
