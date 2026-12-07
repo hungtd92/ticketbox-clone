@@ -1,3 +1,9 @@
 jobrunr:
   background-job-server:
     enabled: false
+
+spring:
+  datasource:
+    hikari:
+      # Spring may close cached test contexts after their Testcontainers databases stop.
+      connection-timeout: 3000

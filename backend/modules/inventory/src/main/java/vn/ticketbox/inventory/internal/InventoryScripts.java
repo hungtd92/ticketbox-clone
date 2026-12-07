@@ -66,7 +66,8 @@ class InventoryScripts {
             String requestId,
             UUID holdId,
             Duration ttl,
-            Map<UUID, Integer> items) {
+            Map<UUID, Integer> items,
+            boolean late) {
         var keys = new ArrayList<String>();
         keys.add(requestKey(showtimeId, requestId));
         var args = new ArrayList<>(List.of(holdId.toString(), Long.toString(ttl.toMillis())));
@@ -75,6 +76,9 @@ class InventoryScripts {
                     keys.add(ticketKey(showtimeId, id));
                     args.add(qty.toString());
                 });
+        if (late) {
+            args.add("late");
+        }
         return redis.execute(HOLD, keys, args.toArray());
     }
 

@@ -12,7 +12,8 @@ public final class OrderStateMachine {
                             || target == OrderStatus.expired
                             || target == OrderStatus.cancelled;
             case paid -> target == OrderStatus.refund_required || target == OrderStatus.refunded;
-            case expired, cancelled, refund_required, refunded -> false;
+            case expired, cancelled -> target == OrderStatus.paid;
+            case refund_required, refunded -> false;
         };
     }
 }

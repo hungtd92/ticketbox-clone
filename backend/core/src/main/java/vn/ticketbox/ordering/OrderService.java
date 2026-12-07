@@ -3,6 +3,7 @@ package vn.ticketbox.ordering;
 import java.time.Instant;
 import java.time.ZoneOffset;
 import java.util.List;
+import java.util.Optional;
 import java.util.UUID;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.modulith.ApplicationModuleListener;
@@ -129,6 +130,11 @@ public class OrderService {
         return view(order);
     }
 
+    @Transactional(readOnly = true, propagation = Propagation.REQUIRES_NEW)
+    public Optional<Long> paymentTotal(UUID orderId) {
+        return store.paymentTotal(orderId);
+    }
+
     OrderView get(UUID userId, UUID orderId) {
         return view(store.byOwner(userId, orderId).orElseThrow(OrderException::orderNotFound));
     }
@@ -152,7 +158,7 @@ public class OrderService {
     }
 
     private OrderView replay(Order order, UUID holdId) {
-        if (!order.holdId().equals(holdId)) {
+        if (!store.originalHold(order.id()).equals(holdId)) {
             throw OrderException.idempotencyConflict();
         }
         return view(order);

@@ -129,14 +129,14 @@
 - [x] `POST /orders` từ hold, `GET /orders/{id}`; state machine order; `Idempotency-Key`.
 - **Kiểm tra:** test chuyển trạng thái hợp lệ/không hợp lệ; test E5.
 
-### [ ] M2.4 Mock payment + webhook
-- [ ] `mock-payment`: trang thanh toán giả (thành công / thất bại), gửi webhook có chữ ký HMAC.
-- [ ] `POST /payments/mock/webhook`: kiểm chữ ký, idempotent theo `provider_txn_id`, publish `OrderPaid`.
-- [ ] Listener Inventory: `OrderPaid` → `confirm`.
+### [x] M2.4 Mock payment + webhook
+- [x] `mock-payment`: trang thanh toán giả (thành công / thất bại), gửi webhook có chữ ký HMAC.
+- [x] `POST /payments/mock/webhook`: kiểm chữ ký, idempotent theo `provider_txn_id`, publish `PaymentSucceeded` hoặc `PaymentFailed`.
+- [x] Ordering: `OrderPaid` → `InventoryPort.confirm` → `OrderConfirmed`.
 - **Kiểm tra:** SPEC AC9 (webhook gửi 3 lần); test E3, E4.
 
 ### [ ] M2.5 Phát hành vé + email
-- [ ] Listener Ticketing: sinh `tickets`, QR JWS ký Ed25519; email có QR.
+- [ ] Listener Ticketing nhận `OrderConfirmed`: sinh `tickets`, QR JWS ký Ed25519; email có QR.
 - [ ] Trang "Vé của tôi".
 - **Kiểm tra:** SPEC AC1 (trọn luồng F1 trên local); SPEC AC8.
 
@@ -219,6 +219,7 @@ _(Agent ghi vào đây khi gặp điểm không rõ hoặc cần vượt phạm 
 
 ## Nhật ký
 
+- 2026-12-07 · M2.4 · Buf lint, Buf breaking, `task lint:fe`, `task test:fe`, `task lint` và `task test:unit` pass, gồm Spring Modulith, NoCrossSchemaAccessTest và kiểm tra URL thanh toán bị sửa. `task gen` sinh lại không đổi. `task infra:up`, `task seed` và `task test:integration` pass (B2, đã duyệt), tổng 66 integration test, gồm AC9/E3, E4a/E4b và 50 lượt webhook tranh với job hết hạn không oversell. `task dev` đã khởi động backend, web và mock-payment. `task smoke` pass cả ba dịch vụ.
 - 2026-12-07 · M2.3 · Buf lint, Buf breaking, `task lint` và `task test:unit` pass, gồm 36 cặp chuyển trạng thái, Spring Modulith và NoCrossSchemaAccessTest. `task gen` sinh lại không đổi. `task infra:up`, `task seed` và `task test:integration` pass (B2, đã duyệt), tổng 60 integration test, gồm 6 bài OrderingIT kiểm tra E5, E6, TTL JobRunr và phát lại HoldReleased. `task dev` đã khởi động backend, web và JobRunr. `task smoke` pass.
 - 2026-12-07 · M2.3 · Ngoại lệ AGENTS.md mục 2 quy tắc 8 theo yêu cầu milestone: không seed bảng Ordering vì đơn paid phải khớp sold_qty của Inventory và vé phát hành ở M2.5.
 - 2026-12-07 · M2.2 · `task lint` và `task test:unit` pass (B1). `task gen` không tạo diff. `task deps`, `task infra:up`, `task seed` và `task test:integration` pass (B2, đã duyệt). Cả 54 integration test pass, gồm AC2 với TTL 2 giây, E2, 50 lượt confirm tranh với hết hạn và AC7 với 200 luồng. `task dev` khởi động web, backend và JobRunr. `task smoke` pass.

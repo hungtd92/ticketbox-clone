@@ -27,7 +27,6 @@ import ticketbox.inventory.v1.ConfirmRequest;
 import ticketbox.inventory.v1.ReleaseRequest;
 import vn.ticketbox.inventory.api.InventoryEvents.HoldReleased;
 import vn.ticketbox.inventory.api.InventoryEvents.ReleaseReason;
-import vn.ticketbox.inventory.api.InventoryException;
 import vn.ticketbox.inventory.internal.InventoryJobs;
 
 @DirtiesContext
@@ -139,13 +138,9 @@ class HoldExpiryIT extends InventoryIntegrationSupport {
                         executor.submit(
                                 () -> {
                                     start.await();
-                                    try {
-                                        inventory.confirm(confirm);
-                                        return true;
-                                    } catch (InventoryException failure) {
-                                        assertThat(failure.code()).isEqualTo("hold_not_found");
-                                        return false;
-                                    }
+                                    return inventory.confirm(confirm).getResult()
+                                            == ticketbox.inventory.v1.ConfirmResult
+                                                    .CONFIRM_RESULT_CONFIRMED;
                                 });
                 start.countDown();
                 expiry.get(5, TimeUnit.SECONDS);

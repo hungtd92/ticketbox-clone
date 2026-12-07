@@ -3,6 +3,38 @@ info:
   title: Ticketbox API
   version: 0.1.0
 paths:
+  /api/v1/payments/mock/webhook:
+    post:
+      tags: [Payment]
+      operationId: receiveMockPaymentWebhook
+      security: []
+      parameters:
+        - in: header
+          name: X-Timestamp
+          description: Unix timestamp in seconds.
+          schema: {type: string}
+        - in: header
+          name: X-Signature
+          description: Hex HMAC-SHA256 of the timestamp, a dot, and the exact request body.
+          schema: {type: string}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/MockPaymentWebhook'}
+      responses:
+        '200':
+          description: Webhook accepted or already processed
+        '400':
+          description: payment_amount_mismatch or invalid webhook payload
+          content:
+            application/problem+json:
+              schema: {$ref: '#/components/schemas/Problem'}
+        '401':
+          description: signature_invalid
+          content:
+            application/problem+json:
+              schema: {$ref: '#/components/schemas/Problem'}
   /api/v1/orders:
     post:
       tags: [Ordering]
@@ -1253,6 +1285,15 @@ components:
         minLength: 1
         maxLength: 128
   schemas:
+    MockPaymentWebhook:
+      type: object
+      required: [txnId, orderId, amount, status, occurredAt]
+      properties:
+        txnId: {type: string, pattern: '^[a-zA-Z0-9_-]{1,128}$'}
+        orderId: {type: string, format: uuid}
+        amount: {type: integer, format: int64, minimum: 0}
+        status: {type: string, enum: [SUCCEEDED, FAILED]}
+        occurredAt: {type: string, format: date-time}
     CreateOrderRequest:
       type: object
       required: [holdId]

@@ -138,8 +138,8 @@ ticketbox-clone/
    - jOOQ chạy câu guard ở mục 6.3. Không có dòng nào bị ảnh hưởng → hoàn lại Redis, ném `SoldOutException`.
    - Tạo hold TTL mặc định 10 phút. Sau commit, hẹn JobRunr job `releaseExpiredHold` đúng `expiresAt`.
 5. `POST /orders` (Ordering) → order `pending`, trả `paymentUrl`.
-6. Webhook (Payment): kiểm chữ ký → trong một `@Transactional`: insert `payments` (unique `provider_txn_id`), order → `paid`, publish `OrderPaid`.
-7. Listener của Inventory nhận `OrderPaid` → `confirm` (held → sold). Listener của Ticketing sinh vé + QR + gửi email.
+6. Webhook (Payment): kiểm chữ ký → trong transaction của Payment: insert `payments` (unique `provider_txn_id`) và phát `PaymentSucceeded` hoặc `PaymentFailed`. Ordering nhận `PaymentSucceeded`, chuyển đơn sang `paid` và phát `OrderPaid` trong transaction riêng.
+7. Listener của Ordering nhận `OrderPaid` → `InventoryPort.confirm` (held → sold) → phát `OrderConfirmed`. Ticketing nhận `OrderConfirmed` để sinh vé + QR + gửi email (M2.5).
 8. Job hết hạn và job quét mỗi 15 giây trả vé về kho cho hold còn active và đã quá hạn. Inventory phát `HoldReleased` trong transaction và khôi phục Redis sau commit. Ordering sẽ dùng event này để chuyển đơn sang `expired` (M2.3). Job đối soát mỗi phút bao phủ hạng vé bookable có giờ đóng bán sau `now - hold-ttl`.
 
 **Ba lớp chống oversell:** Redis Lua (chặn nhanh) → guard `UPDATE` + `CHECK` constraint ở DB (lớp cuối, đúng cả khi Redis sập) → job đối soát Redis từ DB mỗi phút.
@@ -178,7 +178,7 @@ Giữa các schema **không có foreign key**. Ví dụ `app.order_items.ticket_
 | `inventory.seats` (V2) | id, showtime_id, ticket_type_id, section, row, number, status, hold_id, version | |
 | `app.orders` | id, user_id, showtime_id, hold_id, status (pending/paid/expired/cancelled/refund_required/refunded), subtotal, discount, fee, total, expires_at, idempotency_key (unique) | |
 | `app.order_items` | id, order_id, ticket_type_id, seat_id, qty, unit_price | |
-| `app.payments` | id, order_id, provider, provider_txn_id (unique), amount, status, raw_payload | Chặn webhook trùng |
+| `app.payments` | id, order_id, provider, provider_txn_id (unique), amount, status, occurred_at | Chặn webhook trùng |
 | `app.tickets` | id, order_item_id, owner_user_id, code, qr_payload, version, status (valid/used/transferred/void) | Mỗi vé một dòng |
 | `checkin.checkins` | id, ticket_id, staff_user_id, device_id, scanned_at, result (ok/duplicate/wrong_showtime/invalid) | Log mọi lượt quét |
 | `app.vouchers` (V2) | id, event_id, code, type, value, max_uses, used_count | |
@@ -234,7 +234,7 @@ RETURNING id;  -- 0 dòng trả về = hết vé
 | Token | Access JWT 15 phút + refresh token 7 ngày (httpOnly cookie, xoay vòng). Ký EdDSA/RS256, public qua JWKS |
 | Phân quyền | Role trong JWT (`buyer/organizer/staff/admin`). Quyền theo tổ chức kiểm tra qua `organizer_members` ở tầng service, **không** chỉ dựa vào role |
 | Queue token | JWT riêng, gắn `showtimeId` + `userId`, hạn 10 phút. Inventory từ chối nếu thiếu hoặc sai |
-| Webhook | Chỉ nhận từ cổng đã cấu hình; kiểm chữ ký (HMAC của provider); idempotent theo `provider_txn_id` |
+| Webhook | Công khai cho cổng thanh toán. Mock dùng HMAC-SHA256 trên timestamp và raw body, lệch tối đa 5 phút, idempotent theo `provider_txn_id` |
 | QR vé | Payload JWS ký Ed25519 gồm `ticketId`, `showtimeId`, `version`. Private key chỉ nằm ở backend; PWA chỉ có public key |
 | Manifest check-in | Chỉ staff của đúng Organizer tải được; chứa `ticketId` + trạng thái, không chứa thông tin cá nhân |
 | Chống bot | Turnstile ở `queue/join`, OTP request; Bucket4j theo IP và userId |

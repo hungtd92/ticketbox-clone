@@ -35,8 +35,9 @@ class InProcessInventoryAdapter implements InventoryPort {
 
     @Override
     public ConfirmResponse confirm(ConfirmRequest request) {
-        holds.confirm(request.getRequestId(), request.getHoldId());
-        return ConfirmResponse.getDefaultInstance();
+        return ConfirmResponse.newBuilder()
+                .setResult(holds.confirm(request.getRequestId(), request.getHoldId()))
+                .build();
     }
 
     @Override

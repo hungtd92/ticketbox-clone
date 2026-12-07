@@ -13,6 +13,8 @@ class OrderStateMachineTest {
     private static final Set<String> ALLOWED =
             Set.of(
                     "pending:paid",
+                    "expired:paid",
+                    "cancelled:paid",
                     "pending:expired",
                     "pending:cancelled",
                     "paid:refund_required",
