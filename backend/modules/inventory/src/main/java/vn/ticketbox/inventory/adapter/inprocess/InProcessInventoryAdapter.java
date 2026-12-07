@@ -23,6 +23,11 @@ class InProcessInventoryAdapter implements InventoryPort {
     }
 
     @Override
+    public GetHoldResponse getHold(GetHoldRequest request) {
+        return holds.getHold(request);
+    }
+
+    @Override
     public ReleaseResponse release(ReleaseRequest request) {
         holds.release(request.getRequestId(), request.getHoldId(), request.getUserId());
         return ReleaseResponse.getDefaultInstance();

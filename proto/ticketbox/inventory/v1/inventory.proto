@@ -10,6 +10,7 @@ import "google/protobuf/timestamp.proto";
 service InventoryService {
   rpc Ping(PingRequest) returns (PingResponse);
   rpc Hold(HoldRequest) returns (HoldResponse);
+  rpc GetHold(GetHoldRequest) returns (GetHoldResponse);
   rpc Release(ReleaseRequest) returns (ReleaseResponse);
   rpc Confirm(ConfirmRequest) returns (ConfirmResponse);
   rpc GetAvailability(GetAvailabilityRequest) returns (GetAvailabilityResponse);
@@ -156,3 +157,24 @@ message SetShowtimesBookableRequest {
 }
 
 message SetShowtimesBookableResponse {}
+
+message GetHoldRequest {
+  string hold_id = 1;
+}
+
+message GetHoldResponse {
+  string hold_id = 1;
+  string user_id = 2;
+  string showtime_id = 3;
+  string status = 4;
+  google.protobuf.Timestamp expires_at = 5;
+  repeated HeldTicketDetails items = 6;
+}
+
+message HeldTicketDetails {
+  string ticket_type_id = 1;
+  string name = 2;
+  int32 qty = 3;
+  int64 unit_price = 4;
+  int32 max_per_order = 5;
+}

@@ -43,6 +43,8 @@ jobrunr:
     enabled: true
     poll-interval-in-seconds: 5
 ticketbox:
+  payment:
+    mock-base-url: ${MOCK_PAYMENT_BASE_URL:http://127.0.0.1:8081}
   hold-ttl: ${TICKETBOX_HOLD_TTL:10m}
   hold-sweep-interval: ${TICKETBOX_HOLD_SWEEP_INTERVAL:15s}
   reconcile-interval: ${TICKETBOX_RECONCILE_INTERVAL:60s}

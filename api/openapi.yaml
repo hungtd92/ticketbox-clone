@@ -3,6 +3,61 @@ info:
   title: Ticketbox API
   version: 0.1.0
 paths:
+  /api/v1/orders:
+    post:
+      tags: [Ordering]
+      operationId: createOrder
+      security: [{bearerAuth: []}]
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/CreateOrderRequest'}
+      responses:
+        '201':
+          description: Order created or replayed
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/OrderResult'}
+        '400':
+          description: Invalid input or limit_exceeded
+          content:
+            application/problem+json:
+              schema: {$ref: '#/components/schemas/Problem'}
+        '401':
+          description: Authentication required
+        '404':
+          description: hold_not_found
+          content:
+            application/problem+json:
+              schema: {$ref: '#/components/schemas/Problem'}
+        '409':
+          description: hold_expired, idempotency_conflict or invalid_state_transition
+          content:
+            application/problem+json:
+              schema: {$ref: '#/components/schemas/Problem'}
+  /api/v1/orders/{id}:
+    get:
+      tags: [Ordering]
+      operationId: getOrder
+      security: [{bearerAuth: []}]
+      parameters:
+        - $ref: '#/components/parameters/ResourceId'
+      responses:
+        '200':
+          description: Order owned by the authenticated buyer
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/OrderResult'}
+        '401':
+          description: Authentication required
+        '404':
+          description: order_not_found
+          content:
+            application/problem+json:
+              schema: {$ref: '#/components/schemas/Problem'}
   /api/v1/holds:
     post:
       tags: [Inventory]
@@ -1198,6 +1253,36 @@ components:
         minLength: 1
         maxLength: 128
   schemas:
+    CreateOrderRequest:
+      type: object
+      required: [holdId]
+      properties:
+        holdId: {type: string, format: uuid}
+    OrderLine:
+      type: object
+      required: [ticketTypeId, name, qty, unitPrice]
+      properties:
+        ticketTypeId: {type: string, format: uuid}
+        name: {type: string}
+        qty: {type: integer, minimum: 1}
+        unitPrice: {type: integer, format: int64, minimum: 0}
+    OrderResult:
+      type: object
+      required: [orderId, status, items, subtotal, discount, fee, total, expiresAt, paymentUrl]
+      properties:
+        orderId: {type: string, format: uuid}
+        status:
+          type: string
+          enum: [pending, paid, expired, cancelled, refund_required, refunded]
+        items:
+          type: array
+          items: {$ref: '#/components/schemas/OrderLine'}
+        subtotal: {type: integer, format: int64, minimum: 0}
+        discount: {type: integer, format: int64, minimum: 0}
+        fee: {type: integer, format: int64, minimum: 0}
+        total: {type: integer, format: int64, minimum: 0}
+        expiresAt: {type: string, format: date-time}
+        paymentUrl: {type: string}
     TicketTypeSettings:
       type: object
       properties:

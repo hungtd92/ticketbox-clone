@@ -125,8 +125,8 @@
 - [x] Job đối soát Redis từ DB mỗi phút, gồm cả thay đổi tổng vé chưa đồng bộ được sau commit.
 - **Kiểm tra:** SPEC AC2 (vé quay lại kho ≤ 30 giây), AC7 (200 luồng không oversell) và E2 (khoá Redis thiếu hoặc lệch).
 
-### [ ] M2.3 Ordering
-- [ ] `POST /orders` từ hold, `GET /orders/{id}`; state machine order; `Idempotency-Key`.
+### [x] M2.3 Ordering
+- [x] `POST /orders` từ hold, `GET /orders/{id}`; state machine order; `Idempotency-Key`.
 - **Kiểm tra:** test chuyển trạng thái hợp lệ/không hợp lệ; test E5.
 
 ### [ ] M2.4 Mock payment + webhook
@@ -219,6 +219,8 @@ _(Agent ghi vào đây khi gặp điểm không rõ hoặc cần vượt phạm 
 
 ## Nhật ký
 
+- 2026-12-07 · M2.3 · Buf lint, Buf breaking, `task lint` và `task test:unit` pass, gồm 36 cặp chuyển trạng thái, Spring Modulith và NoCrossSchemaAccessTest. `task gen` sinh lại không đổi. `task infra:up`, `task seed` và `task test:integration` pass (B2, đã duyệt), tổng 60 integration test, gồm 6 bài OrderingIT kiểm tra E5, E6, TTL JobRunr và phát lại HoldReleased. `task dev` đã khởi động backend, web và JobRunr. `task smoke` pass.
+- 2026-12-07 · M2.3 · Ngoại lệ AGENTS.md mục 2 quy tắc 8 theo yêu cầu milestone: không seed bảng Ordering vì đơn paid phải khớp sold_qty của Inventory và vé phát hành ở M2.5.
 - 2026-12-07 · M2.2 · `task lint` và `task test:unit` pass (B1). `task gen` không tạo diff. `task deps`, `task infra:up`, `task seed` và `task test:integration` pass (B2, đã duyệt). Cả 54 integration test pass, gồm AC2 với TTL 2 giây, E2, 50 lượt confirm tranh với hết hạn và AC7 với 200 luồng. `task dev` khởi động web, backend và JobRunr. `task smoke` pass.
 - 2026-12-07 · M2.2 · Đối soát hạng vé của suất bookable khi `sale_ends_at > now() - hold-ttl`. Khoảng đệm cấu hình phủ lượt giữ chỗ sát giờ đóng bán. Giữ nguyên contract Inventory.
 - 2026-12-07 · M2.2 · `task lint:fe` và `task test:fe` pass. Tạm dừng triển khai để làm rõ nguồn giờ bắt đầu suất cho job đối soát.
