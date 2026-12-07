@@ -13,6 +13,12 @@ service InventoryService {
   rpc Release(ReleaseRequest) returns (ReleaseResponse);
   rpc Confirm(ConfirmRequest) returns (ConfirmResponse);
   rpc GetAvailability(GetAvailabilityRequest) returns (GetAvailabilityResponse);
+  rpc ListTicketTypes(ListTicketTypesRequest) returns (ListTicketTypesResponse);
+  rpc CreateTicketType(CreateTicketTypeRequest) returns (CreateTicketTypeResponse);
+  rpc UpdateTicketType(UpdateTicketTypeRequest) returns (UpdateTicketTypeResponse);
+  rpc DeleteTicketType(DeleteTicketTypeRequest) returns (DeleteTicketTypeResponse);
+  rpc GetAvailabilitySummary(GetAvailabilitySummaryRequest) returns (GetAvailabilitySummaryResponse);
+  rpc SetShowtimesBookable(SetShowtimesBookableRequest) returns (SetShowtimesBookableResponse);
 }
 
 message PingRequest {}
@@ -64,8 +70,89 @@ message TicketAvailability {
   int32 remaining = 4;
   int32 max_per_order = 5;
   string sale_status = 6;
+  string description = 7;
+  int32 total_qty = 8;
+  google.protobuf.Timestamp sale_starts_at = 9;
+  google.protobuf.Timestamp sale_ends_at = 10;
 }
 
 message GetAvailabilityResponse {
   repeated TicketAvailability items = 1;
 }
+
+message TicketType {
+  string id = 1;
+  string showtime_id = 2;
+  TicketTypeSettings settings = 3;
+  int32 sold_qty = 4;
+  int32 held_qty = 5;
+}
+
+message TicketTypeSettings {
+  optional string name = 1;
+  optional string description = 2;
+  optional int64 price = 3;
+  optional int32 total_qty = 4;
+  optional int32 max_per_order = 5;
+  google.protobuf.Timestamp sale_starts_at = 6;
+  google.protobuf.Timestamp sale_ends_at = 7;
+}
+
+message ListTicketTypesRequest {
+  repeated string showtime_id = 1;
+}
+
+message ListTicketTypesResponse {
+  repeated TicketType items = 1;
+}
+
+message CreateTicketTypeRequest {
+  string request_id = 1;
+  string showtime_id = 2;
+  TicketTypeSettings settings = 3;
+}
+
+message CreateTicketTypeResponse {
+  TicketType item = 1;
+}
+
+message UpdateTicketTypeRequest {
+  string request_id = 1;
+  string showtime_id = 2;
+  string ticket_type_id = 3;
+  TicketTypeSettings settings = 4;
+  bool increase_only = 5;
+}
+
+message UpdateTicketTypeResponse {
+  TicketType item = 1;
+}
+
+message DeleteTicketTypeRequest {
+  string request_id = 1;
+  string showtime_id = 2;
+  string ticket_type_id = 3;
+}
+
+message DeleteTicketTypeResponse {}
+
+message GetAvailabilitySummaryRequest {
+  repeated string showtime_id = 1;
+}
+
+message ShowtimeAvailabilitySummary {
+  string showtime_id = 1;
+  int64 remaining_total = 2;
+  optional int64 min_price = 3;
+  string sale_status = 4;
+}
+
+message GetAvailabilitySummaryResponse {
+  repeated ShowtimeAvailabilitySummary items = 1;
+}
+
+message SetShowtimesBookableRequest {
+  repeated string showtime_id = 1;
+}
+
+message SetShowtimesBookableResponse {}

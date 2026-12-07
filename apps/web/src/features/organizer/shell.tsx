@@ -10,7 +10,6 @@ import { organizerApi } from "./api";
 const menu = [
   { label: "Sự kiện của tôi", href: "/org/events" },
   { label: "Dashboard suất diễn · M2.7" },
-  { label: "Hạng vé · M2.1" },
   { label: "Người mua · M2.7" },
   { label: "Staff check-in · V2" },
   { label: "Hồ sơ BTC", href: "/org/profile" },

@@ -1,23 +1,20 @@
 package vn.ticketbox.inventory.adapter.inprocess;
 
 import org.springframework.stereotype.Component;
-import ticketbox.inventory.v1.ConfirmRequest;
-import ticketbox.inventory.v1.ConfirmResponse;
-import ticketbox.inventory.v1.GetAvailabilityRequest;
-import ticketbox.inventory.v1.GetAvailabilityResponse;
-import ticketbox.inventory.v1.HoldRequest;
-import ticketbox.inventory.v1.HoldResponse;
-import ticketbox.inventory.v1.ReleaseRequest;
-import ticketbox.inventory.v1.ReleaseResponse;
+import ticketbox.inventory.v1.*;
 import vn.ticketbox.inventory.api.InventoryPort;
 import vn.ticketbox.inventory.internal.HoldService;
+import vn.ticketbox.inventory.internal.TicketTypeService;
 
 @Component
 class InProcessInventoryAdapter implements InventoryPort {
     private final HoldService holds;
 
-    InProcessInventoryAdapter(HoldService holds) {
+    private final TicketTypeService ticketTypes;
+
+    InProcessInventoryAdapter(HoldService holds, TicketTypeService ticketTypes) {
         this.holds = holds;
+        this.ticketTypes = ticketTypes;
     }
 
     @Override
@@ -40,5 +37,36 @@ class InProcessInventoryAdapter implements InventoryPort {
     @Override
     public GetAvailabilityResponse getAvailability(GetAvailabilityRequest request) {
         return holds.getAvailability(request.getShowtimeId());
+    }
+
+    @Override
+    public ListTicketTypesResponse listTicketTypes(ListTicketTypesRequest request) {
+        return ticketTypes.list(request);
+    }
+
+    @Override
+    public CreateTicketTypeResponse createTicketType(CreateTicketTypeRequest request) {
+        return ticketTypes.create(request);
+    }
+
+    @Override
+    public UpdateTicketTypeResponse updateTicketType(UpdateTicketTypeRequest request) {
+        return ticketTypes.update(request);
+    }
+
+    @Override
+    public DeleteTicketTypeResponse deleteTicketType(DeleteTicketTypeRequest request) {
+        return ticketTypes.delete(request);
+    }
+
+    @Override
+    public GetAvailabilitySummaryResponse getAvailabilitySummary(
+            GetAvailabilitySummaryRequest request) {
+        return ticketTypes.summary(request);
+    }
+
+    @Override
+    public SetShowtimesBookableResponse setShowtimesBookable(SetShowtimesBookableRequest request) {
+        return ticketTypes.setBookable(request);
     }
 }

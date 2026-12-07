@@ -11,6 +11,7 @@ import org.springframework.core.env.Environment;
 import org.springframework.core.env.Profiles;
 import org.springframework.modulith.events.IncompleteEventPublications;
 import org.springframework.stereotype.Component;
+import vn.ticketbox.catalog.CatalogPriceChanged;
 import vn.ticketbox.catalog.EventReviewed;
 import vn.ticketbox.catalog.SearchIndexer;
 import vn.ticketbox.catalog.SearchReindexRequested;
@@ -57,6 +58,7 @@ public class SearchPublicationRecovery {
                 publication ->
                         publication.getPublicationDate().isBefore(cutoff)
                                 && (publication.getEvent() instanceof SearchReindexRequested
+                                        || publication.getEvent() instanceof CatalogPriceChanged
                                         || (publication.getEvent() instanceof EventReviewed review
                                                 && "approve".equals(review.action()))));
     }

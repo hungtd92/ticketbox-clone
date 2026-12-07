@@ -52,6 +52,38 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/org/showtimes/{id}/ticket-types": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["listOrgTicketTypes"];
+        put?: never;
+        post: operations["createOrgTicketType"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/org/ticket-types/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete: operations["deleteOrgTicketType"];
+        options?: never;
+        head?: never;
+        patch: operations["updateOrgTicketType"];
+        trace?: never;
+    };
     "/api/v1/search": {
         parameters: {
             query?: never;
@@ -505,6 +537,48 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        TicketTypeSettings: {
+            name?: string;
+            description?: string;
+            /** Format: int64 */
+            price?: number;
+            totalQty?: number;
+            maxPerOrder?: number;
+            /** Format: date-time */
+            saleStartsAt?: string;
+            /** Format: date-time */
+            saleEndsAt?: string;
+        };
+        CreateTicketTypeRequest: {
+            name: string;
+            description?: string;
+            /** Format: int64 */
+            price: number;
+            totalQty: number;
+            maxPerOrder: number;
+            /** Format: date-time */
+            saleStartsAt: string;
+            /** Format: date-time */
+            saleEndsAt: string;
+        };
+        OrgTicketType: {
+            name: string;
+            description: string;
+            /** Format: int64 */
+            price: number;
+            totalQty: number;
+            maxPerOrder: number;
+            /** Format: date-time */
+            saleStartsAt: string;
+            /** Format: date-time */
+            saleEndsAt: string;
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            showtimeId: string;
+            soldQty: number;
+            heldQty: number;
+        };
         HoldLine: {
             /** Format: uuid */
             ticketTypeId: string;
@@ -529,6 +603,12 @@ export interface components {
             /** Format: uuid */
             ticketTypeId: string;
             name: string;
+            description?: string;
+            totalQty?: number;
+            /** Format: date-time */
+            saleStartsAt?: string;
+            /** Format: date-time */
+            saleEndsAt?: string;
             /** Format: int64 */
             price: number;
             remaining: number;
@@ -561,6 +641,9 @@ export interface components {
             submittedAt: string;
         };
         AdminEventDetail: {
+            ticketTypeCount?: number;
+            /** Format: int64 */
+            ticketTotalQty?: number;
             event: components["schemas"]["OrgEvent"];
             organizerName: string;
             organizerStatus: string;
@@ -589,6 +672,9 @@ export interface components {
         /** @enum {string} */
         PublicSaleStatus: "upcoming_sale" | "on_sale" | "sale_ended";
         PublicEventCard: {
+            /** Format: int64 */
+            minPrice?: number | null;
+            soldOut?: boolean;
             slug: string;
             title: string;
             category: string;
@@ -884,12 +970,217 @@ export interface operations {
             };
         };
     };
+    listOrgTicketTypes: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["ResourceId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Ticket type operation completed. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OrgTicketType"][];
+                };
+            };
+            /** @description Invalid input or invalid_sale_window. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Showtime or ticket type not found. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description event_not_editable, ticket_type_locked or quantity_below_committed. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    createOrgTicketType: {
+        parameters: {
+            query?: never;
+            header: {
+                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+            };
+            path: {
+                id: components["parameters"]["ResourceId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateTicketTypeRequest"];
+            };
+        };
+        responses: {
+            /** @description Ticket type operation completed. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OrgTicketType"];
+                };
+            };
+            /** @description Invalid input or invalid_sale_window. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Showtime or ticket type not found. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description event_not_editable, ticket_type_locked or quantity_below_committed. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    deleteOrgTicketType: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["ResourceId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Ticket type operation completed. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Invalid input or invalid_sale_window. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Showtime or ticket type not found. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description event_not_editable, ticket_type_locked or quantity_below_committed. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    updateOrgTicketType: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["ResourceId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TicketTypeSettings"];
+            };
+        };
+        responses: {
+            /** @description Ticket type operation completed. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OrgTicketType"];
+                };
+            };
+            /** @description Invalid input or invalid_sale_window. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Showtime or ticket type not found. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description event_not_editable, ticket_type_locked or quantity_below_committed. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
     searchEvents: {
         parameters: {
             query?: {
                 q?: string;
                 category?: string;
                 city?: string;
+                price?: "free" | "under_500k" | "500k_1m" | "over_1m";
                 when?: "all" | "weekend" | "month";
                 page?: number;
                 limit?: number;
@@ -934,6 +1225,7 @@ export interface operations {
             query?: {
                 category?: string;
                 city?: string;
+                price?: "free" | "under_500k" | "500k_1m" | "over_1m";
                 when?: "all" | "weekend" | "month";
                 cursor?: string;
                 limit?: number;

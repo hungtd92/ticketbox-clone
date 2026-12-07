@@ -182,7 +182,7 @@ export function EventPage({ id }: { id: string }) {
           {cover.isError && <p role="alert" className="text-danger">{cover.error.message}</p>}
         </form>}
       </Card>
-      <Showtimes eventId={id} editable={editable} />
+      <Showtimes eventId={id} editable={editable} status={event.status} />
     </div>
   );
 }

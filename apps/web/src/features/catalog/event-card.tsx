@@ -2,7 +2,7 @@ import Link from "next/link";
 import Image from "next/image";
 import { Badge } from "@ticketbox/ui/badge";
 import { ImagePlaceholder } from "@ticketbox/ui/image-placeholder";
-import { eventTime, type EventCardData } from "./model";
+import { eventTime, ticketPrice, type EventCardData } from "./model";
 
 export function EventCover({ url, className }: { url: string | null; className: string }) {
   return (
@@ -13,6 +13,7 @@ export function EventCover({ url, className }: { url: string | null; className: 
 }
 
 export function SaleBadge({ event }: { event: EventCardData }) {
+  if (event.soldOut) return <Badge variant="danger">Hết vé</Badge>;
   switch (event.saleStatus) {
     case "upcoming_sale":
       return <Badge variant="warning">Mở bán {event.saleStartsAt ? eventTime(event.saleStartsAt) : "sắp tới"}</Badge>;
@@ -21,6 +22,11 @@ export function SaleBadge({ event }: { event: EventCardData }) {
     case "sale_ended":
       return <Badge>Đã đóng bán</Badge>;
   }
+}
+
+export function EventPrice({ minPrice }: { minPrice?: number | null }) {
+  if (minPrice == null) return null;
+  return <p className="text-ui">{minPrice > 0 && "Từ "}<strong>{ticketPrice(minPrice)}</strong></p>;
 }
 
 export function EventCard({ event }: { event: EventCardData }) {
@@ -37,6 +43,7 @@ export function EventCard({ event }: { event: EventCardData }) {
           {event.nextShowtimeAt ? eventTime(event.nextShowtimeAt) : "Chưa có suất sắp diễn ra"}
           {event.city && ` · ${event.city}`}
         </p>
+        <EventPrice minPrice={event.minPrice} />
         <SaleBadge event={event} />
       </div>
     </Link>

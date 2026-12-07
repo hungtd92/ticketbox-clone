@@ -42,7 +42,7 @@ sourceSets.main {
     resources {
         srcDir(tasks.register<Copy>("copyRedisScripts") {
             from(rootProject.layout.projectDirectory.dir("../scripts/redis")) {
-                include("hold.lua", "release.lua")
+                include("hold.lua", "release.lua", "resize.lua")
                 into("redis")
             }
             into(layout.buildDirectory.dir("generated/redis-resources"))

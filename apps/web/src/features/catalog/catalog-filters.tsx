@@ -2,8 +2,7 @@
 
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { Badge } from "@ticketbox/ui/badge";
-import { catalogFilters, catalogHref, searchHref, type CatalogFilters } from "./model";
+import { catalogFilters, catalogHref, priceRange, priceRanges, searchHref, type CatalogFilters } from "./model";
 
 const categories = [
   { label: "Tất cả", value: undefined },
@@ -18,7 +17,7 @@ const select = "min-h-target w-full rounded-control border border-border-strong 
 
 export function CategoryChips() {
   const params = useSearchParams();
-  const filters = catalogFilters(params.get("category"), params.get("city"), params.get("when"));
+  const filters = catalogFilters(params.get("category"), params.get("city"), params.get("when"), params.get("price"));
   return (
     <nav aria-label="Danh mục sự kiện" className="mx-auto flex max-w-page flex-wrap gap-2 px-6 pb-3">
       {categories.map(({ label, value }) => {
@@ -81,8 +80,13 @@ export function CatalogFiltersBar({ filters, searchTerm }: { filters: CatalogFil
         </select>
       </label>
       <label className="grid gap-1 text-caption text-muted">
-        <span>Giá <Badge className="px-2 py-0">M2.1</Badge></span>
-        <select disabled className={`${select} bg-disabled-surface text-disabled`}><option>Mọi mức giá</option></select>
+        Giá
+        <select className={select} value={filters.price ?? ""} onChange={(event) => {
+          update({ ...filters, price: priceRange(event.target.value) });
+        }}>
+          <option value="">Mọi mức giá</option>
+          {Object.entries(priceRanges).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+        </select>
       </label>
     </div>
   );

@@ -70,6 +70,9 @@ class PublicCatalogIT {
         }
     }
 
+    @org.springframework.test.context.bean.override.mockito.MockitoSpyBean
+    private vn.ticketbox.inventory.api.InventoryPort inventory;
+
     @Autowired private JdbcTemplate jdbc;
     @Autowired private ObjectMapper json;
     @LocalServerPort private int port;
@@ -193,6 +196,23 @@ class PublicCatalogIT {
                 .isEqualTo(NOW.plusHours(2).toInstant());
         assertThat(list.at("/items/1/saleStatus").asText()).isEqualTo("on_sale");
         assertThat(list.at("/items/2/saleStatus").asText()).isEqualTo("sale_ended");
+    }
+
+    @Test
+    void filtersPriceAndFetchesAllUpcomingStockOncePerPage() throws Exception {
+        jdbc.update("UPDATE app.events SET min_price = 0 WHERE slug = 'upcoming'");
+        jdbc.update("UPDATE app.events SET min_price = 500000 WHERE slug = 'selling'");
+        assertThat(slugs(body(get("?price=500k_1m")))).containsExactly("selling");
+        org.mockito.Mockito.clearInvocations(inventory);
+        var page = body(get("?price=free"));
+        assertThat(slugs(page)).containsExactly("upcoming");
+        assertThat(page.at("/items/0/minPrice").asLong()).isZero();
+        assertThat(page.at("/items/0/soldOut").asBoolean()).isTrue();
+        var request =
+                org.mockito.ArgumentCaptor.forClass(
+                        ticketbox.inventory.v1.GetAvailabilitySummaryRequest.class);
+        org.mockito.Mockito.verify(inventory).getAvailabilitySummary(request.capture());
+        assertThat(request.getValue().getShowtimeIdCount()).isEqualTo(2);
     }
 
     private UUID event(String slug, String category, String status) {

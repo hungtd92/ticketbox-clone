@@ -1,3 +1,10 @@
+INSERT INTO inventory.bookable_showtimes (showtime_id)
+VALUES ('019b76da-a800-7000-8000-000000000041'),
+       ('019b76da-a800-7000-8000-000000000042'),
+       ('019b76da-a800-7000-8000-000000000043'),
+       ('019b76da-a800-7000-8000-000000000044')
+ON CONFLICT DO NOTHING;
+
 INSERT INTO inventory.ticket_types (
     id, showtime_id, name, price, total_qty, max_per_order, sale_starts_at, sale_ends_at
 )

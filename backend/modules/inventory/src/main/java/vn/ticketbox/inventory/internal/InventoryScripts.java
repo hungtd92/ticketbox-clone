@@ -15,6 +15,8 @@ class InventoryScripts {
     private static final DefaultRedisScript<Long> HOLD = script("hold");
     private static final DefaultRedisScript<Long> RELEASE = script("release");
 
+    private static final DefaultRedisScript<Long> RESIZE = script("resize");
+
     private final StringRedisTemplate redis;
 
     InventoryScripts(StringRedisTemplate redis) {
@@ -28,6 +30,11 @@ class InventoryScripts {
     void initialize(UUID showtimeId, UUID ticketTypeId, int remaining) {
         redis.opsForValue()
                 .setIfAbsent(ticketKey(showtimeId, ticketTypeId), Integer.toString(remaining));
+    }
+
+    void resize(UUID showtimeId, UUID ticketTypeId, int delta) {
+        redis.execute(
+                RESIZE, List.of(ticketKey(showtimeId, ticketTypeId)), Integer.toString(delta));
     }
 
     long hold(

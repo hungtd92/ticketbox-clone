@@ -23,17 +23,29 @@ public class PublicCatalogService {
     private static final OffsetDateTime UNSCHEDULED = OffsetDateTime.parse("9999-12-31T00:00:00Z");
     private final NamedParameterJdbcTemplate jdbc;
     private final Clock clock;
+    private final CatalogInventory catalogInventory;
 
-    PublicCatalogService(NamedParameterJdbcTemplate jdbc, Clock clock) {
+    PublicCatalogService(
+            NamedParameterJdbcTemplate jdbc, Clock clock, CatalogInventory catalogInventory) {
         this.jdbc = jdbc;
         this.clock = clock;
+        this.catalogInventory = catalogInventory;
     }
 
     public PublicEventPage list(
-            String category, String city, String when, String cursor, int limit) {
+            String category, String city, String price, String when, String cursor, int limit) {
         var position = cursor == null ? null : Position.decode(cursor);
         var now = position == null ? clock.instant().atOffset(ZoneOffset.UTC) : position.asOf();
-        var cards = query(category, city, when, position, now, limit + 1, false);
+        var cards =
+                query(
+                        category,
+                        city,
+                        PriceFilter.from(price),
+                        when,
+                        position,
+                        now,
+                        limit + 1,
+                        false);
         var page = cards.subList(0, Math.min(cards.size(), limit));
         String next =
                 cards.size() > limit
@@ -43,20 +55,29 @@ public class PublicCatalogService {
                                         page.getLast().card().getSlug())
                                 .encode()
                         : null;
+        catalogInventory.populateSoldOut(
+                page.stream()
+                        .collect(
+                                java.util.stream.Collectors.toMap(
+                                        RankedCard::id, RankedCard::card)),
+                clock.instant().atOffset(ZoneOffset.UTC));
         return new PublicEventPage(page.stream().map(RankedCard::card).toList(), next);
     }
 
     public PublicEventCard featured() {
-        return query(null, null, "all", null, clock.instant().atOffset(ZoneOffset.UTC), 1, true)
-                .stream()
-                .findFirst()
-                .map(RankedCard::card)
-                .orElseThrow(PublicCatalogService::notFound);
+        var now = clock.instant().atOffset(ZoneOffset.UTC);
+        var featured =
+                query(null, null, null, "all", null, now, 1, true).stream()
+                        .findFirst()
+                        .orElseThrow(PublicCatalogService::notFound);
+        catalogInventory.populateSoldOut(java.util.Map.of(featured.id(), featured.card()), now);
+        return featured.card();
     }
 
     private List<RankedCard> query(
             String category,
             String city,
+            PriceFilter price,
             String when,
             Position position,
             OffsetDateTime now,
@@ -84,6 +105,9 @@ public class PublicCatalogService {
             eventFilters.append(" AND e.category = :category");
             parameters.addValue("category", category);
         }
+        if (price != null) {
+            eventFilters.append(" AND ").append(price.expression("e.min_price"));
+        }
         if (position != null) {
             eventFilters.append(
                     " AND (COALESCE(s.starts_at, :unscheduled), e.slug) > (:after, :slug)");
@@ -91,7 +115,7 @@ public class PublicCatalogService {
         }
         return jdbc.query(
                 """
-                SELECT e.slug, e.title, e.category, e.cover_url,
+                SELECT e.id, e.slug, e.title, e.category, e.cover_url, e.min_price,
                        s.city, s.starts_at, s.sale_starts_at, s.sale_ends_at,
                        COALESCE(s.starts_at, :unscheduled) AS sort_at
                 FROM app.events e
@@ -117,17 +141,21 @@ public class PublicCatalogService {
                                     row.getObject("sale_ends_at", OffsetDateTime.class));
                     var card =
                             new PublicEventCard(
-                                    row.getString("slug"),
-                                    row.getString("title"),
-                                    row.getString("category"),
-                                    row.getString("city"),
-                                    row.getString("cover_url"),
-                                    row.getObject("starts_at", OffsetDateTime.class),
-                                    status);
+                                            row.getString("slug"),
+                                            row.getString("title"),
+                                            row.getString("category"),
+                                            row.getString("city"),
+                                            row.getString("cover_url"),
+                                            row.getObject("starts_at", OffsetDateTime.class),
+                                            status)
+                                    .minPrice(row.getObject("min_price", Long.class));
                     if (status == PublicSaleStatus.UPCOMING_SALE) {
                         card.setSaleStartsAt(saleStart);
                     }
-                    return new RankedCard(card, row.getObject("sort_at", OffsetDateTime.class));
+                    return new RankedCard(
+                            row.getObject("id", UUID.class),
+                            card,
+                            row.getObject("sort_at", OffsetDateTime.class));
                 });
     }
 
@@ -226,7 +254,7 @@ public class PublicCatalogService {
             String description,
             String coverUrl) {}
 
-    private record RankedCard(PublicEventCard card, OffsetDateTime sortAt) {}
+    private record RankedCard(UUID id, PublicEventCard card, OffsetDateTime sortAt) {}
 
     private record Position(OffsetDateTime asOf, OffsetDateTime sortAt, String slug) {
         String encode() {

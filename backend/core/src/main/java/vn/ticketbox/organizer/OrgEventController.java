@@ -22,10 +22,13 @@ import vn.ticketbox.api.model.OrganizerInput;
 class OrgEventController implements OrganizerApi {
     private final OrganizerService organizers;
     private final OrgEventService events;
+    private final OrgTicketTypeService ticketTypes;
 
-    OrgEventController(OrganizerService organizers, OrgEventService events) {
+    OrgEventController(
+            OrganizerService organizers, OrgEventService events, OrgTicketTypeService ticketTypes) {
         this.organizers = organizers;
         this.events = events;
+        this.ticketTypes = ticketTypes;
     }
 
     @Override
@@ -108,6 +111,31 @@ class OrgEventController implements OrganizerApi {
                     "upload_invalid",
                     "The uploaded file could not be read.");
         }
+    }
+
+    @Override
+    public ResponseEntity<List<vn.ticketbox.api.model.OrgTicketType>> listOrgTicketTypes(UUID id) {
+        return ResponseEntity.ok(ticketTypes.list(user(), id));
+    }
+
+    @Override
+    public ResponseEntity<vn.ticketbox.api.model.OrgTicketType> createOrgTicketType(
+            UUID id, String key, vn.ticketbox.api.model.CreateTicketTypeRequest input) {
+        validateKey(key);
+        return ResponseEntity.status(HttpStatus.CREATED)
+                .body(ticketTypes.create(user(), id, key, input));
+    }
+
+    @Override
+    public ResponseEntity<vn.ticketbox.api.model.OrgTicketType> updateOrgTicketType(
+            UUID id, vn.ticketbox.api.model.TicketTypeSettings input) {
+        return ResponseEntity.ok(ticketTypes.update(user(), id, input));
+    }
+
+    @Override
+    public ResponseEntity<Void> deleteOrgTicketType(UUID id) {
+        ticketTypes.delete(user(), id);
+        return ResponseEntity.noContent().build();
     }
 
     private static UUID user() {

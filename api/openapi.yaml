@@ -66,6 +66,126 @@ paths:
           content:
             application/json:
               schema: {$ref: '#/components/schemas/ShowtimeAvailability'}
+  /api/v1/org/showtimes/{id}/ticket-types:
+    get:
+      tags: [Organizer]
+      operationId: listOrgTicketTypes
+      security: [{bearerAuth: []}]
+      parameters:
+        - $ref: '#/components/parameters/ResourceId'
+      responses:
+        '200':
+          description: Ticket type operation completed.
+          content:
+            application/json:
+              schema:
+                type: array
+                items: {$ref: '#/components/schemas/OrgTicketType'}
+        '404':
+          description: Showtime or ticket type not found.
+          content:
+            application/problem+json:
+              schema: {$ref: '#/components/schemas/Problem'}
+        '409':
+          description: event_not_editable, ticket_type_locked or quantity_below_committed.
+          content:
+            application/problem+json:
+              schema: {$ref: '#/components/schemas/Problem'}
+        '400':
+          description: Invalid input or invalid_sale_window.
+          content:
+            application/problem+json:
+              schema: {$ref: '#/components/schemas/Problem'}
+    post:
+      tags: [Organizer]
+      operationId: createOrgTicketType
+      security: [{bearerAuth: []}]
+      parameters:
+        - $ref: '#/components/parameters/ResourceId'
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/CreateTicketTypeRequest'}
+      responses:
+        '201':
+          description: Ticket type operation completed.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/OrgTicketType'}
+        '404':
+          description: Showtime or ticket type not found.
+          content:
+            application/problem+json:
+              schema: {$ref: '#/components/schemas/Problem'}
+        '409':
+          description: event_not_editable, ticket_type_locked or quantity_below_committed.
+          content:
+            application/problem+json:
+              schema: {$ref: '#/components/schemas/Problem'}
+        '400':
+          description: Invalid input or invalid_sale_window.
+          content:
+            application/problem+json:
+              schema: {$ref: '#/components/schemas/Problem'}
+  /api/v1/org/ticket-types/{id}:
+    patch:
+      tags: [Organizer]
+      operationId: updateOrgTicketType
+      security: [{bearerAuth: []}]
+      parameters:
+        - $ref: '#/components/parameters/ResourceId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/TicketTypeSettings'}
+      responses:
+        '200':
+          description: Ticket type operation completed.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/OrgTicketType'}
+        '404':
+          description: Showtime or ticket type not found.
+          content:
+            application/problem+json:
+              schema: {$ref: '#/components/schemas/Problem'}
+        '409':
+          description: event_not_editable, ticket_type_locked or quantity_below_committed.
+          content:
+            application/problem+json:
+              schema: {$ref: '#/components/schemas/Problem'}
+        '400':
+          description: Invalid input or invalid_sale_window.
+          content:
+            application/problem+json:
+              schema: {$ref: '#/components/schemas/Problem'}
+    delete:
+      tags: [Organizer]
+      operationId: deleteOrgTicketType
+      security: [{bearerAuth: []}]
+      parameters:
+        - $ref: '#/components/parameters/ResourceId'
+      responses:
+        '204':
+          description: Ticket type operation completed.
+        '404':
+          description: Showtime or ticket type not found.
+          content:
+            application/problem+json:
+              schema: {$ref: '#/components/schemas/Problem'}
+        '409':
+          description: event_not_editable, ticket_type_locked or quantity_below_committed.
+          content:
+            application/problem+json:
+              schema: {$ref: '#/components/schemas/Problem'}
+        '400':
+          description: Invalid input or invalid_sale_window.
+          content:
+            application/problem+json:
+              schema: {$ref: '#/components/schemas/Problem'}
   /api/v1/search:
     get:
       tags: [Search]
@@ -81,6 +201,9 @@ paths:
         - name: city
           in: query
           schema: {type: string}
+        - name: price
+          in: query
+          schema: {type: string, enum: [free, under_500k, 500k_1m, over_1m]}
         - name: when
           in: query
           schema: {type: string, enum: [all, weekend, month], default: all}
@@ -118,6 +241,9 @@ paths:
         - name: city
           in: query
           schema: {type: string}
+        - name: price
+          in: query
+          schema: {type: string, enum: [free, under_500k, 500k_1m, over_1m]}
         - name: when
           in: query
           schema: {type: string, enum: [all, weekend, month], default: all}
@@ -1072,6 +1198,42 @@ components:
         minLength: 1
         maxLength: 128
   schemas:
+    TicketTypeSettings:
+      type: object
+      properties:
+        name: {type: string, minLength: 1}
+        description: {type: string}
+        price: {type: integer, format: int64, minimum: 0}
+        totalQty: {type: integer, minimum: 0}
+        maxPerOrder: {type: integer, minimum: 1}
+        saleStartsAt: {type: string, format: date-time}
+        saleEndsAt: {type: string, format: date-time}
+    CreateTicketTypeRequest:
+      type: object
+      required: [name, price, totalQty, maxPerOrder, saleStartsAt, saleEndsAt]
+      properties:
+        name: {type: string, minLength: 1}
+        description: {type: string}
+        price: {type: integer, format: int64, minimum: 0}
+        totalQty: {type: integer, minimum: 0}
+        maxPerOrder: {type: integer, minimum: 1}
+        saleStartsAt: {type: string, format: date-time}
+        saleEndsAt: {type: string, format: date-time}
+    OrgTicketType:
+      type: object
+      required: [id, showtimeId, name, description, price, totalQty, soldQty, heldQty, maxPerOrder, saleStartsAt, saleEndsAt]
+      properties:
+        name: {type: string, minLength: 1}
+        description: {type: string}
+        price: {type: integer, format: int64, minimum: 0}
+        totalQty: {type: integer, minimum: 0}
+        maxPerOrder: {type: integer, minimum: 1}
+        saleStartsAt: {type: string, format: date-time}
+        saleEndsAt: {type: string, format: date-time}
+        id: {type: string, format: uuid}
+        showtimeId: {type: string, format: uuid}
+        soldQty: {type: integer, minimum: 0}
+        heldQty: {type: integer, minimum: 0}
     HoldLine:
       type: object
       required: [ticketTypeId, qty]
@@ -1109,6 +1271,10 @@ components:
       properties:
         ticketTypeId: {type: string, format: uuid}
         name: {type: string}
+        description: {type: string}
+        totalQty: {type: integer, minimum: 0}
+        saleStartsAt: {type: string, format: date-time}
+        saleEndsAt: {type: string, format: date-time}
         price: {type: integer, format: int64}
         remaining: {type: integer, minimum: 0}
         maxPerOrder: {type: integer, minimum: 1}
@@ -1147,6 +1313,8 @@ components:
       type: object
       required: [event, organizerName, organizerStatus, showtimes]
       properties:
+        ticketTypeCount: {type: integer, minimum: 0}
+        ticketTotalQty: {type: integer, format: int64, minimum: 0}
         event: {$ref: '#/components/schemas/OrgEvent'}
         organizerName: {type: string}
         organizerStatus: {type: string}
@@ -1179,6 +1347,8 @@ components:
       type: object
       required: [slug, title, category, city, coverUrl, nextShowtimeAt, saleStatus]
       properties:
+        minPrice: {type: integer, format: int64, nullable: true}
+        soldOut: {type: boolean}
         slug: {type: string}
         title: {type: string}
         category: {type: string}

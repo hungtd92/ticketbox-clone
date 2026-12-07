@@ -23,11 +23,17 @@ class AdminController implements AdminApi {
     private final OrganizerService organizers;
     private final EventService events;
     private final AuditLog audit;
+    private final vn.ticketbox.inventory.api.InventoryPort inventoryPort;
 
-    AdminController(OrganizerService organizers, EventService events, AuditLog audit) {
+    AdminController(
+            OrganizerService organizers,
+            EventService events,
+            AuditLog audit,
+            vn.ticketbox.inventory.api.InventoryPort inventoryPort) {
         this.organizers = organizers;
         this.events = events;
         this.audit = audit;
+        this.inventoryPort = inventoryPort;
     }
 
     @Override
@@ -62,12 +68,25 @@ class AdminController implements AdminApi {
     public ResponseEntity<AdminEventDetail> getAdminEvent(UUID id) {
         var detail = events.reviewDetail(id);
         var organizer = organizers.reviewProfile(detail.organizerId());
+        var types =
+                inventoryPort.listTicketTypes(
+                        ticketbox.inventory.v1.ListTicketTypesRequest.newBuilder()
+                                .addAllShowtimeId(
+                                        detail.showtimes().stream()
+                                                .map(showtime -> showtime.getId().toString())
+                                                .toList())
+                                .build());
         return ResponseEntity.ok(
                 new AdminEventDetail(
-                        detail.event(),
-                        organizer.getName(),
-                        organizer.getStatus().getValue(),
-                        detail.showtimes()));
+                                detail.event(),
+                                organizer.getName(),
+                                organizer.getStatus().getValue(),
+                                detail.showtimes())
+                        .ticketTypeCount(types.getItemsCount())
+                        .ticketTotalQty(
+                                types.getItemsList().stream()
+                                        .mapToLong(type -> type.getSettings().getTotalQty())
+                                        .sum()));
     }
 
     @Override

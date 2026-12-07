@@ -280,6 +280,99 @@ SELECT count(*) FROM app.event_publication WHERE serialized_event::jsonb ->> 'ta
         return call(token, "POST", path, null);
     }
 
+    @Test
+    void holdsRequireApprovalAndOnlyTheOwnerCanEditTicketTypes() throws Exception {
+        String owner = approvedOwner();
+        String anotherOwner = approvedOwner();
+        String admin = jwt.issue(user("admin"), "admin");
+        String buyer = jwt.issue(user("buyer"), "buyer");
+        String event = body(call(owner, "POST", ORG_EVENTS, DRAFT), 201).path("id").asText();
+        var now = java.time.OffsetDateTime.now();
+        String showtime =
+                body(
+                                call(
+                                        owner,
+                                        "POST",
+                                        ORG_EVENTS + "/" + event + "/showtimes",
+                                        Map.of(
+                                                "venue",
+                                                Map.of(
+                                                        "name",
+                                                        "Nhà hát",
+                                                        "address",
+                                                        "1 Tràng Tiền",
+                                                        "city",
+                                                        "Hà Nội"),
+                                                "startsAt",
+                                                now.plusDays(2).toString(),
+                                                "endsAt",
+                                                now.plusDays(2).plusHours(2).toString(),
+                                                "saleStartsAt",
+                                                now.minusHours(1).toString(),
+                                                "saleEndsAt",
+                                                now.plusDays(1).toString(),
+                                                "queueEnabled",
+                                                false)),
+                                201)
+                        .path("id")
+                        .asText();
+        String path = "/org/showtimes/" + showtime + "/ticket-types";
+        String ticket =
+                body(
+                                call(
+                                        owner,
+                                        "POST",
+                                        path,
+                                        Map.of(
+                                                "name",
+                                                "Phổ thông",
+                                                "description",
+                                                "Chỗ đứng",
+                                                "price",
+                                                50000,
+                                                "totalQty",
+                                                10,
+                                                "maxPerOrder",
+                                                2,
+                                                "saleStartsAt",
+                                                now.minusHours(1).toString(),
+                                                "saleEndsAt",
+                                                now.plusDays(1).toString())),
+                                201)
+                        .path("id")
+                        .asText();
+        String typePath = "/org/ticket-types/" + ticket;
+        var hold =
+                Map.of(
+                        "showtimeId",
+                        showtime,
+                        "items",
+                        List.of(Map.of("ticketTypeId", ticket, "qty", 1)));
+        assertThat(call(anotherOwner, "PATCH", typePath, Map.of("price", 0)).statusCode())
+                .isEqualTo(404);
+        problem(call(buyer, "POST", "/holds", hold), 409, "sale_not_open");
+        assertThat(
+                        body(call(owner, "PATCH", typePath, Map.of("price", 0)), 200)
+                                .path("price")
+                                .asLong())
+                .isZero();
+        body(call(owner, "POST", ORG_EVENTS + "/" + event + "/submit", null), 200);
+        problem(call(buyer, "POST", "/holds", hold), 409, "sale_not_open");
+        problem(call(owner, "PATCH", typePath, Map.of("totalQty", 12)), 409, "event_not_editable");
+        var detail = body(call(admin, "GET", EVENTS + "/" + event, null), 200);
+        assertThat(detail.path("ticketTypeCount").asInt()).isEqualTo(1);
+        assertThat(detail.path("ticketTotalQty").asLong()).isEqualTo(10);
+        assertThat(call(admin, "POST", EVENTS + "/" + event + "/approve", null).statusCode())
+                .isEqualTo(204);
+        await().atMost(Duration.ofSeconds(10))
+                .untilAsserted(
+                        () ->
+                                assertThat(call(buyer, "POST", "/holds", hold).statusCode())
+                                        .isEqualTo(201));
+        problem(call(owner, "PATCH", typePath, Map.of("price", 2000)), 409, "ticket_type_locked");
+        problem(call(owner, "DELETE", typePath, null), 409, "ticket_type_locked");
+    }
+
     private int completedPublications(UUID source) {
         return jdbc.queryForObject(
                 """

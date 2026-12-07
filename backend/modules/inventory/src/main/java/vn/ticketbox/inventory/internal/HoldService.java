@@ -1,6 +1,7 @@
 package vn.ticketbox.inventory.internal;
 
 import static org.jooq.impl.DSL.val;
+import static vn.ticketbox.inventory.internal.jooq.Tables.BOOKABLE_SHOWTIMES;
 import static vn.ticketbox.inventory.internal.jooq.Tables.HOLDS;
 import static vn.ticketbox.inventory.internal.jooq.Tables.TICKET_TYPES;
 
@@ -98,6 +99,10 @@ public class HoldService {
                             return response(replay.getId(), replay.getExpiresAt(), lines);
                         }
 
+                        if (!tx.fetchExists(
+                                BOOKABLE_SHOWTIMES, BOOKABLE_SHOWTIMES.SHOWTIME_ID.eq(showtime))) {
+                            throw InventoryException.saleNotOpen();
+                        }
                         var types =
                                 tx.selectFrom(TICKET_TYPES)
                                         .where(
@@ -299,6 +304,10 @@ public class HoldService {
                                     TicketAvailability.newBuilder()
                                             .setTicketTypeId(type.getId().toString())
                                             .setName(type.getName())
+                                            .setDescription(type.getDescription())
+                                            .setTotalQty(type.getTotalQty())
+                                            .setSaleStartsAt(timestamp(type.getSaleStartsAt()))
+                                            .setSaleEndsAt(timestamp(type.getSaleEndsAt()))
                                             .setPrice(type.getPrice())
                                             .setRemaining(remaining)
                                             .setMaxPerOrder(type.getMaxPerOrder())
@@ -327,7 +336,14 @@ public class HoldService {
         return type.getTotalQty() - type.getSoldQty() - type.getHeldQty();
     }
 
-    private static String saleStatus(TicketTypesRecord type, OffsetDateTime now, int remaining) {
+    static Timestamp timestamp(OffsetDateTime value) {
+        return Timestamp.newBuilder()
+                .setSeconds(value.toEpochSecond())
+                .setNanos(value.getNano())
+                .build();
+    }
+
+    static String saleStatus(TicketTypesRecord type, OffsetDateTime now, int remaining) {
         if (now.isBefore(type.getSaleStartsAt())) {
             return "upcoming";
         }
@@ -348,7 +364,7 @@ public class HoldService {
                                         .and(HOLDS.STATUS.eq(ACTIVE))));
     }
 
-    private static void lockRequest(DSLContext tx, String operation, String requestId) {
+    static void lockRequest(DSLContext tx, String operation, String requestId) {
         tx.fetch(
                 "select pg_advisory_xact_lock(hashtextextended({0}, 0))",
                 val("inventory:" + operation + ":" + requestId));
@@ -409,7 +425,7 @@ public class HoldService {
         }
     }
 
-    private static UUID id(String value) {
+    static UUID id(String value) {
         try {
             return UUID.fromString(value);
         } catch (IllegalArgumentException failure) {
@@ -417,7 +433,7 @@ public class HoldService {
         }
     }
 
-    private static String requestId(String value) {
+    static String requestId(String value) {
         if (value.isBlank() || value.length() > 128) {
             throw InventoryException.invalidRequest();
         }

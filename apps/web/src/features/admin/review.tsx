@@ -62,7 +62,7 @@ function EventSummary({ detail }: { detail: Awaited<ReturnType<AdminApi["event"]
       <dt className="text-ink-2">Ban tổ chức</dt><dd>{organizerName}{organizerStatus === "approved" && " · Đã duyệt"}</dd>
       <dt className="text-ink-2">Suất diễn</dt>
       <dd>{showtimes.length ? <ul>{showtimes.map((show) => <li key={show.id}>{dateTime.format(new Date(show.startsAt))} · {show.venue.name}</li>)}</ul> : "Chưa có suất diễn"}</dd>
-      <dt className="text-ink-2">Hạng vé</dt><dd>Chưa cấu hình</dd>
+      <dt className="text-ink-2">Hạng vé</dt><dd>{detail.ticketTypeCount ?? 0} hạng · tổng {detail.ticketTotalQty ?? 0} vé</dd>
       <dt className="text-ink-2">Phòng chờ</dt><dd>{showtimes.some((show) => show.queueEnabled) ? "Bật" : "Tắt"}</dd>
     </dl>
     {event.description && <p className="whitespace-pre-wrap break-words text-ui">{event.description}</p>}
