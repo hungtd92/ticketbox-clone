@@ -136,11 +136,11 @@ ticketbox-clone/
 4. `POST /holds` (kèm token) → `InventoryPort.hold(HoldRequest)`:
    - Chạy `hold.lua`: kiểm tra và trừ tồn kho atomic trên Redis.
    - jOOQ chạy câu guard ở mục 6.3. Không có dòng nào bị ảnh hưởng → hoàn lại Redis, ném `SoldOutException`.
-   - Tạo hold TTL 10 phút, hẹn JobRunr job `releaseHold` đúng lúc hết hạn.
+   - Tạo hold TTL mặc định 10 phút. Sau commit, hẹn JobRunr job `releaseExpiredHold` đúng `expiresAt`.
 5. `POST /orders` (Ordering) → order `pending`, trả `paymentUrl`.
 6. Webhook (Payment): kiểm chữ ký → trong một `@Transactional`: insert `payments` (unique `provider_txn_id`), order → `paid`, publish `OrderPaid`.
 7. Listener của Inventory nhận `OrderPaid` → `confirm` (held → sold). Listener của Ticketing sinh vé + QR + gửi email.
-8. Hết hạn hoặc thanh toán thất bại → `releaseHold` trả vé về kho, order → `expired`. Job idempotent: hold đã xác nhận thì bỏ qua.
+8. Job hết hạn và job quét mỗi 15 giây trả vé về kho cho hold còn active và đã quá hạn. Inventory phát `HoldReleased` trong transaction và khôi phục Redis sau commit. Ordering sẽ dùng event này để chuyển đơn sang `expired` (M2.3). Job đối soát mỗi phút bao phủ hạng vé bookable có giờ đóng bán sau `now - hold-ttl`.
 
 **Ba lớp chống oversell:** Redis Lua (chặn nhanh) → guard `UPDATE` + `CHECK` constraint ở DB (lớp cuối, đúng cả khi Redis sập) → job đối soát Redis từ DB mỗi phút.
 
@@ -184,7 +184,7 @@ Giữa các schema **không có foreign key**. Ví dụ `app.order_items.ticket_
 | `app.vouchers` (V2) | id, event_id, code, type, value, max_uses, used_count | |
 | `app.resale_listings` (V3) | id, ticket_id, seller_id, price (≤ giá gốc), status | |
 | `event_publication` | id, listener_id, event_type, serialized_event, publication_date, completion_date | Spring Modulith tự tạo |
-| `jobrunr_*` | | JobRunr tự tạo |
+| `app.jobrunr_*` | | JobRunr tự tạo. Dashboard tích hợp giữ ở trạng thái tắt vì chỉ hỗ trợ bind mọi địa chỉ. |
 
 ### 6.3 Câu guard chống oversell
 

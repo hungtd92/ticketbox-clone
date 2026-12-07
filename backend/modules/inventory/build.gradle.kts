@@ -9,6 +9,10 @@ dependencies {
     add("implementation", "org.springframework.boot:spring-boot-starter-jdbc")
     add("implementation", "org.springframework.boot:spring-boot-starter-data-redis")
     add("implementation", "org.jooq:jooq")
+    add("implementation", "org.jobrunr:jobrunr:8.4.1")
+    add("implementation", "io.micrometer:micrometer-core")
+    add("integrationTestImplementation", "org.jobrunr:jobrunr-spring-boot-3-starter:8.4.1")
+    add("integrationTestImplementation", "io.micrometer:micrometer-core")
     add("implementation", libs.spring.modulith.core)
     add("implementation", "com.fasterxml.jackson.core:jackson-databind")
     add("implementation", "org.springframework:spring-webmvc")
@@ -42,7 +46,7 @@ sourceSets.main {
     resources {
         srcDir(tasks.register<Copy>("copyRedisScripts") {
             from(rootProject.layout.projectDirectory.dir("../scripts/redis")) {
-                include("hold.lua", "release.lua", "resize.lua")
+                include("hold.lua", "release.lua", "resize.lua", "reconcile.lua")
                 into("redis")
             }
             into(layout.buildDirectory.dir("generated/redis-resources"))

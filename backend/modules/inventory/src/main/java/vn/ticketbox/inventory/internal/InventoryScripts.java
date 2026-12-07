@@ -15,6 +15,7 @@ class InventoryScripts {
     private static final DefaultRedisScript<Long> HOLD = script("hold");
     private static final DefaultRedisScript<Long> RELEASE = script("release");
 
+    private static final DefaultRedisScript<Long> RECONCILE = script("reconcile");
     private static final DefaultRedisScript<Long> RESIZE = script("resize");
 
     private final StringRedisTemplate redis;
@@ -35,6 +36,29 @@ class InventoryScripts {
     void resize(UUID showtimeId, UUID ticketTypeId, int delta) {
         redis.execute(
                 RESIZE, List.of(ticketKey(showtimeId, ticketTypeId)), Integer.toString(delta));
+    }
+
+    long beginReconcile() {
+        return redis.opsForValue().increment("inventory:reconcile:run");
+    }
+
+    boolean reconcile(
+            UUID showtimeId,
+            UUID ticketTypeId,
+            String cached,
+            int expected,
+            long run,
+            Duration ttl) {
+        String key = ticketKey(showtimeId, ticketTypeId);
+        return Long.valueOf(1)
+                .equals(
+                        redis.execute(
+                                RECONCILE,
+                                List.of(key, key + ":observation"),
+                                cached == null ? "" : cached,
+                                Integer.toString(expected),
+                                Long.toString(run),
+                                Long.toString(ttl.toMillis())));
     }
 
     long hold(

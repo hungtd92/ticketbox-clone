@@ -278,7 +278,8 @@ public class TicketTypeService {
                             redis.resize(showtime, type, delta);
                         } catch (RuntimeException ex) {
                             LOG.warn(
-                                    "Could not resize cached inventory for ticket type {}",
+                                    "Could not resize cached inventory for ticket type {}."
+                                            + " Reconciliation will retry.",
                                     type,
                                     ex);
                         }
