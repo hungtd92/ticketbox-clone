@@ -9,6 +9,7 @@ import static org.mockito.Mockito.verifyNoMoreInteractions;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.zaxxer.hikari.HikariDataSource;
 import jakarta.mail.Multipart;
 import jakarta.mail.Part;
 import jakarta.mail.Session;
@@ -38,6 +39,8 @@ import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
 import java.util.regex.Pattern;
 import javax.imageio.ImageIO;
+import org.jobrunr.server.BackgroundJobServer;
+import org.jobrunr.storage.StorageProvider;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -82,9 +85,6 @@ import vn.ticketbox.platform.security.JwtIssuer;
             "ticketbox.hold-ttl=8s",
             "ticketbox.hold-sweep-interval=5s",
             "jobrunr.background-job-server.enabled=true",
-            // Ordering confirmation and email delivery suspend their own transactions for module
-            // calls.
-            "spring.datasource.hikari.maximum-pool-size=24",
             "jobrunr.background-job-server.poll-interval-in-seconds=5",
             "ticketbox.payment.mock-base-url=https://payments.example.test/",
             "WEB_BASE_URL=http://127.0.0.1:3000",
@@ -123,6 +123,9 @@ class OrderingIT {
     @MockitoSpyBean private AuthService auth;
     @Autowired private OrderService orders;
     @Autowired private InventoryJobs expiryJobs;
+    @Autowired private BackgroundJobServer jobServer;
+    @Autowired private StorageProvider jobStorage;
+    @Autowired private HikariDataSource dataSource;
     @Autowired private ApplicationEventPublisher events;
     @Autowired private TransactionTemplate transaction;
     @LocalServerPort private int port;
@@ -968,6 +971,76 @@ WHERE serialized_event LIKE ? AND completion_date IS NOT NULL
         assertThat(publications(orderId, "OrderConfirmed")).isZero();
         assertThat(ticketCount(UUID.fromString(orderId))).isZero();
         assertStockInvariant();
+    }
+
+    @Test
+    void expirySweepSharesJdbcPoolWithFiftyConcurrentRequests() throws Exception {
+        assertThat(jobServer.getServerStatus().getWorkerPoolSize()).isEqualTo(4);
+        assertThat(dataSource.getMaximumPoolSize()).isEqualTo(20);
+        assertThat(dataSource.getConnectionTimeout()).isEqualTo(3000);
+
+        String ticket = ticket(100_000, 10);
+        String hold = hold(buyer, ticket, 1).path("holdId").asText();
+        String order = body(create(buyer, hold, key()), 201).path("orderId").asText();
+        UUID holdId = UUID.fromString(hold);
+        await(() -> assertThat(jobStorage.deletePermanently(holdId)).isEqualTo(1));
+        jdbc.update(
+                "UPDATE inventory.holds SET expires_at = now() + interval '2 seconds' WHERE id = ?",
+                holdId);
+
+        try (var executor = Executors.newVirtualThreadPerTaskExecutor()) {
+            transaction.executeWithoutResult(
+                    ignored -> {
+                        jdbc.queryForObject(
+                                "SELECT id FROM inventory.holds WHERE id = ? FOR UPDATE",
+                                UUID.class,
+                                holdId);
+                        // Keep the sweep inside its release transaction while HTTP reads run.
+                        org.awaitility.Awaitility.await()
+                                .atMost(Duration.ofSeconds(15))
+                                .pollInSameThread()
+                                .until(
+                                        () ->
+                                                jdbc.queryForObject(
+                                                        """
+                                                        SELECT EXISTS (
+                                                          SELECT 1 FROM pg_stat_activity
+                                                          WHERE pg_backend_pid() = ANY(pg_blocking_pids(pid))
+                                                        )
+                                                        """,
+                                                        Boolean.class));
+                        var ready = new CountDownLatch(50);
+                        var start = new CountDownLatch(1);
+                        List<Future<HttpResponse<String>>> requests = new ArrayList<>();
+                        for (int i = 0; i < 50; i++) {
+                            requests.add(
+                                    executor.submit(
+                                            () -> {
+                                                ready.countDown();
+                                                start.await();
+                                                return get(buyer, order);
+                                            }));
+                        }
+                        try {
+                            assertThat(ready.await(5, TimeUnit.SECONDS)).isTrue();
+                            start.countDown();
+                            for (var request : requests) {
+                                assertThat(
+                                                body(request.get(15, TimeUnit.SECONDS), 200)
+                                                        .path("status")
+                                                        .asText())
+                                        .isEqualTo("pending");
+                            }
+                        } catch (Exception failure) {
+                            throw new AssertionError("Concurrent order reads failed", failure);
+                        } finally {
+                            start.countDown();
+                        }
+                    });
+        }
+
+        awaitStatus(order, "expired");
+        assertThat(available(ticket)).isEqualTo(10);
     }
 
     @Test

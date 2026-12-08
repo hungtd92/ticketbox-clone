@@ -256,6 +256,8 @@ _(Agent ghi vào đây khi gặp điểm không rõ hoặc cần vượt phạm 
 
 ## Nhật ký
 
+- 2026-12-09 · fix · Đặt mặc định 4 worker JobRunr và pool Hikari 20 kết nối, cho phép cấu hình qua môi trường. IT xác nhận job quét hết hạn chạy cùng 50 request đọc đơn thành công với timeout lấy kết nối 3 giây và vé được trả về kho. `task lint`, `task test:unit` và `task test:integration` pass. Đã khởi động `task dev` và `task smoke` pass.
+
 - 2026-12-09 · M2.8 · task lint pass sau khi áp Spotless cho OrderingIT (commit riêng).
 
 - 2026-12-09 · M2.8 · `task lint:fe`, `task test:fe` (56 test), Buf lint, `task test:unit` và kiểm tra hex pass. `task gen` chạy xong, không tạo diff contract. `task deps`, `task infra:up`, `task seed`, `task dev`, `task smoke` và `task e2e` (F1/F2) đã kiểm tra. `task e2e:screens` pass 3/3, chụp 16 ảnh trong `test-results/screens/`. Ảnh Admin dùng trạng thái hàng đợi trống của DB local. Đã khởi động lại dev với 4 worker JobRunr sau khi cạn pool JDBC và xác nhận smoke pass. M2.8 giữ `[~]` vì lỗi Spotless đã ghi ở Câu hỏi mở.
