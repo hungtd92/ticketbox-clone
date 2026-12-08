@@ -8,6 +8,7 @@ import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Optional;
 import java.util.UUID;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.http.HttpStatus;
@@ -76,6 +77,36 @@ public class EventService {
         this.covers = covers;
         this.events = events;
         this.inventoryPort = inventoryPort;
+    }
+
+    public record DashboardShowtime(
+            UUID id,
+            String title,
+            OrgEvent.StatusEnum status,
+            OffsetDateTime startsAt,
+            OffsetDateTime saleStartsAt,
+            OffsetDateTime saleEndsAt) {}
+
+    public Optional<DashboardShowtime> dashboardShowtime(List<UUID> organizers, UUID id) {
+        if (organizers.isEmpty()) return Optional.empty();
+        return jdbc
+                .query(
+                        """
+SELECT s.id, e.title, e.status, s.starts_at, s.sale_starts_at, s.sale_ends_at
+FROM app.showtimes s JOIN app.events e ON e.id = s.event_id
+WHERE s.id = :id AND e.organizer_id IN (:organizers)
+""",
+                        Map.of("id", id, "organizers", organizers),
+                        (row, index) ->
+                                new DashboardShowtime(
+                                        id,
+                                        row.getString("title"),
+                                        OrgEvent.StatusEnum.fromValue(row.getString("status")),
+                                        row.getObject("starts_at", OffsetDateTime.class),
+                                        row.getObject("sale_starts_at", OffsetDateTime.class),
+                                        row.getObject("sale_ends_at", OffsetDateTime.class)))
+                .stream()
+                .findFirst();
     }
 
     public record TicketShowtime(UUID id, OrgEvent.StatusEnum status, OffsetDateTime startsAt) {}

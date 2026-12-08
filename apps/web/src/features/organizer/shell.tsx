@@ -9,8 +9,9 @@ import { organizerApi } from "./api";
 
 const menu = [
   { label: "Sự kiện của tôi", href: "/org/events" },
-  { label: "Dashboard suất diễn · M2.7" },
-  { label: "Người mua · M2.7" },
+  { label: "Dashboard suất diễn", href: "/org/showtimes" },
+  { label: "Hạng vé", href: "/org/showtimes#ticket-tiers" },
+  { label: "Người mua", href: "/org/showtimes#recent-buyers" },
   { label: "Staff check-in · V2" },
   { label: "Hồ sơ BTC", href: "/org/profile" },
 ];
@@ -33,10 +34,12 @@ export function OrganizerShell({ children }: { children: ReactNode }) {
         </Link>
         <nav aria-label="Ban tổ chức" className="mt-3 flex flex-wrap gap-1 md:grid">
           {menu.map(({ href, label }) => {
-            const active = href && path.startsWith(href);
+            const destination = href?.startsWith("/org/showtimes#") && path.endsWith("/stats")
+              ? path + href.slice(href.indexOf("#")) : href;
+            const active = href && !href.includes("#") && path.startsWith(href);
             const style = "flex min-h-target items-center rounded-control px-3 text-ui";
-            return href
-              ? <Link key={label} href={href} aria-current={active ? "location" : undefined}
+            return destination
+              ? <Link key={label} href={destination} aria-current={active ? "location" : undefined}
                   className={`${style} ${active ? "bg-primary-ink font-semibold" : "hover:bg-hero"}`}>{label}</Link>
               : <span key={label} aria-disabled="true" className={`${style} text-border-strong`}>{label}</span>;
           })}

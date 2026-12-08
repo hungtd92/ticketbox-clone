@@ -144,9 +144,9 @@
 - [x] Chọn hạng vé, hiển thị giới hạn mỗi đơn, đồng hồ đếm ngược, trang kết quả poll đơn hàng.
 - **Kiểm tra:** Playwright E2E cho F1 và F2.
 
-### [ ] M2.7 Dashboard BTC có số liệu
-- [ ] Hiển thị số liệu theo suất diễn theo UI_SPEC mục 3.6: doanh thu, vé đã bán, đang giữ chỗ và còn lại.
-- [ ] Bảng bán vé theo hạng và tiến độ, cảnh báo giới hạn chỉnh sửa khi đang mở bán, bảng người mua gần đây với tên và email che bớt.
+### [x] M2.7 Dashboard BTC có số liệu
+- [x] Hiển thị số liệu theo suất diễn theo UI_SPEC mục 3.6: doanh thu, vé đã bán, đang giữ chỗ và còn lại.
+- [x] Bảng bán vé theo hạng và tiến độ, cảnh báo giới hạn chỉnh sửa khi đang mở bán, bảng người mua gần đây với tên và email che bớt.
 - **Kiểm tra:** số liệu khớp suất đã chọn, tiến độ tính theo (đã bán + đang giữ)/tổng, bảng rộng cuộn ngang và thông tin người mua được che.
 
 ---
@@ -218,6 +218,8 @@ Thứ tự: Queue → Inventory → Check-in. Mỗi core lặp lại các bướ
 _(Agent ghi vào đây khi gặp điểm không rõ hoặc cần vượt phạm vi. Mỗi dòng: ngày · milestone · câu hỏi.)_
 
 ## Nhật ký
+
+- 2026-12-08 · M2.7 · `task lint:fe`, `task test:fe` (25 Vitest), Buf lint và breaking, `task lint` và `task test:unit` pass, gồm kiểm tra Spring Modulith. `task gen` sinh lại không đổi. `task infra:up`, `task seed` và `task test:integration` pass (B2, đã duyệt, 71 test). Hai bài dashboard kiểm tra đối chiếu doanh thu và tồn kho, phân quyền, che thông tin, một lượt gọi mỗi service và cursor với các đơn trùng thời điểm tạo. `task dev` với `TICKETBOX_HOLD_TTL=20s`, `task smoke` và `task e2e` pass, gồm F1 và F2.
 
 - 2026-12-08 · M2.6 · Buf lint và breaking, `task lint`, `task test:unit` (23 Vitest, gồm điều hướng sau OTP) và `task test:integration` (B2, đã duyệt, 69 test) pass. `task gen` sinh lại không đổi. `task infra:up`, `task seed`, `task dev` với `TICKETBOX_HOLD_TTL=20s` và `task smoke` pass. Đã cài trình duyệt và chạy `task e2e` (B2, đã duyệt): F1/AC1/E5 mua hai vé có QR trong ứng dụng và email Mailpit, chỉ một yêu cầu tạo đơn khi bấm đúp; F2 hết hạn, quay lại chi tiết và trả vé về kho.
 

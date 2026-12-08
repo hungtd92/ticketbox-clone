@@ -10,7 +10,9 @@ import java.time.Duration;
 import java.time.Instant;
 import java.util.Base64;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.http.HttpStatus;
@@ -28,6 +30,17 @@ import vn.ticketbox.platform.security.JwtIssuer;
 
 @Service
 public class AuthService {
+    public record BuyerContact(String name, String email) {
+        @Override
+        public String toString() {
+            return "BuyerContact[redacted]";
+        }
+    }
+
+    public Map<UUID, BuyerContact> buyerContacts(Set<UUID> ids) {
+        return repository.buyerContacts(ids);
+    }
+
     @Transactional(readOnly = true)
     public Optional<String> emailFor(UUID userId) {
         return repository.user(userId).map(AuthUser::getEmail);

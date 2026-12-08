@@ -3,12 +3,17 @@ package vn.ticketbox.auth.internal;
 import java.time.Instant;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
+import java.util.HashMap;
+import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.core.RowMapper;
+import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
 import org.springframework.stereotype.Repository;
 import vn.ticketbox.api.model.AuthUser;
+import vn.ticketbox.auth.AuthService.BuyerContact;
 import vn.ticketbox.platform.id.UuidV7;
 
 @Repository
@@ -42,6 +47,24 @@ public class AuthRepository {
                 """,
                 USER,
                 email);
+    }
+
+    public Map<UUID, BuyerContact> buyerContacts(Set<UUID> ids) {
+        if (ids.isEmpty()) return Map.of();
+        return new NamedParameterJdbcTemplate(jdbc)
+                .query(
+                        "SELECT id, name, email FROM app.users WHERE id IN (:ids)",
+                        Map.of("ids", ids),
+                        rows -> {
+                            var contacts = new HashMap<UUID, BuyerContact>();
+                            while (rows.next()) {
+                                contacts.put(
+                                        rows.getObject("id", UUID.class),
+                                        new BuyerContact(
+                                                rows.getString("name"), rows.getString("email")));
+                            }
+                            return contacts;
+                        });
     }
 
     public Optional<AuthUser> user(UUID id) {

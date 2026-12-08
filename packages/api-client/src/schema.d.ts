@@ -148,6 +148,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/org/showtimes/{id}/stats": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["getOrgShowtimeStats"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/org/showtimes/{id}/ticket-types": {
         parameters: {
             query?: never;
@@ -633,6 +649,65 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        OrgShowtimeStats: {
+            showtime: components["schemas"]["OrgStatsShowtime"];
+            kpis: components["schemas"]["OrgStatsKpis"];
+            tiers: components["schemas"]["OrgStatsTier"][];
+            recentBuyers: components["schemas"]["OrgStatsBuyer"][];
+            nextCursor?: string;
+        };
+        OrgStatsShowtime: {
+            /** Format: uuid */
+            id: string;
+            /** Format: date-time */
+            startsAt: string;
+            eventTitle: string;
+            /** @enum {string} */
+            saleStatus: "draft" | "review" | "upcoming" | "on_sale" | "ended" | "cancelled";
+            ticketTypesLocked: boolean;
+        };
+        OrgStatsKpis: {
+            /** Format: int64 */
+            revenue: number;
+            /** Format: int64 */
+            ticketsSold: number;
+            /** Format: int64 */
+            ticketsHeld: number;
+            /** Format: int64 */
+            ticketsRemaining: number;
+            /** Format: int64 */
+            refundRequiredCount: number;
+        };
+        OrgStatsTier: {
+            /** Format: uuid */
+            ticketTypeId: string;
+            name: string;
+            /** Format: int64 */
+            price: number;
+            /** Format: int32 */
+            total: number;
+            /** Format: int32 */
+            sold: number;
+            /** Format: int32 */
+            held: number;
+            /** Format: int32 */
+            remaining: number;
+            /** Format: int32 */
+            progressPct: number;
+        };
+        OrgStatsBuyer: {
+            /** Format: uuid */
+            orderId: string;
+            buyerNameMasked: string;
+            buyerEmailMasked: string;
+            itemsSummary: string;
+            /** Format: int64 */
+            total: number;
+            /** @enum {string} */
+            status: "pending" | "paid" | "expired" | "cancelled" | "refund_required" | "refunded";
+            /** Format: date-time */
+            createdAt: string;
+        };
         MyTicket: {
             /** Format: uuid */
             id: string;
@@ -1423,6 +1498,48 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ShowtimeAvailability"];
+                };
+            };
+        };
+    };
+    getOrgShowtimeStats: {
+        parameters: {
+            query?: {
+                cursor?: string;
+            };
+            header?: never;
+            path: {
+                id: components["parameters"]["ResourceId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Dashboard and up to ten recent orders, newest first. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OrgShowtimeStats"];
+                };
+            };
+            /** @description Invalid cursor. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Showtime not found or not accessible to the organizer member. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
                 };
             };
         };

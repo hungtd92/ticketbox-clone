@@ -1,6 +1,11 @@
 package vn.ticketbox;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.clearInvocations;
+import static org.mockito.Mockito.times;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoMoreInteractions;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -44,6 +49,7 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
+import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
 import org.springframework.transaction.support.TransactionTemplate;
 import org.springframework.web.util.HtmlUtils;
 import org.testcontainers.containers.GenericContainer;
@@ -55,10 +61,12 @@ import ticketbox.inventory.v1.CreateTicketTypeRequest;
 import ticketbox.inventory.v1.GetAvailabilityRequest;
 import ticketbox.inventory.v1.SetShowtimesBookableRequest;
 import ticketbox.inventory.v1.TicketTypeSettings;
+import vn.ticketbox.auth.AuthService;
 import vn.ticketbox.inventory.api.InventoryEvents.HoldReleased;
 import vn.ticketbox.inventory.api.InventoryEvents.ReleaseReason;
 import vn.ticketbox.inventory.api.InventoryPort;
 import vn.ticketbox.inventory.internal.InventoryJobs;
+import vn.ticketbox.ordering.OrderDashboardService;
 import vn.ticketbox.ordering.OrderEvents.ConfirmedItem;
 import vn.ticketbox.ordering.OrderEvents.OrderConfirmed;
 import vn.ticketbox.ordering.OrderService;
@@ -110,7 +118,9 @@ class OrderingIT {
     @Autowired private JdbcTemplate jdbc;
     @Autowired private ObjectMapper json;
     @Autowired private JwtIssuer tokens;
-    @Autowired private InventoryPort inventory;
+    @MockitoSpyBean private InventoryPort inventory;
+    @MockitoSpyBean private OrderDashboardService dashboardOrders;
+    @MockitoSpyBean private AuthService auth;
     @Autowired private OrderService orders;
     @Autowired private InventoryJobs expiryJobs;
     @Autowired private ApplicationEventPublisher events;
@@ -120,10 +130,10 @@ class OrderingIT {
     private final HttpClient http = HttpClient.newHttpClient();
     private final UUID buyer = UUID.randomUUID();
     private final UUID showtime = UUID.randomUUID();
+    private final UUID organizer = UUID.randomUUID();
 
     @BeforeEach
     void ticketDeliveryFixtures() {
-        UUID organizer = UUID.randomUUID();
         UUID venue = UUID.randomUUID();
         UUID event = UUID.randomUUID();
         jdbc.update(
@@ -156,6 +166,206 @@ VALUES (?, ?, ?, now() + interval '1 day', now() + interval '25 hours',
                 showtime,
                 event,
                 venue);
+    }
+
+    @Test
+    void E10_dashboardShowsAllOrderStatesWithMaskedContactsAndScopedAccess() throws Exception {
+        String secondEmail = "b-" + UUID.randomUUID() + "@example.test";
+        String thirdEmail = "c-" + UUID.randomUUID() + "@example.test";
+        UUID secondBuyer = registerBuyer(secondEmail);
+        UUID thirdBuyer = registerBuyer(thirdEmail);
+        jdbc.update(
+                "UPDATE app.users SET name = 'Nguyễn Văn Anh' WHERE id IN (?, ?, ?)",
+                buyer,
+                secondBuyer,
+                thirdBuyer);
+        UUID owner = member(organizer, "owner", "organizer");
+        UUID staff = member(organizer, "staff", "staff");
+        UUID manager = member(organizer, "manager", "organizer");
+        UUID otherOrganizer = UUID.randomUUID();
+        jdbc.update(
+                "INSERT INTO app.organizers (id, name, status) VALUES (?, 'Other', 'approved')",
+                otherOrganizer);
+        UUID outsider = member(otherOrganizer, "owner", "organizer");
+        String path = "/org/showtimes/" + showtime + "/stats";
+        problem(send(outsider, "organizer", "GET", path, null, null), 404, "showtime_not_found");
+        problem(send(buyer, "GET", path, null, null), 404, "showtime_not_found");
+
+        String soldTier = ticket(100_000, 10);
+        String heldTier = ticket(70_000, 10);
+        String expired = placeOrder(heldTier, 1);
+        awaitStatus(expired, "expired");
+        String refund = placeOrder(soldTier, 1);
+        awaitStatus(refund, "expired");
+        String firstPaid = placeOrder(secondBuyer, soldTier, 9);
+        payDashboardOrder(firstPaid, 900_000);
+        awaitConfirmation(firstPaid);
+        String secondPaid = placeOrder(thirdBuyer, soldTier, 1);
+        payDashboardOrder(secondPaid, 100_000);
+        awaitConfirmation(secondPaid);
+        payDashboardOrder(refund, 100_000);
+        awaitStatus(refund, "refund_required");
+        // Ticket email delivery also calls Auth. Let it finish before isolating the stats request.
+        await(
+                () ->
+                        assertThat(
+                                        jdbc.queryForObject(
+                                                "SELECT count(*) FROM app.sent_notifications WHERE"
+                                                    + " order_id IN (?, ?)",
+                                                Long.class,
+                                                UUID.fromString(firstPaid),
+                                                UUID.fromString(secondPaid)))
+                                .isEqualTo(2));
+        String pending = placeOrder(heldTier, 3);
+
+        clearInvocations(inventory, dashboardOrders, auth);
+        var response = send(staff, "staff", "GET", path, null, null);
+        JsonNode stats = body(response, 200);
+        verify(inventory, times(1)).listTicketTypes(any());
+        verify(dashboardOrders, times(1)).read(any(), any());
+        verify(auth, times(1)).buyerContacts(any());
+        verify(auth).buyerContacts(Set.of(buyer, secondBuyer, thirdBuyer));
+        verifyNoMoreInteractions(inventory, dashboardOrders, auth);
+        assertThat(stats.path("showtime").path("saleStatus").asText()).isEqualTo("on_sale");
+        assertThat(stats.path("showtime").path("ticketTypesLocked").asBoolean()).isTrue();
+        assertThat(stats.path("kpis"))
+                .isEqualTo(
+                        json.readTree(
+                                """
+{"revenue":1000000,"ticketsSold":10,"ticketsHeld":3,"ticketsRemaining":7,"refundRequiredCount":1}
+"""));
+        for (JsonNode tier : stats.path("tiers")) {
+            boolean soldOut = tier.path("ticketTypeId").asText().equals(soldTier);
+            assertThat(tier.path("total").asInt()).isEqualTo(10);
+            assertThat(tier.path("sold").asInt()).isEqualTo(soldOut ? 10 : 0);
+            assertThat(tier.path("held").asInt()).isEqualTo(soldOut ? 0 : 3);
+            assertThat(tier.path("remaining").asInt()).isEqualTo(soldOut ? 0 : 7);
+            assertThat(tier.path("progressPct").asInt()).isEqualTo(soldOut ? 100 : 30);
+        }
+        var expected =
+                Map.of(
+                        firstPaid,
+                        "paid",
+                        secondPaid,
+                        "paid",
+                        expired,
+                        "expired",
+                        refund,
+                        "refund_required",
+                        pending,
+                        "pending");
+        assertThat(stats.path("recentBuyers")).hasSize(5);
+        assertThat(stats.path("recentBuyers").get(0).path("orderId").asText()).isEqualTo(pending);
+        var paidEmails = Map.of(firstPaid, secondEmail, secondPaid, thirdEmail);
+        for (JsonNode row : stats.path("recentBuyers")) {
+            String orderId = row.path("orderId").asText();
+            assertThat(row.path("status").asText()).isEqualTo(expected.get(orderId));
+            assertThat(row.path("buyerNameMasked").asText()).isEqualTo("N*** A.");
+            String email = paidEmails.getOrDefault(orderId, email(buyer));
+            assertThat(row.path("buyerEmailMasked").asText())
+                    .isEqualTo(email.substring(0, 1) + "***" + email.substring(email.indexOf('@')));
+        }
+        assertThat(response.body())
+                .doesNotContain("Nguyễn Văn Anh", email(buyer), secondEmail, thirdEmail, "phone");
+        body(send(owner, "organizer", "GET", path, null, null), 200);
+        body(send(manager, "organizer", "GET", path, null, null), 200);
+    }
+
+    @Test
+    void dashboardPaginatesFromTheLastOrderWithStableTieBreaking() throws Exception {
+        UUID owner = member(organizer, "owner", "organizer");
+        String path = "/org/showtimes/" + showtime + "/stats";
+        assertThat(body(send(owner, "GET", path, null, null), 200).path("recentBuyers")).isEmpty();
+        String ticket = ticket(100_000, 10);
+        List<String> ids = new ArrayList<>();
+        for (int index = 0; index < 11; index++) {
+            String order = placeOrder(ticket, 1);
+            ids.add(order);
+            var release = send(buyer, "DELETE", "/holds/" + orderHold(order), null, null);
+            assertThat(release.statusCode()).isEqualTo(204);
+            awaitStatus(order, "cancelled");
+        }
+        jdbc.update("UPDATE app.orders SET created_at = now() WHERE showtime_id = ?", showtime);
+        var newestFirst = ids.stream().sorted(java.util.Comparator.reverseOrder()).toList();
+        var first = body(send(owner, "GET", path, null, null), 200);
+        assertThat(first.path("recentBuyers"))
+                .extracting(row -> row.path("orderId").asText())
+                .containsExactlyElementsOf(newestFirst.subList(0, 10));
+        String cursor =
+                java.net.URLEncoder.encode(
+                        first.path("nextCursor").asText(), StandardCharsets.UTF_8);
+        var next = body(send(owner, "GET", path + "?cursor=" + cursor, null, null), 200);
+        assertThat(next.path("recentBuyers"))
+                .extracting(row -> row.path("orderId").asText())
+                .containsExactly(newestFirst.getLast());
+        assertThat(next.path("nextCursor").isMissingNode() || next.path("nextCursor").isNull())
+                .isTrue();
+        problem(send(owner, "GET", path + "?cursor=invalid", null, null), 400, "invalid_cursor");
+    }
+
+    private UUID member(UUID organization, String membership, String role) {
+        UUID user = UUID.randomUUID();
+        jdbc.update(
+                "INSERT INTO app.users (id, email, role) VALUES (?, ?, ?)",
+                user,
+                email(user),
+                role);
+        jdbc.update(
+                "INSERT INTO app.organizer_members (organizer_id, user_id, role) VALUES (?, ?, ?)",
+                organization,
+                user,
+                membership);
+        return user;
+    }
+
+    private UUID registerBuyer(String email) throws Exception {
+        assertThat(
+                        send(
+                                        null,
+                                        "POST",
+                                        "/auth/otp/request",
+                                        key(),
+                                        json.writeValueAsString(Map.of("email", email)))
+                                .statusCode())
+                .isEqualTo(202);
+        var inboxPath = "/api/v1/search?query=to%3A" + email;
+        await(() -> assertThat(json.readTree(mailpit(inboxPath)).path("messages")).hasSize(1));
+        var messageId =
+                json.readTree(mailpit(inboxPath)).path("messages").get(0).path("ID").asText();
+        var message = json.readTree(mailpit("/api/v1/message/" + messageId));
+        var code = Pattern.compile("\\b[0-9]{6}\\b").matcher(message.path("Text").asText());
+        assertThat(code.find()).isTrue();
+        var session =
+                body(
+                        send(
+                                null,
+                                "POST",
+                                "/auth/otp/verify",
+                                key(),
+                                json.writeValueAsString(
+                                        Map.of("email", email, "code", code.group()))),
+                        200);
+        assertThat(session.at("/user/role").asText()).isEqualTo("buyer");
+        return UUID.fromString(session.at("/user/id").asText());
+    }
+
+    private String placeOrder(String tier, int quantity) throws Exception {
+        return placeOrder(buyer, tier, quantity);
+    }
+
+    private String placeOrder(UUID user, String tier, int quantity) throws Exception {
+        String id = hold(user, tier, quantity).path("holdId").asText();
+        return body(create(user, id, key()), 201).path("orderId").asText();
+    }
+
+    private void payDashboardOrder(String order, long amount) throws Exception {
+        assertThat(
+                        webhook(
+                                        paymentBody(key(), order, amount, "SUCCEEDED"),
+                                        Instant.now().getEpochSecond(),
+                                        true)
+                                .statusCode())
+                .isEqualTo(200);
     }
 
     @Test
@@ -989,11 +1199,17 @@ WHERE serialized_event LIKE ? AND completion_date IS NOT NULL
 
     private HttpResponse<String> send(UUID user, String verb, String path, String key, String body)
             throws Exception {
+        return send(user, "buyer", verb, path, key, body);
+    }
+
+    private HttpResponse<String> send(
+            UUID user, String role, String verb, String path, String key, String body)
+            throws Exception {
         var request =
                 HttpRequest.newBuilder(URI.create("http://localhost:" + port + "/api/v1" + path))
                         .timeout(Duration.ofSeconds(15));
         if (user != null) {
-            request.header("Authorization", "Bearer " + tokens.issue(user, "buyer"));
+            request.header("Authorization", "Bearer " + tokens.issue(user, role));
         }
         if (key != null) {
             request.header("Idempotency-Key", key);
