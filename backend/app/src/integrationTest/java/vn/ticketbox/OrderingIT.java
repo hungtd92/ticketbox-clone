@@ -211,7 +211,7 @@ VALUES (?, ?, ?, now() + interval '1 day', now() + interval '25 hours',
                         assertThat(
                                         jdbc.queryForObject(
                                                 "SELECT count(*) FROM app.sent_notifications WHERE"
-                                                    + " order_id IN (?, ?)",
+                                                        + " order_id IN (?, ?)",
                                                 Long.class,
                                                 UUID.fromString(firstPaid),
                                                 UUID.fromString(secondPaid)))
