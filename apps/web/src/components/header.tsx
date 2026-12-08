@@ -16,6 +16,20 @@ export function SiteHeader() {
   const pathname = usePathname();
   const isHome = pathname === "/";
   const isTickets = pathname === "/me/tickets";
+  if (pathname.startsWith("/checkout/")) {
+    return <header className="border-b border-border bg-surface">
+      <div className="mx-auto flex max-w-page flex-wrap items-center justify-between gap-3 px-6 py-inset">
+        <Link href="/" className="inline-flex min-h-target items-center text-logo font-bold text-ink focus-visible:outline-primary">
+          Vé<span className="text-primary">Hub</span>
+        </Link>
+        <ol aria-label="Các bước mua vé" className="flex flex-wrap gap-3 text-ui">
+          <li className="text-success">1. Chọn vé ✓</li>
+          <li aria-current="step" className="font-semibold text-primary-ink">2. Thông tin &amp; thanh toán</li>
+          <li className="text-muted">3. Nhận vé</li>
+        </ol>
+      </div>
+    </header>;
+  }
   return (
     <header className="border-b border-border bg-surface">
       <div className="mx-auto flex max-w-page flex-wrap items-center gap-4 px-6 py-inset">

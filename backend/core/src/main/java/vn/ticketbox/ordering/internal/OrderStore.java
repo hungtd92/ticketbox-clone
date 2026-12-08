@@ -17,6 +17,7 @@ public class OrderStore {
     public record Order(
             UUID id,
             UUID holdId,
+            UUID showtimeId,
             OrderStatus status,
             long subtotal,
             long discount,

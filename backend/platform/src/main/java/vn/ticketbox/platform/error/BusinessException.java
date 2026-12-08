@@ -1,5 +1,6 @@
 package vn.ticketbox.platform.error;
 
+import java.util.Map;
 import org.springframework.http.HttpStatus;
 
 public abstract class BusinessException extends RuntimeException {
@@ -18,6 +19,10 @@ public abstract class BusinessException extends RuntimeException {
 
     public int retryAfterSeconds() {
         return 0;
+    }
+
+    public Map<String, Object> properties() {
+        return Map.of();
     }
 
     public String code() {

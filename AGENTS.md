@@ -36,6 +36,7 @@ task infra:down         # docker compose down
 task dev                # infra:up + backend + web
 task seed               # seed dữ liệu mẫu (cần Postgres)
 task load               # chạy k6 (Phase 4)
+task e2e                # Playwright luồng mua vé trên môi trường dev (M2.6)
 pnpm exec playwright install   # tải trình duyệt cho E2E, một lần (M2.6)
 ```
 

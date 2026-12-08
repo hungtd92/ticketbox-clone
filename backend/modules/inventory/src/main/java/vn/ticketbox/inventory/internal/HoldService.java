@@ -173,8 +173,9 @@ public class HoldService {
                                 });
                         if (!late) {
                             lockRequest(tx, "buyer-showtime", buyer + ":" + showtime);
-                            if (hasActiveHold(tx, buyer, showtime)) {
-                                throw InventoryException.activeHoldExists();
+                            var existingHoldId = activeHoldId(tx, buyer, showtime);
+                            if (existingHoldId != null) {
+                                throw InventoryException.activeHoldExists(existingHoldId);
                             }
                         }
 
@@ -264,9 +265,11 @@ public class HoldService {
             }
             if (!late
                     && (failure instanceof IntegrityConstraintViolationException
-                            || failure instanceof DuplicateKeyException)
-                    && hasActiveHold(db, buyer, showtime)) {
-                throw InventoryException.activeHoldExists();
+                            || failure instanceof DuplicateKeyException)) {
+                var existingHoldId = activeHoldId(db, buyer, showtime);
+                if (existingHoldId != null) {
+                    throw InventoryException.activeHoldExists(existingHoldId);
+                }
             }
             throw failure;
         }
@@ -547,16 +550,16 @@ public class HoldService {
         return remaining == 0 ? "sold_out" : "on_sale";
     }
 
-    private static boolean hasActiveHold(DSLContext tx, UUID buyer, UUID showtime) {
-        return tx.fetchExists(
-                tx.selectOne()
-                        .from(HOLDS)
-                        .where(
-                                HOLDS.USER_ID
-                                        .eq(buyer)
-                                        .and(HOLDS.SHOWTIME_ID.eq(showtime))
-                                        .and(HOLDS.LATE_PAYMENT.isFalse())
-                                        .and(HOLDS.STATUS.eq(ACTIVE))));
+    private static UUID activeHoldId(DSLContext tx, UUID buyer, UUID showtime) {
+        return tx.select(HOLDS.ID)
+                .from(HOLDS)
+                .where(
+                        HOLDS.USER_ID
+                                .eq(buyer)
+                                .and(HOLDS.SHOWTIME_ID.eq(showtime))
+                                .and(HOLDS.LATE_PAYMENT.isFalse())
+                                .and(HOLDS.STATUS.eq(ACTIVE)))
+                .fetchOne(HOLDS.ID);
     }
 
     static void lockRequest(DSLContext tx, String operation, String requestId) {

@@ -1,4 +1,10 @@
 const messages: Record<string, string> = {
+  sold_out: "Hạng vé bạn chọn đã hết. Vui lòng chọn lại.",
+  limit_exceeded: "Số vé vượt quá giới hạn cho phép.",
+  sale_not_open: "Hạng vé này hiện ngoài giờ mở bán.",
+  hold_expired: "Thời gian giữ vé đã hết. Vui lòng chọn lại vé.",
+  hold_not_found: "Không tìm thấy lượt giữ vé.",
+  hold_active_exists: "Bạn đang giữ vé cho suất này.",
   invalid_state_transition: "Mục này đã được xử lý hoặc không còn chờ duyệt.",
   review_note_required: "Nhập ghi chú từ 1 đến 1.000 ký tự.",
   http_404: "Không tìm thấy nội dung yêu cầu.",
@@ -18,12 +24,14 @@ const messages: Record<string, string> = {
 };
 
 export class ApiProblem extends Error {
-  constructor(problem?: { code?: string; retryAfterSeconds?: number }) {
+  constructor(problem?: { code?: string; retryAfterSeconds?: number; holdId?: string }) {
     super(messages[problem?.code ?? ""] ?? "Có lỗi xảy ra. Vui lòng thử lại.");
+    this.holdId = problem?.holdId;
     this.code = problem?.code;
     this.retryAfterSeconds = problem?.retryAfterSeconds;
   }
 
+  readonly holdId?: string;
   readonly code?: string;
   readonly retryAfterSeconds?: number;
 }

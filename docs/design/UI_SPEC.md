@@ -117,7 +117,7 @@ Mockup: `source/Checkout.dc.html` · ảnh `screens/04-thanh-toan.png`
 
 - Header có thanh bước: 1. Chọn vé ✓ · 2. Thông tin & thanh toán (đang ở) · 3. Nhận vé.
 - `CountdownBanner` toàn chiều ngang: "Vé của bạn đang được giữ..." + đồng hồ mm:ss tính từ `expiresAt` của hold. Về 0 → hiện thông báo `hold_expired`, nút "Chọn lại vé" về trang chi tiết (SPEC F2).
-- Cột trái: thẻ "Thông tin người nhận vé" (Họ và tên, Số điện thoại, Email nhận vé — điền sẵn từ tài khoản); thẻ "Phương thức thanh toán": "Cổng thanh toán thử nghiệm" (chọn sẵn) và "VNPay (sandbox) · Có ở V2" (tắt).
+- Cột trái: thẻ "Thông tin người nhận vé" (Họ và tên, Số điện thoại, Email nhận vé — chỉ đọc từ `/me`, ghi chú “Vé gửi tới email tài khoản”); thẻ "Phương thức thanh toán": "Cổng thanh toán thử nghiệm" (chọn sẵn) và "VNPay (sandbox) · Có ở V2" (tắt).
 - Cột phải "Tóm tắt đơn": ảnh nhỏ + tên + suất + địa điểm, các dòng vé, phí, tổng; nút "Thanh toán" (`POST /orders` kèm `Idempotency-Key` sinh một lần cho mỗi hold) → chuyển tới `paymentUrl`; nút "Huỷ giữ chỗ" (`DELETE /holds/{id}`) → về trang chi tiết.
 - Nút "Thanh toán" tắt và hiện trạng thái đang xử lý sau lần bấm đầu (SPEC E5).
 - Trang kết quả `orders/[id]/result`: poll `GET /orders/{id}` tới khi `paid` → chuyển `/me/tickets`; `expired`/lỗi → thông báo tương ứng.

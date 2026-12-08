@@ -9,13 +9,16 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.web.bind.annotation.RestController;
 import ticketbox.inventory.v1.GetAvailabilityRequest;
+import ticketbox.inventory.v1.GetHoldRequest;
 import ticketbox.inventory.v1.HoldItem;
 import ticketbox.inventory.v1.HoldRequest;
 import ticketbox.inventory.v1.ReleaseRequest;
 import vn.ticketbox.api.InventoryApi;
 import vn.ticketbox.api.model.CreateHoldRequest;
+import vn.ticketbox.api.model.HoldDetail;
 import vn.ticketbox.api.model.HoldLine;
 import vn.ticketbox.api.model.HoldResult;
+import vn.ticketbox.api.model.OrderLine;
 import vn.ticketbox.api.model.ShowtimeAvailability;
 import vn.ticketbox.api.model.TicketTypeAvailability;
 import vn.ticketbox.inventory.api.InventoryException;
@@ -60,6 +63,32 @@ public class HoldController implements InventoryApi {
                         .toList();
         return ResponseEntity.status(HttpStatus.CREATED)
                 .body(new HoldResult(UUID.fromString(hold.getHoldId()), expires, items));
+    }
+
+    @Override
+    public ResponseEntity<HoldDetail> getHold(UUID id) {
+        var hold = inventory.getHold(GetHoldRequest.newBuilder().setHoldId(id.toString()).build());
+        if (!subject().equals(hold.getUserId())) {
+            throw InventoryException.holdNotFound();
+        }
+        var items =
+                hold.getItemsList().stream()
+                        .map(
+                                item ->
+                                        new OrderLine(
+                                                UUID.fromString(item.getTicketTypeId()),
+                                                        item.getName(),
+                                                item.getQty(), item.getUnitPrice()))
+                        .toList();
+        return ResponseEntity.ok()
+                .header(HttpHeaders.CACHE_CONTROL, "no-store")
+                .body(
+                        new HoldDetail(
+                                id,
+                                UUID.fromString(hold.getShowtimeId()),
+                                HoldDetail.StatusEnum.fromValue(hold.getStatus()),
+                                time(hold.getExpiresAt()),
+                                items));
     }
 
     @Override

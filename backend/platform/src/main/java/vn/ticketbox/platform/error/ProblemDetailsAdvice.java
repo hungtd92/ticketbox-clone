@@ -23,6 +23,7 @@ public class ProblemDetailsAdvice extends ResponseEntityExceptionHandler {
         ProblemDetail problem =
                 ProblemDetail.forStatusAndDetail(exception.status(), exception.getMessage());
         problem.setInstance(URI.create(request.getRequestURI()));
+        exception.properties().forEach(problem::setProperty);
         problem.setProperty("code", exception.code());
         var response =
                 ResponseEntity.status(exception.status())

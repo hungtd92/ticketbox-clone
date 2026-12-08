@@ -1,6 +1,7 @@
 package vn.ticketbox;
 
 import java.time.Clock;
+import java.util.UUID;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.http.HttpHeaders;
@@ -38,6 +39,11 @@ class PublicEventController implements CatalogApi {
     public ResponseEntity<PublicEventDetail> getPublicEvent(String slug) {
         var detail = catalog.detail(slug);
         return cached(detail.event().organizerName(organizers.name(detail.organizerId())));
+    }
+
+    @Override
+    public ResponseEntity<PublicEventDetail> getPublicEventForShowtime(UUID id) {
+        return getPublicEvent(catalog.slugForShowtime(id));
     }
 
     private static <T> ResponseEntity<T> cached(T body) {

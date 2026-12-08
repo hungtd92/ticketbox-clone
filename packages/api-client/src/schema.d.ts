@@ -107,10 +107,26 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get?: never;
+        get: operations["getHold"];
         put?: never;
         post?: never;
         delete: operations["releaseHold"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/showtimes/{id}/event": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["getPublicEventForShowtime"];
+        put?: never;
+        post?: never;
+        delete?: never;
         options?: never;
         head?: never;
         patch?: never;
@@ -660,6 +676,8 @@ export interface components {
         OrderResult: {
             /** Format: uuid */
             orderId: string;
+            /** Format: uuid */
+            showtimeId?: string;
             /** @enum {string} */
             status: "pending" | "paid" | "expired" | "cancelled" | "refund_required" | "refunded";
             items: components["schemas"]["OrderLine"][];
@@ -733,6 +751,17 @@ export interface components {
             /** Format: date-time */
             expiresAt: string;
             items: components["schemas"]["HoldLine"][];
+        };
+        HoldDetail: {
+            /** Format: uuid */
+            holdId: string;
+            /** Format: uuid */
+            showtimeId: string;
+            /** @enum {string} */
+            status: "active" | "confirmed" | "released";
+            /** Format: date-time */
+            expiresAt: string;
+            items: components["schemas"]["OrderLine"][];
         };
         ShowtimeAvailability: {
             items: components["schemas"]["TicketTypeAvailability"][];
@@ -873,6 +902,11 @@ export interface components {
             instance?: string;
             /** @description Stable Ticketbox error code. */
             code?: string;
+            /**
+             * Format: uuid
+             * @description Existing hold owned by the buyer when code is hold_active_exists.
+             */
+            holdId?: string;
         };
         RetryProblem: components["schemas"]["Problem"] & {
             retryAfterSeconds: number;
@@ -1266,6 +1300,45 @@ export interface operations {
             };
         };
     };
+    getHold: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["ResourceId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Hold owned by the authenticated buyer */
+            200: {
+                headers: {
+                    Date?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HoldDetail"];
+                };
+            };
+            /** @description Authentication required */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description hold_not_found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
     releaseHold: {
         parameters: {
             query?: never;
@@ -1299,6 +1372,35 @@ export interface operations {
                 content: {
                     "application/problem+json": components["schemas"]["Problem"];
                 };
+            };
+        };
+    };
+    getPublicEventForShowtime: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["ResourceId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Published event for the showtime */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PublicEventDetail"];
+                };
+            };
+            /** @description Event not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };

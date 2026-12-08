@@ -1,5 +1,7 @@
 package vn.ticketbox.inventory.api;
 
+import java.util.Map;
+import java.util.UUID;
 import org.springframework.http.HttpStatus;
 import vn.ticketbox.platform.error.BusinessException;
 
@@ -20,11 +22,16 @@ public class InventoryException extends BusinessException {
                 HttpStatus.CONFLICT, "sale_not_open", "This ticket type is not on sale.");
     }
 
-    public static InventoryException activeHoldExists() {
+    public static InventoryException activeHoldExists(UUID holdId) {
         return new InventoryException(
                 HttpStatus.CONFLICT,
                 "hold_active_exists",
-                "You already have a hold for this showtime.");
+                "You already have a hold for this showtime.") {
+            @Override
+            public Map<String, Object> properties() {
+                return Map.of("holdId", holdId);
+            }
+        };
     }
 
     public static InventoryException holdNotFound() {
