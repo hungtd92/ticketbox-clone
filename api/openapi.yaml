@@ -234,6 +234,32 @@ paths:
           content:
             application/json:
               schema: {$ref: '#/components/schemas/ShowtimeAvailability'}
+  /api/v1/org/showtimes/{id}/stats:
+    get:
+      tags: [Organizer]
+      operationId: getOrgShowtimeStats
+      security: [{bearerAuth: []}]
+      parameters:
+        - $ref: '#/components/parameters/ResourceId'
+        - name: cursor
+          in: query
+          schema: {type: string, maxLength: 128}
+      responses:
+        '200':
+          description: Dashboard and up to ten recent orders, newest first.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/OrgShowtimeStats'}
+        '400':
+          description: Invalid cursor.
+          content:
+            application/problem+json:
+              schema: {$ref: '#/components/schemas/Problem'}
+        '404':
+          description: Showtime not found or not accessible to the organizer member.
+          content:
+            application/problem+json:
+              schema: {$ref: '#/components/schemas/Problem'}
   /api/v1/org/showtimes/{id}/ticket-types:
     get:
       tags: [Organizer]
@@ -1366,6 +1392,56 @@ components:
         minLength: 1
         maxLength: 128
   schemas:
+    OrgShowtimeStats:
+      type: object
+      required: [showtime, kpis, tiers, recentBuyers]
+      properties:
+        showtime: {$ref: '#/components/schemas/OrgStatsShowtime'}
+        kpis: {$ref: '#/components/schemas/OrgStatsKpis'}
+        tiers: {type: array, items: {$ref: '#/components/schemas/OrgStatsTier'}}
+        recentBuyers: {type: array, items: {$ref: '#/components/schemas/OrgStatsBuyer'}}
+        nextCursor: {type: string}
+    OrgStatsShowtime:
+      type: object
+      required: [id, startsAt, eventTitle, saleStatus, ticketTypesLocked]
+      properties:
+        id: {type: string, format: uuid}
+        startsAt: {type: string, format: date-time}
+        eventTitle: {type: string}
+        saleStatus: {type: string, enum: [draft, review, upcoming, on_sale, ended, cancelled]}
+        ticketTypesLocked: {type: boolean}
+    OrgStatsKpis:
+      type: object
+      required: [revenue, ticketsSold, ticketsHeld, ticketsRemaining, refundRequiredCount]
+      properties:
+        revenue: {type: integer, format: int64}
+        ticketsSold: {type: integer, format: int64}
+        ticketsHeld: {type: integer, format: int64}
+        ticketsRemaining: {type: integer, format: int64}
+        refundRequiredCount: {type: integer, format: int64}
+    OrgStatsTier:
+      type: object
+      required: [ticketTypeId, name, price, total, sold, held, remaining, progressPct]
+      properties:
+        ticketTypeId: {type: string, format: uuid}
+        name: {type: string}
+        price: {type: integer, format: int64}
+        total: {type: integer, format: int32}
+        sold: {type: integer, format: int32}
+        held: {type: integer, format: int32}
+        remaining: {type: integer, format: int32}
+        progressPct: {type: integer, format: int32}
+    OrgStatsBuyer:
+      type: object
+      required: [orderId, buyerNameMasked, buyerEmailMasked, itemsSummary, total, status, createdAt]
+      properties:
+        orderId: {type: string, format: uuid}
+        buyerNameMasked: {type: string}
+        buyerEmailMasked: {type: string}
+        itemsSummary: {type: string}
+        total: {type: integer, format: int64}
+        status: {type: string, enum: [pending, paid, expired, cancelled, refund_required, refunded]}
+        createdAt: {type: string, format: date-time}
     MyTicket:
       type: object
       required: [id, orderId, eventName, showtimeId, startsAt, venueName, ticketTypeName, code, status, qrPayload]

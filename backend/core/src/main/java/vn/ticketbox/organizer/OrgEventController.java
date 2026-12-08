@@ -15,6 +15,7 @@ import vn.ticketbox.api.model.OrgEventPatch;
 import vn.ticketbox.api.model.OrgShowtime;
 import vn.ticketbox.api.model.OrgShowtimeInput;
 import vn.ticketbox.api.model.OrgShowtimePatch;
+import vn.ticketbox.api.model.OrgShowtimeStats;
 import vn.ticketbox.api.model.Organizer;
 import vn.ticketbox.api.model.OrganizerInput;
 
@@ -24,11 +25,22 @@ class OrgEventController implements OrganizerApi {
     private final OrgEventService events;
     private final OrgTicketTypeService ticketTypes;
 
+    private final OrgStatsService stats;
+
     OrgEventController(
-            OrganizerService organizers, OrgEventService events, OrgTicketTypeService ticketTypes) {
+            OrganizerService organizers,
+            OrgEventService events,
+            OrgTicketTypeService ticketTypes,
+            OrgStatsService stats) {
         this.organizers = organizers;
         this.events = events;
         this.ticketTypes = ticketTypes;
+        this.stats = stats;
+    }
+
+    @Override
+    public ResponseEntity<OrgShowtimeStats> getOrgShowtimeStats(UUID id, String cursor) {
+        return ResponseEntity.ok(stats.read(user(), id, cursor));
     }
 
     @Override

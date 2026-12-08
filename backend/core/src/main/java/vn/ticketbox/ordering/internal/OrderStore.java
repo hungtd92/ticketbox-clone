@@ -7,6 +7,9 @@ import java.util.Optional;
 import java.util.UUID;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Repository;
+import vn.ticketbox.ordering.OrderDashboardService.Position;
+import vn.ticketbox.ordering.OrderDashboardService.RecentOrder;
+import vn.ticketbox.ordering.OrderDashboardService.Totals;
 import vn.ticketbox.ordering.OrderEvents.ConfirmedItem;
 import vn.ticketbox.ordering.OrderStatus;
 import vn.ticketbox.ordering.PaymentEvents.PaymentSucceeded;
@@ -34,6 +37,50 @@ public class OrderStore {
     }
 
     public record PaymentOrder(UUID holdId, UUID userId, UUID showtimeId) {}
+
+    public Totals dashboardTotals(UUID showtimeId) {
+        return db.sql(
+                        """
+                        SELECT coalesce(sum(total) FILTER (WHERE status = 'paid'), 0),
+                               count(*) FILTER (WHERE status = 'refund_required')
+                        FROM app.orders
+                        WHERE showtime_id = :id AND status IN ('paid', 'refund_required')
+                        """)
+                .param("id", showtimeId)
+                .query((row, index) -> new Totals(row.getLong(1), row.getLong(2)))
+                .single();
+    }
+
+    public List<RecentOrder> dashboardOrders(UUID showtimeId, Position after) {
+        String before = after == null ? "" : "AND (created_at, id) < (:createdAt, :orderId)";
+        var query =
+                db.sql(
+                                """
+WITH page AS (
+    SELECT id, user_id, total, status, created_at
+    FROM app.orders WHERE showtime_id = :showtime
+    %s
+    ORDER BY created_at DESC, id DESC LIMIT 11
+)
+SELECT p.*, coalesce(string_agg(i.qty || ' × ' || i.name, ', ' ORDER BY i.id), '') AS items
+FROM page p LEFT JOIN app.order_items i ON i.order_id = p.id
+GROUP BY p.id, p.user_id, p.total, p.status, p.created_at
+ORDER BY p.created_at DESC, p.id DESC
+"""
+                                        .formatted(before))
+                        .param("showtime", showtimeId);
+        if (after != null) query.param("createdAt", after.createdAt()).param("orderId", after.id());
+        return query.query(
+                        (row, index) ->
+                                new RecentOrder(
+                                        row.getObject("id", UUID.class),
+                                        row.getObject("user_id", UUID.class),
+                                        row.getString("items"),
+                                        row.getLong("total"),
+                                        OrderStatus.valueOf(row.getString("status")),
+                                        row.getObject("created_at", OffsetDateTime.class)))
+                .list();
+    }
 
     public Optional<Long> paymentTotal(UUID orderId) {
         return db.sql("SELECT total FROM app.orders WHERE id = :id")

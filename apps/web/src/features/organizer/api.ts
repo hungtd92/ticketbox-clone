@@ -76,6 +76,11 @@ export function organizerApi(token: string) {
         },
       }));
     },
+    async stats(id: string, cursor?: string) {
+      return dataOrError(await api.GET("/api/v1/org/showtimes/{id}/stats", {
+        headers, params: { ...params(id), query: { cursor } },
+      }));
+    },
     async ticketTypes(id: string) {
       return dataOrError(await api.GET("/api/v1/org/showtimes/{id}/ticket-types", { headers, params: params(id) }));
     },

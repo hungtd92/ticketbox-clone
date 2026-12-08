@@ -10,6 +10,8 @@ const messages: Record<string, string> = {
   http_404: "Không tìm thấy nội dung yêu cầu.",
   organizer_not_approved: "Ban tổ chức cần được duyệt trước khi tạo sự kiện.",
   event_not_editable: "Chỉ có thể chỉnh sửa sự kiện ở trạng thái Nháp.",
+  showtime_not_found: "Không tìm thấy suất diễn.",
+  invalid_cursor: "Không thể mở trang này. Vui lòng làm mới.",
   ticket_type_not_found: "Không tìm thấy hạng vé hoặc suất diễn.",
   ticket_type_locked: "Chỉ được tăng tổng số vé sau khi sự kiện đã công khai.",
   quantity_below_committed: "Tổng số vé phải ít nhất bằng số vé đã bán và đang giữ.",
