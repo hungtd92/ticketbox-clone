@@ -2,6 +2,7 @@
   "name": "@ticketbox/ui",
   "private": true,
   "exports": {
+    "./tabs": "./src/components/tabs.tsx",
     "./button": "./src/components/button.tsx",
     "./badge": "./src/components/badge.tsx",
     "./card": "./src/components/card.tsx",

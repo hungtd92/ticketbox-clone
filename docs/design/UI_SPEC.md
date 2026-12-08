@@ -126,9 +126,10 @@ Mockup: `source/Checkout.dc.html` · ảnh `screens/04-thanh-toan.png`
 
 Mockup: `source/MyTickets.dc.html` · ảnh `screens/05-ve-cua-toi.png`
 
-- Banner success "Thanh toán thành công. Vé đã được gửi tới email của bạn." — chỉ hiện khi vừa chuyển từ trang kết quả (query `?paid=1`).
+- Banner success "Thanh toán thành công." — chỉ hiện khi quay về với query `?paid=1`. Trong lúc chờ vé, hiện "Đang phát hành vé…" và làm mới mỗi 2 giây, tối đa 30 giây.
 - Tiêu đề + `Tabs`: Sắp diễn ra / Đã qua.
 - Mỗi vé một thẻ ngang: trái (badge trạng thái: Hợp lệ / Đã dùng / Đã chuyển; tên sự kiện; lưới 2 cột: Suất diễn, Hạng vé, Địa điểm, Mã vé; nút "Tải vé (PDF)" và "Tặng vé · V3" bị tắt); phải (đường kẻ đứt, mã QR 160px từ `qr_payload`, chú thích "Đưa staff quét tại cổng").
+- Tải vé (PDF) · V2, nút tắt trong MVP.
 - QR render ở client từ payload JWS (thư viện QR, không gọi dịch vụ ngoài).
 
 ### 3.6 Dashboard BTC — `(organizer)/org/showtimes/[id]/stats/page.tsx` · M1.4 (khung + menu) + milestone dashboard (số liệu)

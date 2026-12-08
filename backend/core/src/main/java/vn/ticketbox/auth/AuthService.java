@@ -10,6 +10,7 @@ import java.time.Duration;
 import java.time.Instant;
 import java.util.Base64;
 import java.util.Locale;
+import java.util.Optional;
 import java.util.UUID;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.http.HttpStatus;
@@ -26,7 +27,12 @@ import vn.ticketbox.platform.id.UuidV7;
 import vn.ticketbox.platform.security.JwtIssuer;
 
 @Service
-class AuthService {
+public class AuthService {
+    @Transactional(readOnly = true)
+    public Optional<String> emailFor(UUID userId) {
+        return repository.user(userId).map(AuthUser::getEmail);
+    }
+
     static final Duration REFRESH_TTL = Duration.ofDays(7);
     private static final SecureRandom RANDOM = new SecureRandom();
 

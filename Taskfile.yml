@@ -74,6 +74,7 @@ tasks:
       - |
           export JWT_PRIVATE_KEY_PATH="${JWT_PRIVATE_KEY_PATH:-{{.ROOT_DIR}}/.cache/auth/jwt-private.pem}"
           export JWT_PUBLIC_KEY_PATH="${JWT_PUBLIC_KEY_PATH:-{{.ROOT_DIR}}/.cache/auth/jwt-public.pem}"
+          export QR_SIGNING_KEY_PATH="${QR_SIGNING_KEY_PATH:-{{.ROOT_DIR}}/.cache/auth/qr-private.pem}"
           export OTP_HMAC_SECRET="${OTP_HMAC_SECRET:-$(cat '{{.ROOT_DIR}}/.cache/auth/otp-hmac.key')}"
           export MOCK_PAYMENT_SECRET="${MOCK_PAYMENT_SECRET:-$(cat '{{.ROOT_DIR}}/.cache/auth/mock-payment-hmac.key')}"
           {{.GRADLE}} :app:bootRun --args=--spring.profiles.active=dev

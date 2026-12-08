@@ -24,6 +24,7 @@ import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.util.UriComponentsBuilder;
 import vn.ticketbox.platform.crypto.MockPaymentSignature;
 import vn.ticketbox.platform.id.UuidV7;
 
@@ -147,9 +148,24 @@ class MockCheckout {
             return webhookFailure();
         }
         return ResponseEntity.status(HttpStatus.SEE_OTHER)
-                .location(URI.create(returnUrl))
+                .location(redirect(returnUrl, orderId, !action.equals("failure")))
                 .cacheControl(CacheControl.noStore())
                 .build();
+    }
+
+    private static URI redirect(String returnUrl, UUID orderId, boolean paid) {
+        URI target = URI.create(returnUrl);
+        if (!"/me/tickets".equals(target.getPath())) {
+            return target;
+        }
+        var builder =
+                UriComponentsBuilder.fromUri(target)
+                        .replaceQueryParam("paid")
+                        .replaceQueryParam("orderId");
+        if (paid) {
+            builder.queryParam("paid", 1).queryParam("orderId", orderId);
+        }
+        return builder.build(true).toUri();
     }
 
     private boolean valid(UUID orderId, long amount, String returnUrl, long exp, String sig) {

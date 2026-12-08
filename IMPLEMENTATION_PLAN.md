@@ -135,10 +135,10 @@
 - [x] Ordering: `OrderPaid` → `InventoryPort.confirm` → `OrderConfirmed`.
 - **Kiểm tra:** SPEC AC9 (webhook gửi 3 lần); test E3, E4.
 
-### [ ] M2.5 Phát hành vé + email
-- [ ] Listener Ticketing nhận `OrderConfirmed`: sinh `tickets`, QR JWS ký Ed25519; email có QR.
-- [ ] Trang "Vé của tôi".
-- **Kiểm tra:** SPEC AC1 (trọn luồng F1 trên local); SPEC AC8.
+### [x] M2.5 Phát hành vé + email
+- [x] Listener Ticketing nhận `OrderConfirmed`: sinh `tickets`, QR JWS ký Ed25519; email có QR.
+- [x] Trang "Vé của tôi".
+- **Kiểm tra:** SPEC AC1 qua API, trang thanh toán giả, Mailpit và trang Vé của tôi. SPEC AC8 qua luồng mua song song trên DB test sạch.
 
 ### [ ] M2.6 UI luồng mua
 - [ ] Chọn hạng vé, hiển thị giới hạn mỗi đơn, đồng hồ đếm ngược, trang kết quả poll đơn hàng.
@@ -218,6 +218,9 @@ Thứ tự: Queue → Inventory → Check-in. Mỗi core lặp lại các bướ
 _(Agent ghi vào đây khi gặp điểm không rõ hoặc cần vượt phạm vi. Mỗi dòng: ngày · milestone · câu hỏi.)_
 
 ## Nhật ký
+
+- 2026-12-08 · M2.5 · `task lint:fe`, `task test:fe`, `task lint`, Buf breaking và `task test:unit` pass, gồm Spring Modulith. `task gen` sinh lại không đổi. `task infra:up`, `task seed` và `task test:integration` pass (B2, đã duyệt), tổng 68 test. AC1 chạy qua API giữ chỗ và tạo đơn, trang thanh toán giả thật, API vé và Mailpit. Test giao diện kiểm tra QR, banner và polling. Firefox trên web dev xác nhận chuyển hướng đăng nhập từ `/me/tickets?paid=1` và giữ lại URL đích. AC8 đối chiếu `sold_qty` với vé đã phát hành cho hai hạng vé sau tám đơn song song. `task dev` khởi động đủ ba ứng dụng và `task smoke` pass.
+- 2026-12-08 · M2.5 · DB dev tạo trước M2.5 cần reset (xoá volume postgres, task infra:up, task seed) để kiểm AC8 bằng tay. Ngoại lệ seed cho `tickets` và `sent_notifications` theo AGENTS.md mục 2 quy tắc 8: vé phải khớp với đơn paid và `sold_qty`, còn dấu gửi email chỉ được ghi khi SMTP báo thành công.
 
 - 2026-12-07 · M2.4 · Buf lint, Buf breaking, `task lint:fe`, `task test:fe`, `task lint` và `task test:unit` pass, gồm Spring Modulith, NoCrossSchemaAccessTest và kiểm tra URL thanh toán bị sửa. `task gen` sinh lại không đổi. `task infra:up`, `task seed` và `task test:integration` pass (B2, đã duyệt), tổng 66 integration test, gồm AC9/E3, E4a/E4b và 50 lượt webhook tranh với job hết hạn không oversell. `task dev` đã khởi động backend, web và mock-payment. `task smoke` pass cả ba dịch vụ.
 - 2026-12-07 · M2.3 · Buf lint, Buf breaking, `task lint` và `task test:unit` pass, gồm 36 cặp chuyển trạng thái, Spring Modulith và NoCrossSchemaAccessTest. `task gen` sinh lại không đổi. `task infra:up`, `task seed` và `task test:integration` pass (B2, đã duyệt), tổng 60 integration test, gồm 6 bài OrderingIT kiểm tra E5, E6, TTL JobRunr và phát lại HoldReleased. `task dev` đã khởi động backend, web và JobRunr. `task smoke` pass.

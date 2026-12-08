@@ -28,6 +28,7 @@ export default {
         logo: ["22px", "28px"],
       },
       spacing: {
+        "ticket-qr": "160px",
         inset: "14px",
         target: "44px",
         "search-field": "46px",
@@ -37,7 +38,7 @@ export default {
         button: "10px",
         card: "14px",
       },
-      maxWidth: { page: "calc(1200px + 2 * 24px)" },
+      maxWidth: { tickets: "1000px", page: "calc(1200px + 2 * 24px)" },
       flex: { search: "1 1 320px" },
     },
   },

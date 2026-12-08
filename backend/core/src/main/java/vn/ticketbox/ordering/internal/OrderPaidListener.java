@@ -87,7 +87,13 @@ class OrderPaidListener {
             return;
         }
         if (store.confirm(event.orderId(), event.paymentId(), holdId)) {
-            events.publishEvent(new OrderConfirmed(event.orderId(), holdId));
+            var order = pending.get();
+            events.publishEvent(
+                    new OrderConfirmed(
+                            event.orderId(),
+                            order.userId(),
+                            order.showtimeId(),
+                            store.confirmedItems(event.orderId())));
         }
     }
 

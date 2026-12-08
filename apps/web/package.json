@@ -13,7 +13,8 @@
     "@ticketbox/ui": "workspace:*",
     "next": "^16.0.0",
     "react": "^19.2.0",
-    "react-dom": "^19.2.0"
+    "react-dom": "^19.2.0",
+    "qrcode.react": "^4.2.0"
   },
   "devDependencies": {
     "@testing-library/react": "^16.3.0",

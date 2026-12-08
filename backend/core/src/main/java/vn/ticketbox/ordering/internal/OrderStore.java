@@ -7,6 +7,7 @@ import java.util.Optional;
 import java.util.UUID;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Repository;
+import vn.ticketbox.ordering.OrderEvents.ConfirmedItem;
 import vn.ticketbox.ordering.OrderStatus;
 import vn.ticketbox.ordering.PaymentEvents.PaymentSucceeded;
 import vn.ticketbox.platform.id.UuidV7;
@@ -147,6 +148,17 @@ WHERE id = :id AND payment_id = :payment AND status = 'paid'
                 .param("order", orderId)
                 .query(Order.class)
                 .optional();
+    }
+
+    public List<ConfirmedItem> confirmedItems(UUID orderId) {
+        return db.sql(
+                        """
+                        SELECT id AS order_item_id, ticket_type_id, name, qty FROM app.order_items
+                        WHERE order_id = :order ORDER BY ticket_type_id
+                        """)
+                .param("order", orderId)
+                .query(ConfirmedItem.class)
+                .list();
     }
 
     public List<Line> lines(UUID orderId) {

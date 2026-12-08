@@ -9,6 +9,10 @@ configurations.named("integrationTestImplementation") {
 
 tasks.named<Test>("integrationTest") {
     val composeFile = rootProject.layout.projectDirectory.file("../infra/docker-compose.yml")
+    val mockPaymentJar = project(":mock-payment").layout.buildDirectory.file("libs/mock-payment.jar")
+    dependsOn(":mock-payment:bootJar")
+    inputs.file(mockPaymentJar)
+    systemProperty("ticketbox.mock-payment.jar", mockPaymentJar.get().asFile.absolutePath)
     inputs.file(composeFile)
     systemProperty("ticketbox.compose.file", composeFile.asFile.absolutePath)
 }
