@@ -151,6 +151,40 @@
 
 ---
 
+## Phase 2b — Làm mới giao diện (CR-002)
+
+> Áp dụng bộ thiết kế mới theo `docs/design/UI_SPEC.md` (bản CR-002) và ảnh `docs/design/screens/01–08`.
+> **Chỉ đổi giao diện**: không đổi API, contract OpenAPI/proto, DB, luồng nghiệp vụ hay quyền. Cần đổi những thứ đó → dừng, ghi "Câu hỏi mở".
+> Màn chưa làm dựng thẳng theo bản mới ở milestone của nó: Phòng chờ (03) ở M4.1, PWA check-in (08) ở M3.2.
+> Mỗi milestone: giữ nguyên tên truy cập (role, label, text nút) mà Playwright F1/F2 đang dùng; nếu buộc phải đổi thì sửa test trong cùng milestone. `task e2e` phải pass.
+
+### [ ] M2.8 Token, font, icon, component nền và công cụ chụp màn hình
+- [ ] `packages/config`: thay bảng màu, chữ, bo góc, bóng đổ theo UI_SPEC mục 1. Giữ tên token ngữ nghĩa (`primary`, `ink`, `muted`, `border`…) để các màn cũ tự đổi màu, không còn token của bảng cũ.
+- [ ] Font Be Vietnam Pro + Source Code Pro qua `next/font/google`; Material Symbols Outlined tự host (gói npm ghim phiên bản), không tải CDN lúc chạy.
+- [ ] `packages/ui`: cập nhật Button, Badge, Card, Field; thêm hoặc cập nhật Chip, QuantityStepper, Tabs, Stat, ProgressBar, CountdownBanner, ImagePlaceholder theo UI_SPEC mục 2. Vitest cho biến thể, trạng thái tắt và thuộc tính a11y.
+- [ ] Công cụ chụp màn hình `e2e/visual/` (Playwright, chỉ chụp, không so ảnh): đăng nhập bằng tài khoản seed, chụp các route đã có ở 1280px và 375px vào `test-results/screens/<route>-<width>.png`; `task e2e:screens`.
+- **Kiểm tra:** `task lint:fe`, `task test:fe` pass; không có mã hex ngoài `packages/config`; `task e2e` (F1, F2) pass; `task e2e:screens` ra ảnh cho mọi route hiện có.
+
+### [ ] M2.9 Khung buyer, trang chủ và tìm kiếm
+- [ ] SiteHeader theo UI_SPEC 3.1: thanh tìm kiếm pill (từ khoá + chọn thành phố → `/search?q=&city=`), dải danh mục có icon, chip avatar và menu khi đã đăng nhập, biến thể `minimal`. Footer mới.
+- [ ] Trang chủ: khối sự kiện nổi bật và lưới thẻ ảnh 4:3 (4/2/1 cột), badge trạng thái, bộ lọc pill. Dữ liệu từ API hiện có, không thêm endpoint.
+- [ ] Trang tìm kiếm dùng cùng thẻ sự kiện và bộ lọc. Đủ trạng thái đang tải (skeleton), rỗng, lỗi.
+- **Kiểm tra:** so khớp `01-trang-chu.png` qua ảnh `task e2e:screens` ở 1280px và 375px; tìm "nhac" vẫn ra sự kiện Nhạc (M1.6); `task e2e` pass.
+
+### [ ] M2.10 Chi tiết sự kiện, thanh toán, kết quả và Vé của tôi
+- [ ] Chi tiết (UI_SPEC 3.2): ảnh bìa bo 24px, nút suất diễn, dải E6, bảng hạng vé, thẻ "Đơn của bạn" sticky có bộ đếm "đã chọn / N vé"; "Chia sẻ · V3", "Lưu · V3" tắt.
+- [ ] Checkout (3.4): header minimal + thanh 3 bước, CountdownBanner toàn chiều ngang (mm:ss font đơn cách), thông tin người nhận chỉ đọc, phương thức thanh toán, tóm tắt đơn có mã giữ chỗ.
+- [ ] Trang kết quả đơn cùng phong cách. Vé của tôi (3.5): thẻ vé ngang, cột QR nền phụ, đường kẻ đứt, Tabs.
+- **Kiểm tra:** so khớp `02-chi-tiet.png`, `04-thanh-toan.png`, `05-ve-cua-toi.png` ở 1280px và 375px; `task e2e` (F1, F2, E5 bấm đúp) pass.
+
+### [ ] M2.11 Khu BTC, Admin, đăng nhập và rà soát
+- [ ] AppShell `org` (menu tối có icon) và `admin` (menu sáng, badge số chờ duyệt lấy từ API danh sách chờ hiện có).
+- [ ] Dashboard suất diễn (3.6) và Admin duyệt sự kiện, duyệt BTC (3.7) theo ảnh. Các trang không có mockup (danh sách và form sự kiện, hạng vé, audit log, đăng nhập OTP) chỉ đổi sang token và component mới, giữ bố cục.
+- [ ] Rà soát toàn bộ `apps/web`: không còn class, màu hay component kiểu cũ; mọi trang chạy ở 375px.
+- **Kiểm tra:** so khớp `06-btc-dashboard.png`, `07-admin.png`; `task test:integration` không đổi; `task e2e` pass; bộ ảnh `task e2e:screens` đầy đủ, người dùng duyệt trước khi đóng Phase 2b.
+
+---
+
 ## Phase 3 — Check-in
 
 ### [ ] M3.1 Check-in core
@@ -160,6 +194,7 @@
 
 ### [ ] M3.2 PWA check-in
 - [ ] `apps/checkin`: đăng nhập staff, tải manifest + public key vào IndexedDB, quét camera, xác thực chữ ký offline, hàng đợi đồng bộ.
+- [ ] Giao diện tối theo UI_SPEC 3.8 bản CR-002 và ảnh `08-checkin.png`, dùng chung token trong `packages/config`.
 - **Kiểm tra:** SPEC AC4 (tắt mạng vẫn quét, < 300 ms); test E9 (QR sửa → không hợp lệ).
 
 ---
@@ -169,7 +204,7 @@
 ### [ ] M4.1 Queue core
 - [ ] `queue.proto`, `QueuePort`; `queue/join`, `GET /queue/{id}`; `queue_admit.lua`; scheduler cấp `queueToken`.
 - [ ] Inventory từ chối khi thiếu/sai token (E7).
-- [ ] UI phòng chờ.
+- [ ] UI phòng chờ theo UI_SPEC 3.3 bản CR-002 và ảnh `03-phong-cho.png`.
 - **Kiểm tra:** test E7; demo 1.000 người dùng ảo vào hàng đợi.
 
 ### [ ] M4.2 Chống bot + rate limit
@@ -218,6 +253,8 @@ Thứ tự: Queue → Inventory → Check-in. Mỗi core lặp lại các bướ
 _(Agent ghi vào đây khi gặp điểm không rõ hoặc cần vượt phạm vi. Mỗi dòng: ngày · milestone · câu hỏi.)_
 
 ## Nhật ký
+
+- 2026-12-08 · CR-002 · Cập nhật tài liệu, không đổi code. Bộ thiết kế mới (UI_SPEC bản CR-002, ảnh `docs/design/screens/01–08`). Thêm Phase 2b (M2.8–M2.11) trước Phase 3. M3.2 và M4.1 dựng thẳng theo bản mới.
 
 - 2026-12-08 · M2.7 · `task lint:fe`, `task test:fe` (25 Vitest), Buf lint và breaking, `task lint` và `task test:unit` pass, gồm kiểm tra Spring Modulith. `task gen` sinh lại không đổi. `task infra:up`, `task seed` và `task test:integration` pass (B2, đã duyệt, 71 test). Hai bài dashboard kiểm tra đối chiếu doanh thu và tồn kho, phân quyền, che thông tin, một lượt gọi mỗi service và cursor với các đơn trùng thời điểm tạo. `task dev` với `TICKETBOX_HOLD_TTL=20s`, `task smoke` và `task e2e` pass, gồm F1 và F2.
 

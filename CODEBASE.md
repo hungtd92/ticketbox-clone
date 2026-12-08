@@ -34,7 +34,7 @@ ticketbox-clone/
 ├─ IMPLEMENTATION_PLAN.md             # milestone + trạng thái + nhật ký
 ├─ CODEBASE.md                        # file này
 ├─ README.md
-├─ Taskfile.yml                       # infra:up|down|ps, dev, gen, lint, test:unit, test:integration, seed, load
+├─ Taskfile.yml                       # infra:up|down|ps, dev, gen, lint, test:unit, test:integration, seed, load, e2e, e2e:screens
 ├─ .env.example
 ├─ .gitignore  .editorconfig
 │
@@ -64,9 +64,12 @@ ticketbox-clone/
 │  ├─ adr/
 │  │  └─ ADR-001-modular-monolith-and-go-extraction.md
 │  ├─ design/
-│  │  ├─ UI_SPEC.md
-│  │  ├─ source/
-│  │  └─ screens/
+│  │  ├─ UI_SPEC.md                   # đặc tả UI đã duyệt (bản CR-002) — nguồn chính
+│  │  ├─ stitch/                      # bản xuất Stitch, chỉ để tham chiếu, không chép code
+│  │  │  ├─ DESIGN.md                 # token chi tiết: màu (sáng/tối), chữ, bo góc, bóng đổ
+│  │  │  ├─ tailwind.config.js
+│  │  │  └─ components/*.html         # badge, button, card, chip, stepper
+│  │  └─ screens/                     # 01-trang-chu.png … 08-checkin.png
 │  └─ loadtest/
 │     └─ baseline.md                  # kết quả k6 Phase 4, dùng so sánh Phase 6
 │
@@ -76,8 +79,8 @@ ticketbox-clone/
 │
 ├─ packages/                          # TS dùng chung (pnpm workspace)
 │  ├─ api-client/                     # [gen] client sinh từ api/openapi.yaml
-│  ├─ ui/                             # shadcn components dùng chung
-│  └─ config/                         # eslint, tsconfig, tailwind preset
+│  ├─ ui/                             # component dùng chung theo UI_SPEC mục 2
+│  └─ config/                         # eslint, tsconfig, tailwind preset + design tokens (nguồn duy nhất của màu, chữ)
 │
 ├─ backend/                           # Gradle multi-project (Kotlin DSL)
 │  ├─ settings.gradle.kts
@@ -113,6 +116,7 @@ ticketbox-clone/
 │     └─ chaos-redis.js
 │
 ├─ e2e/                               # Playwright: F1 mua vé, F2 hết hạn hold, F4 check-in
+│  └─ visual/                         # chụp màn hình 1280px/375px để so với docs/design/screens (task e2e:screens)
 │
 ├─ package.json  pnpm-workspace.yaml  turbo.json
 └─ .github/workflows/
@@ -398,6 +402,7 @@ services/inventory-go/
 | M0.5 | `apps/web`, `packages/ui`, `packages/config` |
 | M1.x | `core/{auth,catalog,organizer,admin}`, trang buyer/org/admin |
 | M2.x | `modules/inventory`, `core/{ordering,payment,ticketing,notification}`, `mock-payment`, `scripts/redis/hold.lua` |
+| M2.8–M2.11 (CR-002) | Không tạo thư mục cấp cao mới. Sửa `packages/config`, `packages/ui`, `apps/web/src/{app,components,features}`; thêm `e2e/visual/` và task `e2e:screens` (M2.8) |
 | M3.x | `modules/checkin`, `apps/checkin` |
 | M4.x | `modules/queue`, `platform/ratelimit`, `infra/docker-compose.observability.yml`, `infra/k6`, `docs/loadtest/baseline.md` |
 | M6.x | `services/*-go`, `adapter/grpc/*` trong từng core nóng |
