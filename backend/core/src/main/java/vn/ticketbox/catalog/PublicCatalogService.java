@@ -159,6 +159,21 @@ public class PublicCatalogService {
                 });
     }
 
+    public String slugForShowtime(UUID showtimeId) {
+        return jdbc
+                .query(
+                        """
+                        SELECT e.slug FROM app.events e
+                        JOIN app.showtimes s ON s.event_id = e.id
+                        WHERE s.id = :showtime AND e.status = 'published'
+                        """,
+                        new MapSqlParameterSource("showtime", showtimeId),
+                        (row, index) -> row.getString("slug"))
+                .stream()
+                .findFirst()
+                .orElseThrow(PublicCatalogService::notFound);
+    }
+
     public Detail detail(String slug) {
         var now = clock.instant().atOffset(ZoneOffset.UTC);
         var events =

@@ -7,6 +7,7 @@
     "test": "corepack pnpm -r run test"
   },
   "devDependencies": {
-    "@bufbuild/buf": "1.57.0"
+    "@bufbuild/buf": "1.57.0",
+    "@playwright/test": "1.58.2"
   }
 }

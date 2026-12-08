@@ -1,0 +1,56 @@
+name: Purchase E2E
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  purchase:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      COREPACK_HOME: ${{ github.workspace }}/.cache/corepack
+      PLAYWRIGHT_BROWSERS_PATH: ${{ github.workspace }}/.cache/playwright
+      TICKETBOX_HOLD_TTL: 20s
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: gradle/actions/setup-gradle@v6
+      - uses: arduino/setup-task@v2
+        with:
+          repo-token: ${{ secrets.GITHUB_TOKEN }}
+      - run: corepack pnpm install --frozen-lockfile
+      - run: corepack pnpm exec playwright install --with-deps chromium
+      - run: cp .env.example .env
+      - run: task infra:up
+      - run: task seed
+      - name: Start dev servers
+        run: |
+          mkdir -p .cache
+          task dev > .cache/e2e-dev.log 2>&1 &
+          for attempt in {1..90}; do
+            if task smoke; then exit 0; fi
+            sleep 2
+          done
+          cat .cache/e2e-dev.log
+          exit 1
+      - run: task e2e
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: purchase-e2e-diagnostics
+          path: |
+            test-results/
+            .cache/e2e-dev.log
+      - run: task infra:down
+        if: always()

@@ -47,3 +47,20 @@ it("hiển thị khoá OTP và chặn gửi mã trong thời gian server trả v
   expect((request as HTMLButtonElement).disabled).toBe(true);
   expect(screen.getByRole("alert").textContent).toBe("Bạn đã nhập sai quá nhiều lần. Vui lòng thử lại sau.");
 });
+
+it.each([
+  ["/events/dem-nhac-song?showtime=1", "/events/dem-nhac-song?showtime=1"],
+  ["//example.com/events/dem-nhac-song", "/"],
+])("chỉ quay lại đường dẫn người mua hợp lệ %s", async (next, target) => {
+  window.history.replaceState(null, "", `/login?next=${encodeURIComponent(next)}`);
+  try {
+    post.mockResolvedValueOnce({ response: { ok: true } })
+      .mockResolvedValueOnce({ data: { accessToken: "access", user: { id: "buyer" } } });
+    enterEmail("buyer@vehub.local");
+    fireEvent.change(await screen.findByLabelText("Mã xác thực"), { target: { value: "123456" } });
+    fireEvent.click(screen.getByRole("button", { name: "Xác nhận" }));
+    await vi.waitFor(() => expect(replace).toHaveBeenCalledWith(target));
+  } finally {
+    window.history.replaceState(null, "", "/");
+  }
+});

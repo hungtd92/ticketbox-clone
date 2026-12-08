@@ -79,7 +79,7 @@ import vn.ticketbox.platform.security.JwtIssuer;
             "spring.datasource.hikari.maximum-pool-size=24",
             "jobrunr.background-job-server.poll-interval-in-seconds=5",
             "ticketbox.payment.mock-base-url=https://payments.example.test/",
-            "MOCK_PAYMENT_RETURN_URL=http://127.0.0.1:3000/me/tickets?paid=1",
+            "WEB_BASE_URL=http://127.0.0.1:3000",
             "MOCK_PAYMENT_SECRET=test-payment-secret"
         })
 class OrderingIT {
@@ -156,6 +156,38 @@ VALUES (?, ?, ?, now() + interval '1 day', now() + interval '25 hours',
                 showtime,
                 event,
                 venue);
+    }
+
+    @Test
+    void holdDetailsArePrivateAndActiveConflictReturnsOwnedHoldId() throws Exception {
+        String type = ticket(100_000, 10);
+        String id = hold(buyer, type, 2).path("holdId").asText();
+        var ownResponse = send(buyer, "GET", "/holds/" + id, null, null);
+        assertThat(ownResponse.headers().firstValue("Date")).isPresent();
+        var own = body(ownResponse, 200);
+        assertThat(own.path("showtimeId").asText()).isEqualTo(showtime.toString());
+        assertThat(own.path("status").asText()).isEqualTo("active");
+        assertThat(own.path("items").get(0).path("qty").asInt()).isEqualTo(2);
+        assertThat(own.path("items").get(0).path("unitPrice").asLong()).isEqualTo(100_000);
+        assertThat(
+                        body(send(UUID.randomUUID(), "GET", "/holds/" + id, null, null), 404)
+                                .path("code")
+                                .asText())
+                .isEqualTo("hold_not_found");
+        var conflict =
+                body(
+                        send(
+                                buyer,
+                                "POST",
+                                "/holds",
+                                key(),
+                                """
+                                {"showtimeId":"%s","items":[{"ticketTypeId":"%s","qty":1}]}
+                                """
+                                        .formatted(showtime, type)),
+                        409);
+        assertThat(conflict.path("code").asText()).isEqualTo("hold_active_exists");
+        assertThat(conflict.path("holdId").asText()).isEqualTo(id);
     }
 
     @Test
@@ -324,7 +356,7 @@ SELECT count(*) FROM app.event_publication WHERE event_type LIKE '%$OrderConfirm
                             HttpResponse.BodyHandlers.discarding());
             assertThat(payment.statusCode()).isEqualTo(303);
             assertThat(payment.headers().firstValue("Location"))
-                    .contains("http://127.0.0.1:3000/me/tickets?paid=1&orderId=" + order);
+                    .contains("http://127.0.0.1:3000/orders/" + order + "/result");
             return order;
         } finally {
             mock.destroy();

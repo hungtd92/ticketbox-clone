@@ -114,17 +114,18 @@ public class OrderService {
                             subtotal,
                             Math.multiplyExact((long) item.getQty(), item.getUnitPrice()));
         }
+        UUID showtimeId = UUID.fromString(hold.getShowtimeId());
         var order =
                 new Order(
                         UuidV7.next(),
                         holdId,
+                        showtimeId,
                         OrderStatus.pending,
                         subtotal,
                         0,
                         0,
                         subtotal,
                         expiresAt.atOffset(ZoneOffset.UTC));
-        UUID showtimeId = UUID.fromString(hold.getShowtimeId());
         store.insert(order, userId, showtimeId, key, lines);
         events.publishEvent(new OrderCreated(order.id(), userId, showtimeId, subtotal));
         return view(order);

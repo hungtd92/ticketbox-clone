@@ -83,7 +83,8 @@ class SecurityConfig {
                                                 "/api/v1/search",
                                                 "/api/v1/events",
                                                 "/api/v1/events/*",
-                                                "/api/v1/showtimes/*/availability")
+                                                "/api/v1/showtimes/*/availability",
+                                                "/api/v1/showtimes/*/event")
                                         .permitAll()
                                         .requestMatchers(
                                                 HttpMethod.POST, "/api/v1/payments/mock/webhook")

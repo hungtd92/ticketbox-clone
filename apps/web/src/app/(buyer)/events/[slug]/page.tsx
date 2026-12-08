@@ -1,8 +1,5 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { Badge } from "@ticketbox/ui/badge";
-import { Button } from "@ticketbox/ui/button";
-import { Card } from "@ticketbox/ui/card";
 import { loadEventDetail } from "../../../../features/catalog/catalog-api";
 import { EventCover } from "../../../../features/catalog/event-card";
 import { catalogHref } from "../../../../features/catalog/model";
@@ -29,8 +26,7 @@ export default async function EventPage({ params }: { params: Promise<{ slug: st
         <span aria-current="page">{event.title}</span>
       </nav>
       <EventCover url={event.coverUrl} className="h-52 rounded-2xl md:h-[320px]" />
-      <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(300px,29%)]">
-        <div className="min-w-0 space-y-6">
+      <ShowtimePicker event={event}>
           <header className="space-y-2">
             <p className="text-caption font-semibold uppercase text-primary-ink">{event.category}</p>
             <h1 className="break-words text-3xl font-bold">{event.title}</h1>
@@ -39,16 +35,7 @@ export default async function EventPage({ params }: { params: Promise<{ slug: st
               <p>Ban tổ chức {event.organizerName}</p>
             </div>
           </header>
-          <ShowtimePicker event={event} />
-        </div>
-        <Card className="space-y-4 p-5 lg:sticky lg:top-6">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <h2 className="text-lg font-bold">Đơn của bạn</h2>
-            <Badge>M2.6</Badge>
-          </div>
-          <Button disabled className="w-full">Mua vé</Button>
-        </Card>
-      </div>
+      </ShowtimePicker>
     </div>
   );
 }

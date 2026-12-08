@@ -140,8 +140,8 @@
 - [x] Trang "Vé của tôi".
 - **Kiểm tra:** SPEC AC1 qua API, trang thanh toán giả, Mailpit và trang Vé của tôi. SPEC AC8 qua luồng mua song song trên DB test sạch.
 
-### [ ] M2.6 UI luồng mua
-- [ ] Chọn hạng vé, hiển thị giới hạn mỗi đơn, đồng hồ đếm ngược, trang kết quả poll đơn hàng.
+### [x] M2.6 UI luồng mua
+- [x] Chọn hạng vé, hiển thị giới hạn mỗi đơn, đồng hồ đếm ngược, trang kết quả poll đơn hàng.
 - **Kiểm tra:** Playwright E2E cho F1 và F2.
 
 ### [ ] M2.7 Dashboard BTC có số liệu
@@ -218,6 +218,8 @@ Thứ tự: Queue → Inventory → Check-in. Mỗi core lặp lại các bướ
 _(Agent ghi vào đây khi gặp điểm không rõ hoặc cần vượt phạm vi. Mỗi dòng: ngày · milestone · câu hỏi.)_
 
 ## Nhật ký
+
+- 2026-12-08 · M2.6 · Buf lint và breaking, `task lint`, `task test:unit` (23 Vitest, gồm điều hướng sau OTP) và `task test:integration` (B2, đã duyệt, 69 test) pass. `task gen` sinh lại không đổi. `task infra:up`, `task seed`, `task dev` với `TICKETBOX_HOLD_TTL=20s` và `task smoke` pass. Đã cài trình duyệt và chạy `task e2e` (B2, đã duyệt): F1/AC1/E5 mua hai vé có QR trong ứng dụng và email Mailpit, chỉ một yêu cầu tạo đơn khi bấm đúp; F2 hết hạn, quay lại chi tiết và trả vé về kho.
 
 - 2026-12-08 · M2.5 · `task lint:fe`, `task test:fe`, `task lint`, Buf breaking và `task test:unit` pass, gồm Spring Modulith. `task gen` sinh lại không đổi. `task infra:up`, `task seed` và `task test:integration` pass (B2, đã duyệt), tổng 68 test. AC1 chạy qua API giữ chỗ và tạo đơn, trang thanh toán giả thật, API vé và Mailpit. Test giao diện kiểm tra QR, banner và polling. Firefox trên web dev xác nhận chuyển hướng đăng nhập từ `/me/tickets?paid=1` và giữ lại URL đích. AC8 đối chiếu `sold_qty` với vé đã phát hành cho hai hạng vé sau tám đơn song song. `task dev` khởi động đủ ba ứng dụng và `task smoke` pass.
 - 2026-12-08 · M2.5 · DB dev tạo trước M2.5 cần reset (xoá volume postgres, task infra:up, task seed) để kiểm AC8 bằng tay. Ngoại lệ seed cho `tickets` và `sent_notifications` theo AGENTS.md mục 2 quy tắc 8: vé phải khớp với đơn paid và `sold_qty`, còn dấu gửi email chỉ được ghi khi SMTP báo thành công.

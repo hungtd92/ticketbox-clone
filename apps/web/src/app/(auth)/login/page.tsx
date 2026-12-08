@@ -10,6 +10,8 @@ import { useEffect, useState, type FormEvent } from "react";
 import { requestOtp, useSignIn } from "../../../lib/auth";
 import { ApiProblem } from "../../../lib/problem";
 
+const buyerReturnPaths = /^(?:\/me\/tickets|\/events\/[a-z0-9-]+|\/checkout\/[a-f0-9-]+|\/orders\/[a-f0-9-]+\/result)$/i;
+
 export default function LoginPage() {
   const router = useRouter();
   const [email, setEmail] = useState("");
@@ -68,8 +70,8 @@ export default function LoginPage() {
     signIn.mutate({ email: recipient, code }, {
       onSuccess: () => {
         const next = new URLSearchParams(window.location.search).get("next");
-        const target = next === "/me/tickets" || next?.startsWith("/me/tickets?");
-        router.replace(target && next ? next : "/");
+        const path = next?.split(/[?#]/, 1)[0];
+        router.replace(next && path && buyerReturnPaths.test(path) ? next : "/");
       },
       onError: (failure) => showError(recipient, failure),
     });

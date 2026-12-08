@@ -17,7 +17,7 @@ import vn.ticketbox.platform.crypto.MockPaymentSignature;
 class OrderController implements OrderingApi {
     private final OrderService orders;
     private final String paymentBaseUrl;
-    private final String returnUrl;
+    private final String webBaseUrl;
     private final MockPaymentSignature signature;
     private static final byte[] EMPTY_BODY = new byte[0];
 
@@ -25,11 +25,10 @@ class OrderController implements OrderingApi {
             OrderService orders,
             @Value("${ticketbox.payment.mock-base-url:http://127.0.0.1:8081}")
                     String paymentBaseUrl,
-            @Value("${MOCK_PAYMENT_RETURN_URL:http://127.0.0.1:3000/me/tickets?paid=1}")
-                    String returnUrl,
+            @Value("${WEB_BASE_URL:http://127.0.0.1:3000}") String webBaseUrl,
             @Value("${MOCK_PAYMENT_SECRET:}") String secret) {
         this.orders = orders;
-        this.returnUrl = returnUrl;
+        this.webBaseUrl = webBaseUrl.replaceAll("/+$", "");
         this.signature = new MockPaymentSignature(secret);
         this.paymentBaseUrl = paymentBaseUrl.replaceAll("/+$", "");
     }
@@ -58,18 +57,20 @@ class OrderController implements OrderingApi {
                                                 line.unitPrice()))
                         .toList();
         return new OrderResult(
-                order.id(),
-                OrderResult.StatusEnum.fromValue(order.status().name()),
-                lines,
-                order.subtotal(),
-                order.discount(),
-                order.fee(),
-                order.total(),
-                order.expiresAt(),
-                paymentUrl(order));
+                        order.id(),
+                        OrderResult.StatusEnum.fromValue(order.status().name()),
+                        lines,
+                        order.subtotal(),
+                        order.discount(),
+                        order.fee(),
+                        order.total(),
+                        order.expiresAt(),
+                        paymentUrl(order))
+                .showtimeId(order.showtimeId());
     }
 
     private String paymentUrl(vn.ticketbox.ordering.internal.OrderStore.Order order) {
+        String returnUrl = webBaseUrl + "/orders/" + order.id() + "/result";
         long exp = order.expiresAt().toEpochSecond();
         String signed =
                 signature.sign(

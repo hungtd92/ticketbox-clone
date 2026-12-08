@@ -1,15 +1,28 @@
 "use client";
 
-import { useState } from "react";
-import { useQuery } from "@tanstack/react-query";
+import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useRouter } from "next/navigation";
+import { useMutation, useQuery } from "@tanstack/react-query";
 import { Badge } from "@ticketbox/ui/badge";
 import { Button } from "@ticketbox/ui/button";
+import { QuantityStepper } from "@ticketbox/ui/quantity-stepper";
+import { useSession } from "../../lib/auth";
+import { ApiProblem } from "../../lib/problem";
 import { api } from "../../lib/api";
 import { Card } from "@ticketbox/ui/card";
 import { EventPrice } from "./event-card";
 import { eventTime, ticketPrice, type EventDetailData } from "./model";
 
-export function ShowtimePicker({ event }: { event: EventDetailData }) {
+export function ShowtimePicker({ event, children }: { event: EventDetailData; children?: ReactNode }) {
+  const router = useRouter();
+  const session = useSession();
+  const [quantities, setQuantities] = useState<Record<string, number>>({});
+  const [problem, setProblem] = useState<ApiProblem>();
+  const pending = useRef(false);
+  const dialog = useRef<HTMLDialogElement>(null);
+  useEffect(() => {
+    if (problem?.holdId && !dialog.current?.open) dialog.current?.showModal();
+  }, [problem]);
   const [selectedId, setSelectedId] = useState<string>();
   const selected = event.showtimes.find((showtime) => showtime.id === selectedId)
     ?? event.showtimes.find((showtime) => showtime.saleStatus !== "sale_ended")
@@ -35,10 +48,60 @@ export function ShowtimePicker({ event }: { event: EventDetailData }) {
   });
   const tickets = inventory.data ?? [];
   const maxPerOrder = Math.max(...tickets.map((item) => item.maxPerOrder));
+  const items = tickets.filter((ticket) => ticket.saleStatus === "on_sale" && ticket.remaining > 0)
+    .map((ticket) => ({ ...ticket, qty: Math.min(quantities[ticket.ticketTypeId] ?? 0, ticket.remaining, ticket.maxPerOrder) }))
+    .filter((ticket) => ticket.qty > 0);
+  const count = items.reduce((sum, item) => sum + item.qty, 0);
+  const subtotal = items.reduce((sum, item) => sum + item.qty * item.price, 0);
+  const buy = useMutation({
+    mutationFn: async (key: string) => {
+      // TODO(M4.1): Route queue-enabled showtimes through the waiting room.
+      const { data, error } = await api.POST("/api/v1/holds", {
+        headers: { Authorization: `Bearer ${session.data!.accessToken}` },
+        params: { header: { "Idempotency-Key": key } },
+        body: { showtimeId: selected!.id, items: items.map(({ ticketTypeId, qty }) => ({ ticketTypeId, qty })) },
+      });
+      if (!data) throw new ApiProblem(error);
+      return data;
+    },
+    onSuccess: (hold) => router.push(`/checkout/${hold.holdId}`),
+    onError: (error) => {
+      pending.current = false;
+      setProblem(error instanceof ApiProblem ? error : new ApiProblem());
+      void inventory.refetch();
+    },
+  });
+  const release = useMutation({
+    mutationFn: async (id: string) => {
+      const { error, response } = await api.DELETE("/api/v1/holds/{id}", {
+        headers: { Authorization: `Bearer ${session.data!.accessToken}` },
+        params: { path: { id } },
+      });
+      if (!response.ok) throw new ApiProblem(error);
+    },
+    onSuccess: () => {
+      dialog.current?.close();
+      setProblem(undefined);
+      setQuantities({});
+      void inventory.refetch();
+    },
+  });
+  function purchase() {
+    if (pending.current || !count || session.isPending) return;
+    if (!session.data) {
+      router.push(`/login?next=${encodeURIComponent(window.location.pathname + window.location.search)}`);
+      return;
+    }
+    pending.current = true;
+    setProblem(undefined);
+    buy.mutate(crypto.randomUUID());
+  }
   const venue = selected?.venue ?? event.venue;
 
   return (
-    <>
+    <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(300px,29%)]">
+      <div className="min-w-0 space-y-6">
+      {children}
       <Card className="space-y-4 p-5">
         <h2 className="text-lg font-bold">Chọn suất diễn</h2>
         {selected ? (
@@ -52,7 +115,12 @@ export function ShowtimePicker({ event }: { event: EventDetailData }) {
                     key={showtime.id}
                     aria-pressed={active}
                     className={`min-h-target rounded-control border-2 px-3 py-2 text-left text-ui font-semibold ${active ? "border-primary bg-primary-soft" : "border-border-strong"}`}
-                    onClick={() => setSelectedId(showtime.id)}
+                    disabled={buy.isPending}
+                    onClick={() => {
+                      setSelectedId(showtime.id);
+                      setQuantities({});
+                      setProblem(undefined);
+                    }}
                   >
                     {eventTime(showtime.startsAt)}
                   </button>
@@ -76,7 +144,7 @@ export function ShowtimePicker({ event }: { event: EventDetailData }) {
               <thead className="border-b border-border text-muted"><tr>
                 <th scope="col" className="p-3">Tên hạng</th><th scope="col" className="p-3">Giá</th>
                 <th scope="col" className="p-3">Trạng thái</th>
-                <th scope="col" className="p-3">Số lượng <Badge>M2.6</Badge></th>
+                <th scope="col" className="p-3">Số lượng</th>
               </tr></thead>
               <tbody className="divide-y divide-border">
                 {tickets.map((ticket) => {
@@ -91,11 +159,14 @@ export function ShowtimePicker({ event }: { event: EventDetailData }) {
                     <td className="whitespace-nowrap p-3"><Badge variant={soldOut ? "danger" : almostGone ? "warning" : "success"}>
                       {soldOut ? "Hết vé" : almostGone ? "Sắp hết" : "Còn vé"}
                     </Badge></td>
-                    <td className="p-3"><div className="flex items-center gap-2">
-                      <Button variant="secondary" disabled aria-label={`Giảm số lượng ${ticket.name}`}>−</Button>
-                      <span>0</span>
-                      <Button variant="secondary" disabled aria-label={`Tăng số lượng ${ticket.name}`}>+</Button>
-                    </div></td>
+                    <td className="p-3"><QuantityStepper
+                      name={ticket.name}
+                      value={items.find((item) => item.ticketTypeId === ticket.ticketTypeId)?.qty ?? 0}
+                      max={Math.min(ticket.remaining, ticket.maxPerOrder,
+                        maxPerOrder - count + (items.find((item) => item.ticketTypeId === ticket.ticketTypeId)?.qty ?? 0))}
+                      disabled={ticket.saleStatus !== "on_sale" || soldOut || buy.isPending}
+                      onChange={(qty) => setQuantities((previous) => ({ ...previous, [ticket.ticketTypeId]: qty }))}
+                    /></td>
                   </tr>;
                 })}
               </tbody>
@@ -113,6 +184,27 @@ export function ShowtimePicker({ event }: { event: EventDetailData }) {
           </div>
         ) : <p className="text-muted">Chưa có thông tin địa điểm.</p>}
       </Card>
-    </>
+      </div>
+      <Card className="space-y-4 p-5 lg:sticky lg:top-6">
+        <h2 className="text-lg font-bold">Đơn của bạn</h2>
+        {items.map((item) => <div key={item.ticketTypeId} className="flex justify-between gap-2 text-ui">
+          <span>{item.qty} × {item.name}</span><span>{ticketPrice(item.qty * item.price)}</span>
+        </div>)}
+        <p className="flex justify-between gap-2 border-t border-border pt-3 font-semibold">
+          <span>Tạm tính</span><span>{ticketPrice(subtotal)}</span>
+        </p>
+        {problem && !problem.holdId && <p role="alert" className="text-danger">{problem.message}</p>}
+        <Button className="w-full" disabled={!count || session.isPending || buy.isPending || buy.isSuccess} onClick={purchase}>Mua vé</Button>
+        <p className="text-caption text-muted">Vé được giữ 10 phút sau khi chọn.</p>
+      </Card>
+      <dialog ref={dialog} aria-labelledby="active-hold-title" className="max-w-sm rounded-control bg-surface p-5 text-ink backdrop:bg-ink/50">
+        <h2 id="active-hold-title" className="text-lg font-bold">Bạn đang giữ vé cho suất này</h2>
+        <div className="mt-4 flex flex-wrap gap-2">
+          <Button disabled={release.isPending} onClick={() => router.push(`/checkout/${problem?.holdId}`)}>Tiếp tục đơn đang giữ</Button>
+          <Button variant="secondary" disabled={release.isPending} onClick={() => problem?.holdId && release.mutate(problem.holdId)}>Huỷ đơn đang giữ</Button>
+        </div>
+        {release.isError && <p role="alert" className="mt-3 text-danger">{release.error.message}</p>}
+      </dialog>
+    </div>
   );
 }

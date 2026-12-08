@@ -165,6 +165,28 @@ paths:
             application/problem+json:
               schema: {$ref: '#/components/schemas/Problem'}
   /api/v1/holds/{id}:
+    get:
+      tags: [Inventory]
+      operationId: getHold
+      security: [{bearerAuth: []}]
+      parameters:
+        - $ref: '#/components/parameters/ResourceId'
+      responses:
+        '200':
+          description: Hold owned by the authenticated buyer
+          headers:
+            Date:
+              schema: {type: string}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/HoldDetail'}
+        '401':
+          description: Authentication required
+        '404':
+          description: hold_not_found
+          content:
+            application/problem+json:
+              schema: {$ref: '#/components/schemas/Problem'}
     delete:
       tags: [Inventory]
       operationId: releaseHold
@@ -181,6 +203,21 @@ paths:
           content:
             application/problem+json:
               schema: {$ref: '#/components/schemas/Problem'}
+  /api/v1/showtimes/{id}/event:
+    get:
+      tags: [Catalog]
+      operationId: getPublicEventForShowtime
+      security: []
+      parameters:
+        - $ref: '#/components/parameters/ResourceId'
+      responses:
+        '200':
+          description: Published event for the showtime
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/PublicEventDetail'}
+        '404':
+          description: Event not found
   /api/v1/showtimes/{id}/availability:
     get:
       tags: [Inventory]
@@ -1372,6 +1409,7 @@ components:
       required: [orderId, status, items, subtotal, discount, fee, total, expiresAt, paymentUrl]
       properties:
         orderId: {type: string, format: uuid}
+        showtimeId: {type: string, format: uuid}
         status:
           type: string
           enum: [pending, paid, expired, cancelled, refund_required, refunded]
@@ -1444,6 +1482,17 @@ components:
         items:
           type: array
           items: {$ref: '#/components/schemas/HoldLine'}
+    HoldDetail:
+      type: object
+      required: [holdId, showtimeId, status, expiresAt, items]
+      properties:
+        holdId: {type: string, format: uuid}
+        showtimeId: {type: string, format: uuid}
+        status: {type: string, enum: [active, confirmed, released]}
+        expiresAt: {type: string, format: date-time}
+        items:
+          type: array
+          items: {$ref: '#/components/schemas/OrderLine'}
     ShowtimeAvailability:
       type: object
       required: [items]
@@ -1615,6 +1664,10 @@ components:
         code:
           type: string
           description: Stable Ticketbox error code.
+        holdId:
+          type: string
+          format: uuid
+          description: Existing hold owned by the buyer when code is hold_active_exists.
     RetryProblem:
       allOf:
         - $ref: '#/components/schemas/Problem'
