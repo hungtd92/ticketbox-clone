@@ -12,6 +12,8 @@ spring:
     url: ${DB_URL}
     username: ${POSTGRES_USER}
     password: ${POSTGRES_PASSWORD}
+    hikari:
+      maximum-pool-size: ${SPRING_DATASOURCE_HIKARI_MAXIMUM_POOL_SIZE:20}
   data:
     redis:
       url: ${REDIS_URL}
@@ -36,11 +38,17 @@ logging:
   structured:
     format:
       console: ecs
+org:
+  jobrunr:
+    background-job-server:
+      worker-count: ${JOBRUNR_WORKER_COUNT:4}
 jobrunr:
   dashboard:
     enabled: false
   background-job-server:
     enabled: true
+    # The JobRunr starter binds the jobrunr prefix.
+    worker-count: ${org.jobrunr.background-job-server.worker-count}
     poll-interval-in-seconds: 5
 ticketbox:
   qr:
