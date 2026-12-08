@@ -13,14 +13,16 @@ const navigationLink = "inline-flex min-h-target items-center rounded-control px
 export function SiteHeader() {
   const { data: session } = useSession();
   const signOut = useSignOut();
-  const isHome = usePathname() === "/";
+  const pathname = usePathname();
+  const isHome = pathname === "/";
+  const isTickets = pathname === "/me/tickets";
   return (
     <header className="border-b border-border bg-surface">
       <div className="mx-auto flex max-w-page flex-wrap items-center gap-4 px-6 py-inset">
         <Link href="/" className="inline-flex min-h-target items-center text-logo font-bold text-ink focus-visible:outline-primary">
           Vé<span className="text-primary">Hub</span>
         </Link>
-        <form action="/search" method="get" role="search" className="order-last w-full min-w-0 md:order-none md:flex-search">
+        {!isTickets && <form action="/search" method="get" role="search" className="order-last w-full min-w-0 md:order-none md:flex-search">
           <Field
             type="search"
             name="q"
@@ -36,10 +38,10 @@ export function SiteHeader() {
             }
           />
           <button type="submit" className="sr-only">Tìm kiếm</button>
-        </form>
-        <nav aria-label="Điều hướng chính" className="flex flex-wrap items-center gap-2 text-base">
-          <Link href="/me/tickets" className={navigationLink}>Vé của tôi</Link>
-          <Link href="/org/events" className={navigationLink}>Dành cho BTC</Link>
+        </form>}
+        <nav aria-label="Điều hướng chính" className="ml-auto flex flex-wrap items-center gap-2 text-base">
+          <Link href={session ? "/me/tickets" : "/login?next=/me/tickets"} aria-current={isTickets ? "page" : undefined} className={navigationLink}>Vé của tôi</Link>
+          {!isTickets && <Link href="/org/events" className={navigationLink}>Dành cho BTC</Link>}
           {session?.user.role === "admin" && <Link href="/admin" className={navigationLink}>Quản trị</Link>}
           {session ? (
             <>

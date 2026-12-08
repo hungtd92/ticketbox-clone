@@ -66,7 +66,11 @@ export default function LoginPage() {
     }
     setError("");
     signIn.mutate({ email: recipient, code }, {
-      onSuccess: () => router.replace("/"),
+      onSuccess: () => {
+        const next = new URLSearchParams(window.location.search).get("next");
+        const target = next === "/me/tickets" || next?.startsWith("/me/tickets?");
+        router.replace(target && next ? next : "/");
+      },
       onError: (failure) => showError(recipient, failure),
     });
   }

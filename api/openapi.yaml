@@ -90,6 +90,50 @@ paths:
           content:
             application/problem+json:
               schema: {$ref: '#/components/schemas/Problem'}
+  /api/v1/me/tickets:
+    get:
+      tags: [Ticketing]
+      operationId: listMyTickets
+      security: [{bearerAuth: []}]
+      parameters:
+        - name: tab
+          in: query
+          schema:
+            type: string
+            enum: [upcoming, past]
+            default: upcoming
+      responses:
+        '200':
+          description: Tickets owned by the authenticated buyer
+          content:
+            application/json:
+              schema:
+                type: array
+                items: {$ref: '#/components/schemas/MyTicket'}
+        '400':
+          description: Invalid tab
+        '401':
+          description: Authentication required
+  /api/v1/me/tickets/{id}:
+    get:
+      tags: [Ticketing]
+      operationId: getMyTicket
+      security: [{bearerAuth: []}]
+      parameters:
+        - $ref: '#/components/parameters/ResourceId'
+      responses:
+        '200':
+          description: Ticket owned by the authenticated buyer
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/MyTicket'}
+        '401':
+          description: Authentication required
+        '404':
+          description: ticket_not_found
+          content:
+            application/problem+json:
+              schema: {$ref: '#/components/schemas/Problem'}
   /api/v1/holds:
     post:
       tags: [Inventory]
@@ -1285,6 +1329,22 @@ components:
         minLength: 1
         maxLength: 128
   schemas:
+    MyTicket:
+      type: object
+      required: [id, orderId, eventName, showtimeId, startsAt, venueName, ticketTypeName, code, status, qrPayload]
+      properties:
+        id: {type: string, format: uuid}
+        orderId: {type: string, format: uuid}
+        eventName: {type: string}
+        showtimeId: {type: string, format: uuid}
+        startsAt: {type: string, format: date-time}
+        venueName: {type: string}
+        ticketTypeName: {type: string}
+        code: {type: string}
+        status:
+          type: string
+          enum: [valid, used, transferred, void]
+        qrPayload: {type: string}
     MockPaymentWebhook:
       type: object
       required: [txnId, orderId, amount, status, occurredAt]

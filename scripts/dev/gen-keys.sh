@@ -19,3 +19,11 @@ fi
 if [[ ! -s "$keys_dir/mock-payment-hmac.key" ]]; then
   openssl rand -base64 32 > "$keys_dir/mock-payment-hmac.key"
 fi
+
+if [[ ! -e "$keys_dir/qr-private.pem" ]]; then
+  openssl genpkey -algorithm ED25519 -out "$keys_dir/qr-private.pem"
+fi
+if [[ ! -e "$keys_dir/qr-private.pem.pub" ]]; then
+  openssl pkey -in "$keys_dir/qr-private.pem" -pubout -out "$keys_dir/qr-private.pem.pub"
+fi
+chmod 600 "$keys_dir/qr-private.pem" "$keys_dir/qr-private.pem.pub"

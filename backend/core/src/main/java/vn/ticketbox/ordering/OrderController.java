@@ -25,7 +25,8 @@ class OrderController implements OrderingApi {
             OrderService orders,
             @Value("${ticketbox.payment.mock-base-url:http://127.0.0.1:8081}")
                     String paymentBaseUrl,
-            @Value("${MOCK_PAYMENT_RETURN_URL:http://127.0.0.1:3000/}") String returnUrl,
+            @Value("${MOCK_PAYMENT_RETURN_URL:http://127.0.0.1:3000/me/tickets?paid=1}")
+                    String returnUrl,
             @Value("${MOCK_PAYMENT_SECRET:}") String secret) {
         this.orders = orders;
         this.returnUrl = returnUrl;

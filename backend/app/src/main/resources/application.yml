@@ -43,6 +43,9 @@ jobrunr:
     enabled: true
     poll-interval-in-seconds: 5
 ticketbox:
+  qr:
+    tickets-url: ${TICKETS_URL:http://127.0.0.1:3000/me/tickets}
+    signing-key: ${QR_SIGNING_KEY_PATH}
   payment:
     mock-base-url: ${MOCK_PAYMENT_BASE_URL:http://127.0.0.1:8081}
   hold-ttl: ${TICKETBOX_HOLD_TTL:10m}

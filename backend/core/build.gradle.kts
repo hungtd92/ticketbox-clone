@@ -2,6 +2,7 @@ dependencies {
     add("implementation", project(":contracts"))
     add("implementation", project(":platform"))
     add("implementation", "com.fasterxml.jackson.core:jackson-databind")
+    add("implementation", "com.google.zxing:core:3.5.3")
     add("implementation", "software.amazon.awssdk:s3:2.31.78")
     add("implementation", libs.spring.modulith.core)
     add("implementation", "com.meilisearch.sdk:meilisearch-java:0.22.1")

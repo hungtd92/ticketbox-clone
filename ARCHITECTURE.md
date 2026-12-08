@@ -139,10 +139,12 @@ ticketbox-clone/
    - Tạo hold TTL mặc định 10 phút. Sau commit, hẹn JobRunr job `releaseExpiredHold` đúng `expiresAt`.
 5. `POST /orders` (Ordering) → order `pending`, trả `paymentUrl`.
 6. Webhook (Payment): kiểm chữ ký → trong transaction của Payment: insert `payments` (unique `provider_txn_id`) và phát `PaymentSucceeded` hoặc `PaymentFailed`. Ordering nhận `PaymentSucceeded`, chuyển đơn sang `paid` và phát `OrderPaid` trong transaction riêng.
-7. Listener của Ordering nhận `OrderPaid` → `InventoryPort.confirm` (held → sold) → phát `OrderConfirmed`. Ticketing nhận `OrderConfirmed` để sinh vé + QR + gửi email (M2.5).
+7. Listener của Ordering nhận `OrderPaid` → `InventoryPort.confirm` (held → sold) → phát `OrderConfirmed`. Ticketing phát hành vé có QR rồi phát `TicketsIssued`. Notification nhận sự kiện để gửi email (M2.5).
 8. Job hết hạn và job quét mỗi 15 giây trả vé về kho cho hold còn active và đã quá hạn. Inventory phát `HoldReleased` trong transaction và khôi phục Redis sau commit. Ordering sẽ dùng event này để chuyển đơn sang `expired` (M2.3). Job đối soát mỗi phút bao phủ hạng vé bookable có giờ đóng bán sau `now - hold-ttl`.
 
 **Ba lớp chống oversell:** Redis Lua (chặn nhanh) → guard `UPDATE` + `CHECK` constraint ở DB (lớp cuối, đúng cả khi Redis sập) → job đối soát Redis từ DB mỗi phút.
+
+Email vé được gửi theo cơ chế at-least-once. Kênh chính để xem vé là trang Vé của tôi.
 
 **Seatmap (V2):** khoá ghế bằng `SET seat:{id} {holdId} NX EX 600`, đẩy trạng thái qua SSE, DB dùng cột `version` khi xác nhận.
 

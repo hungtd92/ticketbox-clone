@@ -4,34 +4,48 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import jakarta.mail.Multipart;
+import jakarta.mail.Part;
+import jakarta.mail.Session;
+import jakarta.mail.internet.MimeMessage;
+import java.io.ByteArrayInputStream;
 import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.security.MessageDigest;
+import java.security.Signature;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
+import java.util.Base64;
+import java.util.HashSet;
+import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
+import java.util.regex.Pattern;
+import javax.imageio.ImageIO;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.boot.test.context.TestConfiguration;
 import org.springframework.boot.test.web.server.LocalServerPort;
 import org.springframework.context.ApplicationEventPublisher;
-import org.springframework.context.annotation.Bean;
-import org.springframework.context.annotation.Import;
 import org.springframework.jdbc.core.JdbcTemplate;
-import org.springframework.modulith.ApplicationModuleListener;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.transaction.support.TransactionTemplate;
+import org.springframework.web.util.HtmlUtils;
 import org.testcontainers.containers.GenericContainer;
 import org.testcontainers.containers.PostgreSQLContainer;
 import org.testcontainers.junit.jupiter.Container;
@@ -45,6 +59,7 @@ import vn.ticketbox.inventory.api.InventoryEvents.HoldReleased;
 import vn.ticketbox.inventory.api.InventoryEvents.ReleaseReason;
 import vn.ticketbox.inventory.api.InventoryPort;
 import vn.ticketbox.inventory.internal.InventoryJobs;
+import vn.ticketbox.ordering.OrderEvents.ConfirmedItem;
 import vn.ticketbox.ordering.OrderEvents.OrderConfirmed;
 import vn.ticketbox.ordering.OrderService;
 import vn.ticketbox.ordering.OrderStatus;
@@ -52,7 +67,6 @@ import vn.ticketbox.platform.crypto.MockPaymentSignature;
 import vn.ticketbox.platform.security.JwtIssuer;
 
 @Testcontainers
-@Import(OrderingIT.EventConfig.class)
 @ActiveProfiles("test")
 @SpringBootTest(
         webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT,
@@ -60,8 +74,12 @@ import vn.ticketbox.platform.security.JwtIssuer;
             "ticketbox.hold-ttl=8s",
             "ticketbox.hold-sweep-interval=5s",
             "jobrunr.background-job-server.enabled=true",
+            // Ordering confirmation and email delivery suspend their own transactions for module
+            // calls.
+            "spring.datasource.hikari.maximum-pool-size=24",
             "jobrunr.background-job-server.poll-interval-in-seconds=5",
             "ticketbox.payment.mock-base-url=https://payments.example.test/",
+            "MOCK_PAYMENT_RETURN_URL=http://127.0.0.1:3000/me/tickets?paid=1",
             "MOCK_PAYMENT_SECRET=test-payment-secret"
         })
 class OrderingIT {
@@ -72,9 +90,15 @@ class OrderingIT {
     private static final GenericContainer<?> REDIS =
             new GenericContainer<>("redis:7").withExposedPorts(6379);
 
+    @Container
+    private static final GenericContainer<?> MAILPIT =
+            new GenericContainer<>("axllent/mailpit:v1.34").withExposedPorts(1025, 8025);
+
     @DynamicPropertySource
     static void services(DynamicPropertyRegistry registry) {
         AuthTestKeys.configure(registry);
+        registry.add("spring.mail.host", MAILPIT::getHost);
+        registry.add("spring.mail.port", () -> MAILPIT.getMappedPort(1025));
         registry.add("spring.datasource.url", POSTGRES::getJdbcUrl);
         registry.add("spring.datasource.username", POSTGRES::getUsername);
         registry.add("spring.datasource.password", POSTGRES::getPassword);
@@ -96,6 +120,314 @@ class OrderingIT {
     private final HttpClient http = HttpClient.newHttpClient();
     private final UUID buyer = UUID.randomUUID();
     private final UUID showtime = UUID.randomUUID();
+
+    @BeforeEach
+    void ticketDeliveryFixtures() {
+        UUID organizer = UUID.randomUUID();
+        UUID venue = UUID.randomUUID();
+        UUID event = UUID.randomUUID();
+        jdbc.update(
+                "INSERT INTO app.users (id, email, role) VALUES (?, ?, 'buyer')",
+                buyer,
+                email(buyer));
+        jdbc.update(
+                "INSERT INTO app.organizers (id, name, status) VALUES (?, 'Organizer', 'approved')",
+                organizer);
+        jdbc.update(
+                "INSERT INTO app.venues (id, name, address, city) VALUES (?, 'Hội trường', ?,"
+                        + " 'HCM')",
+                venue,
+                venue.toString());
+        jdbc.update(
+                """
+INSERT INTO app.events (id, organizer_id, slug, title, category, description, status)
+VALUES (?, ?, ?, 'Đêm nhạc', 'music', '', 'published')
+""",
+                event,
+                organizer,
+                event.toString());
+        jdbc.update(
+                """
+INSERT INTO app.showtimes
+  (id, event_id, venue_id, starts_at, ends_at, sale_starts_at, sale_ends_at, queue_enabled)
+VALUES (?, ?, ?, now() + interval '1 day', now() + interval '25 hours',
+        now() - interval '1 day', now() + interval '1 hour', false)
+""",
+                showtime,
+                event,
+                venue);
+    }
+
+    @Test
+    void AC1_E3_E9_mockCheckoutIssuesVerifiableTicketsAndOneInlineEmailOnReplay(@TempDir Path temp)
+            throws Exception {
+        String type = ticket(100_000, 10);
+        UUID order = buyThroughMockCheckout(type, temp);
+        await(() -> assertThat(ticketCount(order)).isEqualTo(2));
+
+        UUID item =
+                jdbc.queryForObject(
+                        "SELECT id FROM app.order_items WHERE order_id = ?", UUID.class, order);
+        for (int attempt = 0; attempt < 3; attempt++) {
+            transaction.executeWithoutResult(
+                    tx ->
+                            events.publishEvent(
+                                    new OrderConfirmed(
+                                            order,
+                                            buyer,
+                                            showtime,
+                                            List.of(
+                                                    new ConfirmedItem(
+                                                            item,
+                                                            UUID.fromString(type),
+                                                            "Standard",
+                                                            2)))));
+        }
+        await(
+                () ->
+                        assertThat(
+                                        jdbc.queryForObject(
+                                                """
+SELECT count(*) FROM app.event_publication WHERE event_type LIKE '%$OrderConfirmed'
+  AND serialized_event LIKE ? AND completion_date IS NOT NULL
+""",
+                                                Long.class, "%" + order + "%"))
+                                .isEqualTo(4));
+        assertThat(ticketCount(order)).isEqualTo(2);
+
+        var upcoming = body(send(buyer, "GET", "/me/tickets?tab=upcoming", null, null), 200);
+        assertThat(upcoming).hasSize(2);
+        assertThat(upcoming.get(0).path("code").asText())
+                .isNotEqualTo(upcoming.get(1).path("code").asText());
+        for (JsonNode ticket : upcoming) {
+            assertThat(ticket.path("eventName").asText()).isEqualTo("Đêm nhạc");
+            String id = ticket.path("id").asText();
+            String qr = ticket.path("qrPayload").asText();
+            assertThat(body(send(buyer, "GET", "/me/tickets/" + id, null, null), 200))
+                    .isEqualTo(ticket);
+            problem(
+                    send(UUID.randomUUID(), "GET", "/me/tickets/" + id, null, null),
+                    404,
+                    "ticket_not_found");
+            var parts = qr.split("\\.");
+            var decode = Base64.getUrlDecoder();
+            var publicKey = AuthTestKeys.qrPublicKey();
+            var header = json.readTree(decode.decode(parts[0]));
+            assertThat(header.path("alg").asText()).isEqualTo("EdDSA");
+            assertThat(header.path("kid").asText())
+                    .isEqualTo(
+                            Base64.getUrlEncoder()
+                                    .withoutPadding()
+                                    .encodeToString(
+                                            MessageDigest.getInstance("SHA-256")
+                                                    .digest(publicKey.getEncoded())));
+            var claims = json.readTree(decode.decode(parts[1]));
+            Set<String> fields = new HashSet<>();
+            claims.fieldNames().forEachRemaining(fields::add);
+            assertThat(fields).containsExactlyInAnyOrder("tid", "sid", "v", "iat");
+            assertThat(claims.path("tid").asText()).isEqualTo(id);
+            assertThat(claims.path("sid").asText()).isEqualTo(showtime.toString());
+            assertThat(claims.path("v").asInt()).isEqualTo(1);
+            var verifier = Signature.getInstance("Ed25519");
+            verifier.initVerify(publicKey);
+            verifier.update((parts[0] + "." + parts[1]).getBytes(StandardCharsets.US_ASCII));
+            assertThat(verifier.verify(decode.decode(parts[2]))).isTrue();
+            char replacement = parts[1].charAt(0) == 'A' ? 'B' : 'A';
+            verifier.update(
+                    (parts[0] + "." + replacement + parts[1].substring(1))
+                            .getBytes(StandardCharsets.US_ASCII));
+            assertThat(verifier.verify(decode.decode(parts[2]))).isFalse();
+        }
+        assertThat(body(send(buyer, "GET", "/me/tickets?tab=past", null, null), 200)).isEmpty();
+        jdbc.update(
+                """
+                UPDATE app.showtimes SET starts_at = now() - interval '2 hours',
+                ends_at = now() - interval '1 hour', sale_ends_at = now() - interval '3 hours'
+                WHERE id = ?
+                """,
+                showtime);
+        assertThat(body(send(buyer, "GET", "/me/tickets?tab=past", null, null), 200)).hasSize(2);
+        assertThat(body(send(buyer, "GET", "/me/tickets?tab=upcoming", null, null), 200)).isEmpty();
+
+        await(
+                () ->
+                        assertThat(
+                                        jdbc.queryForObject(
+                                                "SELECT count(*) FROM app.sent_notifications WHERE"
+                                                        + " order_id = ?",
+                                                Long.class,
+                                                order))
+                                .isOne());
+        var inbox =
+                json.readTree(mailpit("/api/v1/search?query=to%3A" + email(buyer)))
+                        .path("messages");
+        assertThat(inbox).hasSize(1);
+        var message =
+                new MimeMessage(
+                        (Session) null,
+                        new ByteArrayInputStream(
+                                mailpit(
+                                        "/api/v1/message/"
+                                                + inbox.get(0).path("ID").asText()
+                                                + "/raw")));
+        assertThat(message.getMessageID()).isEqualTo("<tickets-" + order + "@vehub.local>");
+        assertThat(inlineQrParts(message, upcoming)).isEqualTo(2);
+    }
+
+    private UUID buyThroughMockCheckout(String type, Path temp) throws Exception {
+        var log = temp.resolve("mock-payment.log");
+        var mock =
+                new ProcessBuilder(
+                                ProcessHandle.current().info().command().orElseThrow(),
+                                "-jar",
+                                System.getProperty("ticketbox.mock-payment.jar"),
+                                "--server.port=0",
+                                "--MOCK_PAYMENT_SECRET=test-payment-secret",
+                                "--MOCK_PAYMENT_WEBHOOK_URL=http://127.0.0.1:"
+                                        + port
+                                        + "/api/v1/payments/mock/webhook")
+                        .redirectErrorStream(true)
+                        .redirectOutput(log.toFile())
+                        .start();
+        try {
+            var portPattern = Pattern.compile("Tomcat started on port ([0-9]+)");
+            await(() -> assertThat(portPattern.matcher(Files.readString(log)).find()).isTrue());
+            var serverPort = portPattern.matcher(Files.readString(log));
+            assertThat(serverPort.find()).isTrue();
+            String holdId = hold(buyer, type, 2).path("holdId").asText();
+            var created = body(create(buyer, holdId, key()), 201);
+            UUID order = UUID.fromString(created.path("orderId").asText());
+            var signed = URI.create(created.path("paymentUrl").asText());
+            var url =
+                    URI.create(
+                            "http://127.0.0.1:"
+                                    + serverPort.group(1)
+                                    + signed.getRawPath()
+                                    + "?"
+                                    + signed.getRawQuery());
+            var page =
+                    http.send(
+                            HttpRequest.newBuilder(url)
+                                    .timeout(Duration.ofSeconds(5))
+                                    .GET()
+                                    .build(),
+                            HttpResponse.BodyHandlers.ofString());
+            assertThat(page.statusCode()).isEqualTo(200);
+            assertThat(page.body()).contains("Cổng thanh toán thử nghiệm", "Thanh toán thành công");
+            var payment =
+                    http.send(
+                            HttpRequest.newBuilder(url)
+                                    .timeout(Duration.ofSeconds(15))
+                                    .header("Content-Type", "application/x-www-form-urlencoded")
+                                    .POST(HttpRequest.BodyPublishers.ofString("action=success"))
+                                    .build(),
+                            HttpResponse.BodyHandlers.discarding());
+            assertThat(payment.statusCode()).isEqualTo(303);
+            assertThat(payment.headers().firstValue("Location"))
+                    .contains("http://127.0.0.1:3000/me/tickets?paid=1&orderId=" + order);
+            return order;
+        } finally {
+            mock.destroy();
+            if (!mock.waitFor(5, TimeUnit.SECONDS)) {
+                mock.destroyForcibly();
+            }
+        }
+    }
+
+    @Test
+    void AC8_parallelOrdersIssueExactlyTheSoldQuantityForEveryTicketType() throws Exception {
+        List<String> types = List.of(ticket(100_000, 10), ticket(100_000, 10));
+        var paid = new ArrayList<Future<String>>();
+        try (var workers = Executors.newVirtualThreadPerTaskExecutor()) {
+            for (String type : types) {
+                for (int i = 0; i < 4; i++) {
+                    UUID customer = UUID.randomUUID();
+                    jdbc.update(
+                            "INSERT INTO app.users (id, email, role) VALUES (?, ?, 'buyer')",
+                            customer,
+                            email(customer));
+                    paid.add(
+                            workers.submit(
+                                    () -> {
+                                        String holdId =
+                                                hold(customer, type, 1).path("holdId").asText();
+                                        String order =
+                                                body(create(customer, holdId, key()), 201)
+                                                        .path("orderId")
+                                                        .asText();
+                                        deliver(order, "SUCCEEDED");
+                                        return order;
+                                    }));
+                }
+            }
+            for (var payment : paid) {
+                awaitConfirmation(payment.get(20, TimeUnit.SECONDS));
+            }
+        }
+        for (String type : types) {
+            await(
+                    () ->
+                            assertThat(
+                                            jdbc.queryForObject(
+                                                    "SELECT count(*) FROM app.tickets WHERE"
+                                                            + " ticket_type_id = ?",
+                                                    Integer.class,
+                                                    UUID.fromString(type)))
+                                    .isEqualTo(4));
+            assertThat(sold(type)).isEqualTo(4);
+        }
+    }
+
+    private int ticketCount(UUID order) {
+        return jdbc.queryForObject(
+                "SELECT count(*) FROM app.tickets WHERE order_id = ?", Integer.class, order);
+    }
+
+    private byte[] mailpit(String path) throws Exception {
+        var request =
+                HttpRequest.newBuilder(
+                                URI.create(
+                                        "http://"
+                                                + MAILPIT.getHost()
+                                                + ":"
+                                                + MAILPIT.getMappedPort(8025)
+                                                + path))
+                        .timeout(Duration.ofSeconds(5))
+                        .build();
+        var response = http.send(request, HttpResponse.BodyHandlers.ofByteArray());
+        assertThat(response.statusCode()).isEqualTo(200);
+        return response.body();
+    }
+
+    private static int inlineQrParts(Part part, JsonNode tickets) throws Exception {
+        if (part.isMimeType("multipart/*")) {
+            var multipart = (Multipart) part.getContent();
+            int count = 0;
+            for (int index = 0; index < multipart.getCount(); index++) {
+                count += inlineQrParts(multipart.getBodyPart(index), tickets);
+            }
+            return count;
+        }
+        if (part.isMimeType("image/png")) {
+            assertThat(part.getDisposition()).isEqualTo(Part.INLINE);
+            assertThat(ImageIO.read(part.getInputStream()).getWidth()).isEqualTo(256);
+            return 1;
+        }
+        if (part.isMimeType("text/html")) {
+            String html = HtmlUtils.htmlUnescape((String) part.getContent());
+            assertThat(html).contains("Đêm nhạc", "/me/tickets", "Standard");
+            for (JsonNode ticket : tickets) {
+                assertThat(html)
+                        .contains(ticket.path("code").asText())
+                        .doesNotContain(ticket.path("qrPayload").asText());
+            }
+        }
+        return 0;
+    }
+
+    private static String email(UUID user) {
+        return user + "@example.test";
+    }
 
     @Test
     void createsPendingOrderWithBuyerOnlyAccessAndHoldDeadline() throws Exception {
@@ -261,21 +593,6 @@ WHERE serialized_event LIKE ? AND completion_date IS NOT NULL
                 UUID.fromString(orderId));
     }
 
-    @TestConfiguration
-    static class EventConfig {
-        @Bean
-        ConfirmationListener confirmationListener() {
-            return new ConfirmationListener();
-        }
-    }
-
-    static class ConfirmationListener {
-        @ApplicationModuleListener
-        public void onConfirmed(OrderConfirmed event) {
-            // A durable subscriber lets the test count OrderConfirmed publications before M2.5.
-        }
-    }
-
     @Test
     void rejectsBadSignatureAndTimestampAndPersistsAmountMismatch() throws Exception {
         String holdId = hold(buyer, ticket(100_000, 10), 1).path("holdId").asText();
@@ -407,6 +724,7 @@ WHERE serialized_event LIKE ? AND completion_date IS NOT NULL
         awaitStatus(orderId, "refund_required");
         assertThat(sold(ticket)).isEqualTo(10);
         assertThat(publications(orderId, "OrderConfirmed")).isZero();
+        assertThat(ticketCount(UUID.fromString(orderId))).isZero();
         assertStockInvariant();
     }
 

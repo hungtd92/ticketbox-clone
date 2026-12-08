@@ -4,9 +4,11 @@ import java.time.Instant;
 import org.jobrunr.jobs.annotations.Recurring;
 import org.springframework.modulith.events.IncompleteEventPublications;
 import org.springframework.stereotype.Component;
+import vn.ticketbox.ordering.OrderEvents.OrderConfirmed;
 import vn.ticketbox.ordering.OrderEvents.OrderPaid;
 import vn.ticketbox.ordering.PaymentEvents.PaymentFailed;
 import vn.ticketbox.ordering.PaymentEvents.PaymentSucceeded;
+import vn.ticketbox.ticketing.TicketsIssued;
 
 @Component
 public class PaymentPublicationRecovery {
@@ -24,6 +26,8 @@ public class PaymentPublicationRecovery {
                         publication.getPublicationDate().isBefore(cutoff)
                                 && (publication.getEvent() instanceof PaymentSucceeded
                                         || publication.getEvent() instanceof PaymentFailed
-                                        || publication.getEvent() instanceof OrderPaid));
+                                        || publication.getEvent() instanceof OrderPaid
+                                        || publication.getEvent() instanceof OrderConfirmed
+                                        || publication.getEvent() instanceof TicketsIssued));
     }
 }
