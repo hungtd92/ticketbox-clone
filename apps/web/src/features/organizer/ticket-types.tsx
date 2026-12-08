@@ -64,7 +64,7 @@ export function TicketTypes({ showtime, status }: { showtime: Showtime; status: 
 
   const item = editing?.item;
   return (
-    <section className="grid gap-3 rounded-card border border-border p-4">
+    <section className="grid gap-3 rounded-lg border border-border p-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h3 className="font-semibold">Hạng vé</h3>
         {draft && <Button variant="secondary" disabled={busy} onClick={() => edit()}>+ Thêm hạng vé</Button>}
@@ -75,7 +75,7 @@ export function TicketTypes({ showtime, status }: { showtime: Showtime; status: 
         : list.isError ? <p role="alert" className="text-danger">{list.error.message}</p>
         : list.data.length === 0 ? <p className="text-muted">Chưa có hạng vé.</p>
         : <div className="overflow-x-auto">
-          <table className="w-full text-left text-ui">
+          <table className="w-full text-left text-body-md">
             <thead className="text-muted"><tr>
               {["Tên", "Giá", "Tổng", "Đã bán", "Đang giữ", "Giờ bán", "Tối đa mỗi đơn", "Thao tác"].map((text) =>
                 <th key={text} scope="col" className="whitespace-nowrap p-2">{text}</th>)}
@@ -98,7 +98,7 @@ export function TicketTypes({ showtime, status }: { showtime: Showtime; status: 
             </tr>)}</tbody>
           </table>
         </div>}
-      {editing && (draft || published) && <form key={editing.requestId} onSubmit={submit} className="grid gap-3 rounded-control border border-border p-3">
+      {editing && (draft || published) && <form key={editing.requestId} onSubmit={submit} className="grid gap-3 rounded-md border border-border p-3">
         <div className="grid gap-3 sm:grid-cols-2">
           <Field name="name" label="Tên hạng" defaultValue={item?.name} required disabled={published} />
           <Field name="description" label="Mô tả" defaultValue={item?.description} disabled={published} />

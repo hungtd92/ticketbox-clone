@@ -114,7 +114,7 @@ export function ShowtimePicker({ event, children }: { event: EventDetailData; ch
                     type="button"
                     key={showtime.id}
                     aria-pressed={active}
-                    className={`min-h-target rounded-control border-2 px-3 py-2 text-left text-ui font-semibold ${active ? "border-primary bg-primary-soft" : "border-border-strong"}`}
+                    className={`min-h-target rounded-md border-2 px-3 py-2 text-left text-body-md font-semibold ${active ? "border-primary bg-primary-soft" : "border-border-strong"}`}
                     disabled={buy.isPending}
                     onClick={() => {
                       setSelectedId(showtime.id);
@@ -127,7 +127,7 @@ export function ShowtimePicker({ event, children }: { event: EventDetailData; ch
                 );
               })}
             </div>
-            <p aria-live="polite" className="rounded-control bg-warning-soft p-3 text-ui text-warning-ink">
+            <p aria-live="polite" className="rounded-md bg-warning-soft p-3 text-body-md text-warning-ink">
               Suất này {selected.saleStatus === "sale_ended" ? "đã đóng bán. Đã mở bán lúc " : "mở bán lúc "}
               {eventTime(selected.saleStartsAt)}{selected.queueEnabled ? " và có phòng chờ." : "."}
               {tickets.length > 0 && ` Tối đa ${maxPerOrder} vé mỗi đơn.`}
@@ -139,8 +139,8 @@ export function ShowtimePicker({ event, children }: { event: EventDetailData; ch
         {selected && inventory.isPending ? <p role="status">Đang tải hạng vé…</p>
           : inventory.isError ? <p role="alert" className="text-danger">{inventory.error.message}</p>
           : tickets.length === 0 ? <p className="text-muted">Chưa có hạng vé.</p>
-          : <div className="overflow-x-auto rounded-control border border-border">
-            <table className="w-full text-left text-ui">
+          : <div className="overflow-x-auto rounded-md border border-border">
+            <table className="w-full text-left text-body-md">
               <thead className="border-b border-border text-muted"><tr>
                 <th scope="col" className="p-3">Tên hạng</th><th scope="col" className="p-3">Giá</th>
                 <th scope="col" className="p-3">Trạng thái</th>
@@ -156,7 +156,7 @@ export function ShowtimePicker({ event, children }: { event: EventDetailData; ch
                       {ticket.description && <p className="font-normal text-muted">{ticket.description}</p>}
                     </th>
                     <td className="whitespace-nowrap p-3 font-semibold">{ticketPrice(ticket.price)}</td>
-                    <td className="whitespace-nowrap p-3"><Badge variant={soldOut ? "danger" : almostGone ? "warning" : "success"}>
+                    <td className="whitespace-nowrap p-3"><Badge variant={soldOut ? "error" : almostGone ? "warning" : "success"}>
                       {soldOut ? "Hết vé" : almostGone ? "Sắp hết" : "Còn vé"}
                     </Badge></td>
                     <td className="p-3"><QuantityStepper
@@ -178,7 +178,7 @@ export function ShowtimePicker({ event, children }: { event: EventDetailData; ch
         <p className="whitespace-pre-wrap text-ink-2">{event.description}</p>
         <h2 className="text-lg font-bold">Địa điểm</h2>
         {venue ? (
-          <div className="space-y-1 rounded-control bg-bg p-4 text-ink-2">
+          <div className="space-y-1 rounded-md bg-bg p-4 text-ink-2">
             <p className="font-semibold">{venue.name}</p>
             <p>{venue.address}, {venue.city}</p>
           </div>
@@ -187,7 +187,7 @@ export function ShowtimePicker({ event, children }: { event: EventDetailData; ch
       </div>
       <Card className="space-y-4 p-5 lg:sticky lg:top-6">
         <h2 className="text-lg font-bold">Đơn của bạn</h2>
-        {items.map((item) => <div key={item.ticketTypeId} className="flex justify-between gap-2 text-ui">
+        {items.map((item) => <div key={item.ticketTypeId} className="flex justify-between gap-2 text-body-md">
           <span>{item.qty} × {item.name}</span><span>{ticketPrice(item.qty * item.price)}</span>
         </div>)}
         <p className="flex justify-between gap-2 border-t border-border pt-3 font-semibold">
@@ -195,9 +195,9 @@ export function ShowtimePicker({ event, children }: { event: EventDetailData; ch
         </p>
         {problem && !problem.holdId && <p role="alert" className="text-danger">{problem.message}</p>}
         <Button className="w-full" disabled={!count || session.isPending || buy.isPending || buy.isSuccess} onClick={purchase}>Mua vé</Button>
-        <p className="text-caption text-muted">Vé được giữ 10 phút sau khi chọn.</p>
+        <p className="text-body-sm text-muted">Vé được giữ 10 phút sau khi chọn.</p>
       </Card>
-      <dialog ref={dialog} aria-labelledby="active-hold-title" className="max-w-sm rounded-control bg-surface p-5 text-ink backdrop:bg-ink/50">
+      <dialog ref={dialog} aria-labelledby="active-hold-title" className="max-w-sm rounded-md bg-surface p-5 text-ink backdrop:bg-ink/50">
         <h2 id="active-hold-title" className="text-lg font-bold">Bạn đang giữ vé cho suất này</h2>
         <div className="mt-4 flex flex-wrap gap-2">
           <Button disabled={release.isPending} onClick={() => router.push(`/checkout/${problem?.holdId}`)}>Tiếp tục đơn đang giữ</Button>

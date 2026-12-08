@@ -54,8 +54,8 @@ export function StatsKpis({ kpis }: { kpis: Stats["kpis"] }) {
   </div>;
 }
 
-const tableStyle = "w-full min-w-max text-left text-ui tabular-nums [&_td]:p-3 [&_th]:p-3 [&_tr]:border-b [&_tr]:border-border [&_tbody_tr:last-child]:border-b-0";
-const headingStyle = "text-caption uppercase text-muted";
+const tableStyle = "w-full min-w-max text-left text-body-md tabular-nums [&_td]:p-3 [&_th]:p-3 [&_tr]:border-b [&_tr]:border-border [&_tbody_tr:last-child]:border-b-0";
+const headingStyle = "text-body-sm uppercase text-muted";
 
 export function TierTable({ tiers, locked }: { tiers: Stats["tiers"]; locked: boolean }) {
   return <Card id="ticket-tiers" className="space-y-3 p-4 md:p-5">
@@ -127,15 +127,15 @@ export function ShowtimeDashboard({ id }: { id?: string }) {
     <header className="flex flex-wrap items-end justify-between gap-4">
       <div>
         <h1 className="text-2xl font-bold">{overview?.showtime.eventTitle ?? "Dashboard suất diễn"}</h1>
-        {overview && <p className="text-ui text-muted">Trạng thái{" "}
+        {overview && <p className="text-body-md text-muted">Trạng thái{" "}
           <strong className={overview.showtime.saleStatus === "on_sale" ? "text-success" : "text-ink"}>
             {saleStatus[overview.showtime.saleStatus]}
           </strong>
         </p>}
       </div>
       <div className="flex flex-wrap items-end gap-2">
-        <label className="grid max-w-full gap-1 text-label text-muted">Suất diễn
-          <select className="min-h-target max-w-full rounded-control border border-border-strong bg-surface px-3 text-ui text-ink"
+        <label className="grid max-w-full gap-1 text-label-sm text-muted">Suất diễn
+          <select className="min-h-target max-w-full rounded-md border border-border-strong bg-surface px-3 text-body-md text-ink"
             value={id ?? ""} disabled={options.isPending || options.isError || !groups.length}
             onChange={event => router.push(`/org/showtimes/${event.target.value}/stats${window.location.hash}`)}>
             <option value="" disabled>Chọn suất diễn</option>

@@ -16,7 +16,7 @@ export function Tabs<Value extends string>({ label, options, value, onChange, ch
   const tabId = (option: Value) => `${id}-${option}`;
   return (
     <div className="contents">
-      <div role="tablist" aria-label={label} className="inline-flex w-fit gap-1 rounded-button bg-border p-1">
+      <div role="tablist" aria-label={label} className="inline-flex w-fit gap-1 rounded-md bg-border p-1">
         {options.map((option, index) => (
           <button
             key={option.value}
@@ -35,7 +35,7 @@ export function Tabs<Value extends string>({ label, options, value, onChange, ch
               onChange(next);
               document.getElementById(tabId(next))?.focus();
             }}
-            className={`min-h-target rounded-control px-4 text-ui ${value === option.value ? "bg-surface font-semibold text-ink" : "text-muted"}`}
+            className={`min-h-target min-w-target rounded-md focus-visible:outline-primary px-4 text-body-md ${value === option.value ? "bg-surface font-semibold text-ink" : "text-muted"}`}
           >{option.label}</button>
         ))}
       </div>

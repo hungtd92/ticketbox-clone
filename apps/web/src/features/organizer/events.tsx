@@ -17,7 +17,7 @@ const eventLabels = { draft: "Nháp", review: "Chờ duyệt", published: "Đã 
 const categories = ["Nhạc sống", "Kịch nói", "Hội thảo", "Thể thao", "Khác"];
 
 function EventStatus({ status }: { status: Event["status"] }) {
-  return <Badge variant={status === "published" ? "success" : status === "review" ? "warning" : "info"}>
+  return <Badge variant={status === "published" ? "success" : status === "review" ? "warning" : "status"}>
     {eventLabels[status]}
   </Badge>;
 }
@@ -26,7 +26,7 @@ function Cover({ event }: { event: Event }) {
   return event.coverUrl ? (
     // The storage endpoint is configured by the backend.
     // eslint-disable-next-line @next/next/no-img-element
-    <img src={event.coverUrl} alt={`Ảnh bìa ${event.title}`} className="aspect-video w-full rounded-control object-cover" />
+    <img src={event.coverUrl} alt={`Ảnh bìa ${event.title}`} className="aspect-video w-full rounded-md object-cover" />
   ) : <ImagePlaceholder />;
 }
 
@@ -64,7 +64,7 @@ export function EventsPage() {
   return (
     <div className="grid gap-5">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <h1 className="text-section font-bold">Sự kiện của tôi</h1>
+        <h1 className="text-headline-md font-bold">Sự kiện của tôi</h1>
         {profile.data?.status === "approved" && <Button asChild><Link href="/org/events/new">+ Tạo sự kiện</Link></Button>}
       </div>
       {profile.isError && <p role="alert">{profile.error.message}</p>}
@@ -77,11 +77,11 @@ export function EventsPage() {
         : events.data.length === 0 ? <p>Chưa có sự kiện.</p>
         : <ul className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
           {events.data.map((event) => <li key={event.id}>
-            <Link href={`/org/events/${event.id}`} className="block rounded-card focus-visible:outline-primary">
+            <Link href={`/org/events/${event.id}`} className="block rounded-lg focus-visible:outline-primary">
               <Card className="grid gap-3 p-3">
                 <Cover event={event} />
                 <h2 className="break-words font-semibold">{event.title}</h2>
-                <p>{event.reviewNote ? <Badge variant="danger">Bị từ chối</Badge> : <EventStatus status={event.status} />}</p>
+                <p>{event.reviewNote ? <Badge variant="error">Bị từ chối</Badge> : <EventStatus status={event.status} />}</p>
               </Card>
             </Link>
           </li>)}
@@ -105,7 +105,7 @@ export function NewEventPage() {
 
   return (
     <div className="grid max-w-2xl gap-4">
-      <h1 className="text-section font-bold">Tạo sự kiện</h1>
+      <h1 className="text-headline-md font-bold">Tạo sự kiện</h1>
       <Card className="p-5">
         {profile.isPending ? <p role="status">Đang tải hồ sơ…</p>
           : profile.isError ? <p role="alert">{profile.error.message}</p>
@@ -146,8 +146,8 @@ export function EventPage({ id }: { id: string }) {
     <div className="grid max-w-4xl gap-5">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h1 className="break-words text-section font-bold">{event.title}</h1>
-          {event.reviewNote ? <Badge variant="danger">Bị từ chối · Nháp</Badge> : <EventStatus status={event.status} />}
+          <h1 className="break-words text-headline-md font-bold">{event.title}</h1>
+          {event.reviewNote ? <Badge variant="error">Bị từ chối · Nháp</Badge> : <EventStatus status={event.status} />}
         </div>
         {editable && <div className="flex flex-wrap gap-2">
           <Button variant="danger-outline" disabled={busy} onClick={() => {

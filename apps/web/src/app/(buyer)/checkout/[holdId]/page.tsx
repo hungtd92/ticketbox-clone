@@ -116,23 +116,23 @@ export default function CheckoutPage({ params }: { params: Promise<{ holdId: str
                 <Field label="Số điện thoại" value={profile.data.phone ?? ""} readOnly />
               </div>
               <Field label="Email nhận vé" value={profile.data.email} readOnly />
-              <p className="text-ui text-muted">Vé gửi tới email tài khoản</p>
+              <p className="text-body-md text-muted">Vé gửi tới email tài khoản</p>
             </>}
         </Card>
         <Card className="space-y-3 p-5">
           <h2 className="text-lg font-bold">Phương thức thanh toán</h2>
-          <label className="flex items-center gap-3 rounded-control border-2 border-primary bg-primary-soft p-4 font-semibold">
+          <label className="flex items-center gap-3 rounded-md border-2 border-primary bg-primary-soft p-4 font-semibold">
             <input type="radio" name="payment" defaultChecked /> Cổng thanh toán thử nghiệm
           </label>
-          <label className="flex items-center gap-3 rounded-control border border-border p-4 text-muted">
+          <label className="flex items-center gap-3 rounded-md border border-border p-4 text-muted">
             <input type="radio" name="payment" disabled /> VNPay (sandbox) <Badge>V2</Badge>
           </label>
         </Card>
       </div>
       <Card className="min-w-0 space-y-4 p-5">
         <h2 className="text-lg font-bold">Tóm tắt đơn</h2>
-        {event.data && <div className="flex gap-3 border-b border-border pb-4 text-ui">
-          <EventCover url={event.data.coverUrl} className="h-16 w-16 shrink-0 rounded-control" />
+        {event.data && <div className="flex gap-3 border-b border-border pb-4 text-body-md">
+          <EventCover url={event.data.coverUrl} className="h-16 w-16 shrink-0 rounded-md" />
           <div>
             <p className="font-semibold">{event.data.title}</p>
             {showtime && <><p>{eventTime(showtime.startsAt)}</p><p>{showtime.venue.name}</p></>}
@@ -140,7 +140,7 @@ export default function CheckoutPage({ params }: { params: Promise<{ holdId: str
         </div>}
         {event.isPending && <p role="status">Đang tải sự kiện…</p>}
         {event.isError && <p role="alert">{event.error.message} <button type="button" className="underline" onClick={() => event.refetch()}>Thử lại</button></p>}
-        {detail.items.map((item) => <p key={item.ticketTypeId} className="flex justify-between gap-2 text-ui">
+        {detail.items.map((item) => <p key={item.ticketTypeId} className="flex justify-between gap-2 text-body-md">
           <span>{item.qty} × {item.name}</span><span>{ticketPrice(item.qty * item.unitPrice)}</span>
         </p>)}
         <p className="flex justify-between gap-2 border-t border-border pt-3 font-bold"><span>Tổng thanh toán</span><span>{ticketPrice(total)}</span></p>

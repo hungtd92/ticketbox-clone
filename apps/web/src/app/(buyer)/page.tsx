@@ -24,7 +24,7 @@ async function FeaturedEvent() {
       <div className="flex flex-col items-start justify-center gap-4 p-6 md:p-12">
         <SaleBadge event={event} />
         <h1 className="text-3xl font-bold">{event.title}</h1>
-        <p className="text-ui text-muted">
+        <p className="text-body-md text-muted">
           {[location, event.nextShowtimeAt && eventTime(event.nextShowtimeAt)].filter(Boolean).join(" · ")}
         </p>
         <EventPrice minPrice={event.minPrice} />

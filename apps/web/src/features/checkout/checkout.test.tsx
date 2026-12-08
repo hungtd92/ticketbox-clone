@@ -26,10 +26,10 @@ test("F2 countdown uses the server offset, changes colour and stops at zero", ()
   const start = Date.parse("2026-12-08T00:00:10Z");
   const { rerender, container } = render(<CountdownBanner seconds={remainingSeconds(expires, -10_000, start)} />);
   expect(screen.getByRole("timer").textContent).toBe("01:00");
-  expect(container.firstElementChild?.classList.contains("bg-warning-soft")).toBe(true);
+  expect(container.firstElementChild?.classList.contains("bg-warning-container")).toBe(true);
   rerender(<CountdownBanner seconds={remainingSeconds(expires, -10_000, start + 1_000)} />);
   expect(screen.getByRole("timer").textContent).toBe("00:59");
-  expect(container.firstElementChild?.classList.contains("bg-danger-soft")).toBe(true);
+  expect(container.firstElementChild?.classList.contains("bg-error-container")).toBe(true);
   rerender(<CountdownBanner seconds={remainingSeconds(expires, -10_000, start + 65_000)} />);
   expect(screen.getByRole("timer").textContent).toBe("00:00");
   expect(screen.getByText("Thời gian giữ vé đã hết.")).toBeTruthy();

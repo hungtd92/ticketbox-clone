@@ -33,9 +33,9 @@ export function Field({
     "aria-describedby": error ? [describedBy, errorId].filter(Boolean).join(" ") : describedBy,
     "aria-invalid": error ? true : invalid,
     className: mergeClasses(
-      "min-h-target min-w-0 w-full rounded-control border border-border-strong bg-surface px-inset text-body text-ink placeholder:text-muted focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary",
+      "min-h-target min-w-0 w-full rounded-md border border-border-strong bg-surface px-4 text-title-md text-ink placeholder:text-muted focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary",
       leadingIcon && "pl-11",
-      error && "border-danger",
+      error && "border-error",
       className,
     ),
   };
@@ -44,12 +44,12 @@ export function Field({
 
   return (
     <div className="flex min-w-0 flex-col gap-1">
-      <label htmlFor={controlId} className={hideLabel ? "sr-only" : "text-label font-medium text-muted"}>
+      <label htmlFor={controlId} className={hideLabel ? "sr-only" : "text-label-sm font-medium text-muted"}>
         {label}
       </label>
       <div className="relative flex">
         {leadingIcon && (
-          <span aria-hidden="true" className="pointer-events-none absolute inset-y-0 left-inset flex items-center text-muted">
+          <span aria-hidden="true" className="pointer-events-none absolute inset-y-0 left-4 flex items-center text-muted">
             {leadingIcon}
           </span>
         )}
@@ -61,7 +61,7 @@ export function Field({
           <input {...(props as ComponentProps<"input">)} {...attributes} />
         )}
       </div>
-      {error && <p id={errorId} className="text-caption text-danger">{error}</p>}
+      {error && <p id={errorId} className="text-body-sm text-error">{error}</p>}
     </div>
   );
 }

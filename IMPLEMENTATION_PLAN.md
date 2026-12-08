@@ -158,11 +158,11 @@
 > Màn chưa làm dựng thẳng theo bản mới ở milestone của nó: Phòng chờ (03) ở M4.1, PWA check-in (08) ở M3.2.
 > Mỗi milestone: giữ nguyên tên truy cập (role, label, text nút) mà Playwright F1/F2 đang dùng; nếu buộc phải đổi thì sửa test trong cùng milestone. `task e2e` phải pass.
 
-### [ ] M2.8 Token, font, icon, component nền và công cụ chụp màn hình
-- [ ] `packages/config`: thay bảng màu, chữ, bo góc, bóng đổ theo UI_SPEC mục 1. Giữ tên token ngữ nghĩa (`primary`, `ink`, `muted`, `border`…) để các màn cũ tự đổi màu, không còn token của bảng cũ.
-- [ ] Font Be Vietnam Pro + Source Code Pro qua `next/font/google`; Material Symbols Outlined tự host (gói npm ghim phiên bản), không tải CDN lúc chạy.
-- [ ] `packages/ui`: cập nhật Button, Badge, Card, Field; thêm hoặc cập nhật Chip, QuantityStepper, Tabs, Stat, ProgressBar, CountdownBanner, ImagePlaceholder theo UI_SPEC mục 2. Vitest cho biến thể, trạng thái tắt và thuộc tính a11y.
-- [ ] Công cụ chụp màn hình `e2e/visual/` (Playwright, chỉ chụp, không so ảnh): đăng nhập bằng tài khoản seed, chụp các route đã có ở 1280px và 375px vào `test-results/screens/<route>-<width>.png`; `task e2e:screens`.
+### [x] M2.8 Token, font, icon, component nền và công cụ chụp màn hình
+- [x] `packages/config`: thay bảng màu, chữ, bo góc, bóng đổ theo UI_SPEC mục 1. Giữ tên token ngữ nghĩa (`primary`, `ink`, `muted`, `border`…) để các màn cũ tự đổi màu, không còn token của bảng cũ.
+- [x] Font Be Vietnam Pro + Source Code Pro qua `next/font/google`; Material Symbols Outlined tự host (gói npm ghim phiên bản), không tải CDN lúc chạy.
+- [x] `packages/ui`: cập nhật Button, Badge, Card, Field; thêm hoặc cập nhật Chip, QuantityStepper, Tabs, Stat, ProgressBar, CountdownBanner, ImagePlaceholder theo UI_SPEC mục 2. Vitest cho biến thể, trạng thái tắt và thuộc tính a11y.
+- [x] Công cụ chụp màn hình `e2e/visual/` (Playwright, chỉ chụp, không so ảnh): đăng nhập bằng tài khoản seed, chụp các route đã có ở 1280px và 375px vào `test-results/screens/<route>-<width>.png`; `task e2e:screens`.
 - **Kiểm tra:** `task lint:fe`, `task test:fe` pass; không có mã hex ngoài `packages/config`; `task e2e` (F1, F2) pass; `task e2e:screens` ra ảnh cho mọi route hiện có.
 
 ### [ ] M2.9 Khung buyer, trang chủ và tìm kiếm
@@ -252,7 +252,13 @@ Thứ tự: Queue → Inventory → Check-in. Mỗi core lặp lại các bướ
 
 _(Agent ghi vào đây khi gặp điểm không rõ hoặc cần vượt phạm vi. Mỗi dòng: ngày · milestone · câu hỏi.)_
 
+- 2026-12-08 · M2.8 · `task lint` bị chặn bởi lỗi thụt dòng có sẵn tại `backend/app/src/integrationTest/java/vn/ticketbox/OrderingIT.java:214`. Ai sẽ xử lý thay đổi định dạng backend ngoài phạm vi CR-002?
+
 ## Nhật ký
+
+- 2026-12-09 · M2.8 · task lint pass sau khi áp Spotless cho OrderingIT (commit riêng).
+
+- 2026-12-09 · M2.8 · `task lint:fe`, `task test:fe` (56 test), Buf lint, `task test:unit` và kiểm tra hex pass. `task gen` chạy xong, không tạo diff contract. `task deps`, `task infra:up`, `task seed`, `task dev`, `task smoke` và `task e2e` (F1/F2) đã kiểm tra. `task e2e:screens` pass 3/3, chụp 16 ảnh trong `test-results/screens/`. Ảnh Admin dùng trạng thái hàng đợi trống của DB local. Đã khởi động lại dev với 4 worker JobRunr sau khi cạn pool JDBC và xác nhận smoke pass. M2.8 giữ `[~]` vì lỗi Spotless đã ghi ở Câu hỏi mở.
 
 - 2026-12-08 · CR-002 · Cập nhật tài liệu, không đổi code. Bộ thiết kế mới (UI_SPEC bản CR-002, ảnh `docs/design/screens/01–08`). Thêm Phase 2b (M2.8–M2.11) trước Phase 3. M3.2 và M4.1 dựng thẳng theo bản mới.
 

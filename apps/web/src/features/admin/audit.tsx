@@ -20,11 +20,11 @@ export function AuditPage() {
 
   return (
     <div className="grid gap-4">
-      <h1 className="text-section font-bold">Audit log</h1>
+      <h1 className="text-headline-md font-bold">Audit log</h1>
       {audit.isPending && <p role="status">Đang tải nhật ký…</p>}
       {audit.isError && <p role="alert">{audit.error.message}</p>}
       {audit.data && <Card className="overflow-x-auto">
-        <table className="w-full text-left text-ui">
+        <table className="w-full text-left text-body-md">
           <thead className="bg-bg">
             <tr>{headings.map((heading) => <th key={heading} scope="col" className="p-3">{heading}</th>)}</tr>
           </thead>

@@ -42,7 +42,7 @@ export function SearchResults({ term, filters, page }: { term: string; filters: 
     <div className="space-y-5">
       {items.length ? (
         <>
-          <p className="text-ui text-muted" role="status">{total.toLocaleString("vi-VN")} sự kiện</p>
+          <p className="text-body-md text-muted" role="status">{total.toLocaleString("vi-VN")} sự kiện</p>
           <div className="grid grid-cols-[repeat(auto-fill,minmax(min(260px,100%),1fr))] gap-5">
             {items.map((event) => <EventCard key={event.slug} event={event} />)}
           </div>
@@ -55,7 +55,7 @@ export function SearchResults({ term, filters, page }: { term: string; filters: 
               <Link href={searchHref(term, filters, page > pageCount ? Math.max(1, pageCount) : page - 1)}>Trang trước</Link>
             </Button>
           )}
-          {page <= pageCount && <span className="text-ui text-muted">Trang {page} / {pageCount}</span>}
+          {page <= pageCount && <span className="text-body-md text-muted">Trang {page} / {pageCount}</span>}
           {page < pageCount && (
             <Button asChild variant="secondary">
               <Link href={searchHref(term, filters, page + 1)}>Trang sau</Link>

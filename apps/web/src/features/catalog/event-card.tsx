@@ -6,14 +6,14 @@ import { eventTime, ticketPrice, type EventCardData } from "./model";
 
 export function EventCover({ url, className }: { url: string | null; className: string }) {
   return (
-    <div className={`relative overflow-hidden bg-hero [&>div]:h-full [&>div]:rounded-none ${className}`}>
+    <div className={`relative overflow-hidden bg-surface-container-low [&>div]:h-full [&>div]:rounded-none ${className}`}>
       {url ? <Image src={url} alt="" fill unoptimized className="object-cover" /> : <ImagePlaceholder />}
     </div>
   );
 }
 
 export function SaleBadge({ event }: { event: EventCardData }) {
-  if (event.soldOut) return <Badge variant="danger">Hết vé</Badge>;
+  if (event.soldOut) return <Badge variant="error">Hết vé</Badge>;
   switch (event.saleStatus) {
     case "upcoming_sale":
       return <Badge variant="warning">Mở bán {event.saleStartsAt ? eventTime(event.saleStartsAt) : "sắp tới"}</Badge>;
@@ -26,20 +26,20 @@ export function SaleBadge({ event }: { event: EventCardData }) {
 
 export function EventPrice({ minPrice }: { minPrice?: number | null }) {
   if (minPrice == null) return null;
-  return <p className="text-ui">{minPrice > 0 && "Từ "}<strong>{ticketPrice(minPrice)}</strong></p>;
+  return <p className="text-body-md">{minPrice > 0 && "Từ "}<strong>{ticketPrice(minPrice)}</strong></p>;
 }
 
 export function EventCard({ event }: { event: EventCardData }) {
   return (
     <Link
       href={`/events/${encodeURIComponent(event.slug)}`}
-      className="block overflow-hidden rounded-card border border-border bg-surface focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary"
+      className="block overflow-hidden rounded-lg border border-border bg-surface focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary"
     >
       <EventCover url={event.coverUrl} className="h-[150px]" />
       <div className="space-y-2 p-4">
-        <p className="text-caption font-semibold uppercase text-primary-ink">{event.category}</p>
+        <p className="text-body-sm font-semibold uppercase text-primary-ink">{event.category}</p>
         <h3 className="text-base font-bold">{event.title}</h3>
-        <p className="text-ui text-muted">
+        <p className="text-body-md text-muted">
           {event.nextShowtimeAt ? eventTime(event.nextShowtimeAt) : "Chưa có suất sắp diễn ra"}
           {event.city && ` · ${event.city}`}
         </p>
@@ -56,8 +56,8 @@ export function EventResultsState({ state }: { state: "empty" | "error" | "loadi
   return (
     <div role="status" aria-label="Đang tải sự kiện" className="grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
       {Array.from({ length: 4 }, (_, index) => (
-        <div key={index} aria-hidden className="h-60 rounded-card border border-border bg-surface">
-          <div className="h-[150px] rounded-t-card bg-border" />
+        <div key={index} aria-hidden className="h-60 rounded-lg border border-border bg-surface">
+          <div className="h-[150px] rounded-t-lg bg-border" />
         </div>
       ))}
     </div>

@@ -18,7 +18,7 @@ export default function HomePage() {
       ? "Backend không khả dụng"
       : "Backend đang hoạt động";
 
-  const variant = health.isPending ? "info" : health.isError ? "danger" : "success";
+  const variant = health.isPending ? "status" : health.isError ? "error" : "success";
 
   return (
     <Card className="w-fit p-4">
