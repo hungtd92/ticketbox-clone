@@ -7,7 +7,7 @@
 
 1. Đọc `IMPLEMENTATION_PLAN.md`, xác định **milestone đang làm** (`[~]`, hoặc `[ ]` đầu tiên).
 2. Đọc phần liên quan trong `SPEC.md` (chức năng, edge case, acceptance criteria) và `ARCHITECTURE.md`. Trước khi tạo file mới, tra vị trí đúng trong `CODEBASE.md`.
-   Milestone có giao diện: đọc thêm `docs/design/UI_SPEC.md` (token, component, đặc tả màn) và xem ảnh trong `docs/design/screens/`.
+   Milestone có giao diện: đọc thêm `docs/design/UI_SPEC.md` (token, component, đặc tả màn), xem ảnh trong `docs/design/screens/`, và tham khảo `docs/design/stitch/DESIGN.md` (giá trị chi tiết: cỡ chữ, line-height, bóng đổ). Mâu thuẫn thì theo thứ tự `SPEC.md` > `UI_SPEC.md` > `DESIGN.md` > ảnh.
 3. Chỉ làm đúng phạm vi milestone đó. **Không** làm trước milestone sau, **không** thêm tính năng ngoài `SPEC.md`.
 4. Gặp điều không rõ, mâu thuẫn giữa các tài liệu, hoặc cần vượt phạm vi → dừng lại, ghi vào "Câu hỏi mở" trong `IMPLEMENTATION_PLAN.md`, báo cho người dùng.
 
@@ -37,6 +37,7 @@ task dev                # infra:up + backend + web
 task seed               # seed dữ liệu mẫu (cần Postgres)
 task load               # chạy k6 (Phase 4)
 task e2e                # Playwright luồng mua vé trên môi trường dev (M2.6)
+task e2e:screens        # Playwright chụp màn hình các route ở 1280px và 375px vào test-results/screens/ (M2.8)
 pnpm exec playwright install   # tải trình duyệt cho E2E, một lần (M2.6)
 ```
 
@@ -88,7 +89,7 @@ Dự án chạy Codex ở chế độ `--sandbox workspace-write --ask-for-appro
 - Không log email/số điện thoại đầy đủ, token, OTP, khoá bí mật.
 - Secrets chỉ qua biến môi trường; cập nhật `.env.example` khi thêm biến mới.
 - FE: TypeScript strict, gọi API **chỉ** qua `packages/api-client`, server state dùng TanStack Query.
-- UI theo `docs/design/UI_SPEC.md`: màu, chữ, khoảng cách chỉ lấy từ design tokens trong `packages/config` (không viết mã màu hex trong component); component dùng chung đặt trong `packages/ui`. File trong `docs/design/source/` là mockup tham chiếu, **không** chép runtime của nó (`<x-dc>`, `support.js`, `{{...}}`) vào code.
+- UI theo `docs/design/UI_SPEC.md`: màu, chữ, khoảng cách chỉ lấy từ design tokens trong `packages/config` (không viết mã màu hex trong component); component dùng chung đặt trong `packages/ui`. File trong `docs/design/stitch/` (`DESIGN.md`, `tailwind.config.js`, `components/*.html`) là bản xuất tham chiếu, **không** chép nguyên file cấu hình hay HTML của nó vào code; icon dùng Material Symbols tự host, không tải từ CDN.
 
 ## 4. Quy tắc test
 
