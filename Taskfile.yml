@@ -130,6 +130,11 @@ tasks:
     cmds:
       - '{{.PNPM}} exec playwright test --config=e2e/playwright.config.ts'
 
+  e2e:screens:
+    desc: Chụp toàn trang ở 1280×800 và 375×812, lưu trong test-results/screens/
+    cmds:
+      - '{{.PNPM}} exec playwright test --config=e2e/visual/playwright.config.ts'
+
   test:integration:
     desc: Chạy integration test backend với Testcontainers
     cmds:

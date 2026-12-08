@@ -80,10 +80,10 @@ export default function LoginPage() {
   return (
     <main className="mx-auto w-full max-w-md px-6 py-12">
       <Card className="p-6">
-        <Link href="/" className="inline-flex min-h-target items-center text-logo font-bold text-ink">
+        <Link href="/" className="inline-flex min-h-target items-center text-headline-md font-bold text-ink">
           Vé<span className="text-primary">Hub</span>
         </Link>
-        <h1 className="mb-5 text-section font-bold">Đăng nhập</h1>
+        <h1 className="mb-5 text-headline-md font-bold">Đăng nhập</h1>
         <form className="grid gap-4" onSubmit={submit}>
           {recipient ? (
             <>

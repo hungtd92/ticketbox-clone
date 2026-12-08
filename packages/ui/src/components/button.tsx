@@ -1,12 +1,11 @@
 import { Slot } from "@radix-ui/react-slot";
-import { clsx } from "clsx";
 import type { ComponentProps } from "react";
 import { mergeClasses } from "./classes";
 
 const variants = {
-  primary: "bg-primary text-surface hover:bg-primary-ink",
-  secondary: "border border-border-strong bg-surface text-ink hover:bg-bg",
-  "danger-outline": "border border-danger bg-surface text-danger hover:bg-danger-soft",
+  primary: "bg-primary text-surface hover:bg-primary-container",
+  secondary: "border border-border-strong bg-surface text-ink hover:bg-surface-container-low",
+  "danger-outline": "border border-error bg-surface text-error hover:bg-error-container",
   success: "bg-success text-surface hover:bg-success-ink",
 };
 
@@ -28,11 +27,9 @@ export function Button({
     <Component
       type={asChild ? undefined : type ?? "button"}
       className={mergeClasses(
-        clsx(
-          "inline-flex min-h-target min-w-target items-center justify-center rounded-button px-4 font-sans text-ui font-semibold focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:cursor-not-allowed disabled:border-border disabled:bg-disabled-surface disabled:text-disabled",
-          variants[variant],
-          className,
-        ),
+        "inline-flex min-h-target min-w-target items-center justify-center rounded-md px-4 font-sans text-label-lg font-semibold motion-safe:transition-colors motion-safe:duration-150 motion-safe:ease-out focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:cursor-not-allowed disabled:border-border disabled:bg-disabled-surface disabled:text-disabled",
+        variants[variant],
+        className,
       )}
       {...props}
     />

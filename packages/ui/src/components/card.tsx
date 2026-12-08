@@ -1,10 +1,18 @@
 import type { ComponentProps } from "react";
 import { mergeClasses } from "./classes";
 
-export function Card({ className, ...props }: ComponentProps<"div">) {
+const variants = {
+  default: "rounded-lg",
+  interactive: "group aspect-[4/3] overflow-hidden rounded-lg motion-safe:transition-shadow motion-safe:duration-150 motion-safe:ease-out hover:shadow-subtle",
+  elevated: "rounded-xl shadow-floating",
+};
+
+type CardProps = ComponentProps<"div"> & { variant?: keyof typeof variants };
+
+export function Card({ variant = "default", className, ...props }: CardProps) {
   return (
     <div
-      className={mergeClasses("rounded-card border border-border bg-surface", className)}
+      className={mergeClasses("border border-border bg-surface", variants[variant], className)}
       {...props}
     />
   );

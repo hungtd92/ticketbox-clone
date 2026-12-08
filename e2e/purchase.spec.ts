@@ -1,47 +1,5 @@
-import { randomUUID } from "node:crypto";
-import { expect, test, type APIRequestContext, type Page } from "@playwright/test";
-
-const mailpit = "http://127.0.0.1:8025";
-const eventPath = "/events/dem-nhac-song";
-const showtimeId = "019b76da-a800-7000-8000-000000000041";
-const ticketTypeId = "019b76da-a800-7000-8000-000000000051";
-
-async function messageId(request: APIRequestContext, email: string, subject: string) {
-  const response = await request.get(`${mailpit}/api/v1/search`, { params: { query: `to:${email}` } });
-  expect(response.ok()).toBeTruthy();
-  const { messages } = await response.json() as { messages?: { ID: string; Subject: string }[] };
-  return messages?.find((message) => message.Subject === subject)?.ID;
-}
-
-async function waitForMail(request: APIRequestContext, email: string, subject: string) {
-  let id: string | undefined;
-  await expect.poll(async () => id = await messageId(request, email, subject)).toBeTruthy();
-  return id!;
-}
-
-async function login(page: Page, request: APIRequestContext) {
-  const email = `e2e-${randomUUID()}@example.com`;
-  await page.getByLabel("Email", { exact: true }).fill(email);
-  await page.getByRole("button", { name: "Gửi mã", exact: true }).click();
-  const id = await waitForMail(request, email, "Mã đăng nhập VéHub");
-  const response = await request.get(`${mailpit}/api/v1/message/${id}`);
-  expect(response.ok()).toBeTruthy();
-  const { Text } = await response.json() as { Text: string };
-  const code = /\b\d{6}\b/.exec(Text)?.[0];
-  expect(code).toBeTruthy();
-  await page.getByLabel("Mã xác thực").fill(code!);
-  await page.getByRole("button", { name: "Xác nhận" }).click();
-  await expect(page).toHaveURL(new RegExp(`${eventPath}$`));
-  return email;
-}
-
-async function choose(page: Page, qty: number) {
-  await expect(page.getByText(/Tối đa \d+ vé mỗi đơn/)).toBeVisible();
-  for (let i = 0; i < qty; i++) {
-    await page.getByRole("button", { name: "Tăng số lượng Phổ thông" }).click();
-  }
-  await page.getByRole("button", { name: "Mua vé" }).click();
-}
+import { expect, test, type APIRequestContext } from "@playwright/test";
+import { choose, completePayment, eventPath, login, mailpit, showtimeId, ticketTypeId, waitForMail } from "./purchase-helpers";
 
 async function available(request: APIRequestContext) {
   const response = await request.get(`/api/v1/showtimes/${showtimeId}/availability`);
@@ -78,10 +36,7 @@ test("F1, AC1, E5 · mua hai vé, chống bấm đúp và gửi email có QR", a
   await expect(page).toHaveURL(/:8081\/pay\//);
   expect(orderPosts).toBe(1);
 
-  const result = page.waitForURL(/\/orders\/[^/]+\/result/);
-  await page.getByRole("button", { name: "Thanh toán thành công" }).click();
-  await result;
-  await expect(page).toHaveURL(/\/me\/tickets\?paid=1/);
+  await completePayment(page);
   await expect(page.getByText("QR ký số Ed25519 · Đưa staff quét tại cổng")).toHaveCount(2);
   const mail = await waitForMail(request, email, "Vé của bạn từ VéHub");
   const raw = await request.get(`${mailpit}/api/v1/message/${mail}/raw`);

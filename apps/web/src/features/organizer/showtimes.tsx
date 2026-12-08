@@ -44,7 +44,7 @@ function ShowtimeForm({ showtime, busy, save, cancel }: {
     });
   }
   return (
-    <form onSubmit={submit} className="grid gap-4 rounded-card border border-border p-4">
+    <form onSubmit={submit} className="grid gap-4 rounded-lg border border-border p-4">
       <Field name="venueName" label="Tên địa điểm" required maxLength={200} defaultValue={showtime?.venue.name} />
       <Field name="address" label="Địa chỉ" required maxLength={300} defaultValue={showtime?.venue.address} />
       <Field name="city" label="Thành phố" required maxLength={120} defaultValue={showtime?.venue.city} />
@@ -52,7 +52,7 @@ function ShowtimeForm({ showtime, busy, save, cancel }: {
         {fields.map(({ name, label }) => <Field key={name} type="datetime-local" name={name}
           label={label} required defaultValue={showtime && localInput(showtime[name])} />)}
       </div>
-      <p className="text-caption text-muted">Thời gian theo múi giờ của thiết bị.</p>
+      <p className="text-body-sm text-muted">Thời gian theo múi giờ của thiết bị.</p>
       <label className="inline-flex min-h-target items-center gap-2">
         <input name="queue" type="checkbox" defaultChecked={showtime?.queueEnabled} /> Bật phòng chờ
       </label>
@@ -103,12 +103,12 @@ export function Showtimes({ eventId, editable, status }: { eventId: string; edit
             <div className="grid gap-1">
               <p className="font-semibold">{showtime.venue.name}</p>
               <p>{showtime.venue.address}, {showtime.venue.city}</p>
-              <dl className="grid gap-1 text-caption text-muted">
+              <dl className="grid gap-1 text-body-sm text-muted">
                 {fields.map(({ name, label }) => <div key={name} className="flex flex-wrap gap-2">
                   <dt>{label}</dt><dd>{displayDate.format(new Date(showtime[name]))}</dd>
                 </div>)}
               </dl>
-              <p className="text-caption text-muted">{showtime.queueEnabled ? "Đã bật phòng chờ" : "Đã tắt phòng chờ"}</p>
+              <p className="text-body-sm text-muted">{showtime.queueEnabled ? "Đã bật phòng chờ" : "Đã tắt phòng chờ"}</p>
             </div>
             {editable && <div className="flex gap-2">
               <Button variant="secondary" disabled={busy} onClick={() => edit(showtime.id)}>Sửa</Button>

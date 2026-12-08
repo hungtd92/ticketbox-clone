@@ -13,7 +13,7 @@ const categories = [
   { label: "Khác", value: "Khác" },
 ];
 const cities = ["TP. Hồ Chí Minh", "Hà Nội", "Đà Nẵng", "Đà Lạt"];
-const select = "min-h-target w-full rounded-control border border-border-strong bg-surface px-3 text-ui";
+const select = "min-h-target w-full rounded-md border border-border-strong bg-surface px-3 text-body-md";
 
 export function CategoryChips() {
   const params = useSearchParams();
@@ -27,7 +27,7 @@ export function CategoryChips() {
             key={label}
             href={catalogHref({ ...filters, category: value })}
             aria-current={active ? "page" : undefined}
-            className={`inline-flex min-h-target items-center rounded-full border px-4 text-ui ${active ? "border-primary bg-primary-soft text-primary-ink" : "border-border bg-surface text-ink-2"}`}
+            className={`inline-flex min-h-target items-center rounded-full border px-4 text-body-md ${active ? "border-primary bg-primary-soft text-primary-ink" : "border-border bg-surface text-ink-2"}`}
           >
             {label}
           </Link>
@@ -50,7 +50,7 @@ export function CatalogFiltersBar({ filters, searchTerm }: { filters: CatalogFil
   return (
     <div className={`grid grid-cols-2 gap-2 ${searchTerm === undefined ? "sm:grid-cols-3" : "sm:grid-cols-4"}`}>
       {searchTerm !== undefined && (
-        <label className="grid gap-1 text-caption text-muted">
+        <label className="grid gap-1 text-body-sm text-muted">
           Danh mục
           <select className={select} value={filters.category ?? ""} onChange={(event) => {
             update({ ...filters, category: event.target.value || undefined });
@@ -59,7 +59,7 @@ export function CatalogFiltersBar({ filters, searchTerm }: { filters: CatalogFil
           </select>
         </label>
       )}
-      <label className="grid gap-1 text-caption text-muted">
+      <label className="grid gap-1 text-body-sm text-muted">
         Thành phố
         <select className={select} value={filters.city ?? ""} onChange={(event) => {
           update({ ...filters, city: event.target.value || undefined });
@@ -68,7 +68,7 @@ export function CatalogFiltersBar({ filters, searchTerm }: { filters: CatalogFil
           {availableCities.map((city) => <option key={city}>{city}</option>)}
         </select>
       </label>
-      <label className="grid gap-1 text-caption text-muted">
+      <label className="grid gap-1 text-body-sm text-muted">
         Thời gian
         <select className={select} value={filters.when ?? "all"} onChange={(event) => {
           const when = event.target.value;
@@ -79,7 +79,7 @@ export function CatalogFiltersBar({ filters, searchTerm }: { filters: CatalogFil
           <option value="month">Tháng này</option>
         </select>
       </label>
-      <label className="grid gap-1 text-caption text-muted">
+      <label className="grid gap-1 text-body-sm text-muted">
         Giá
         <select className={select} value={filters.price ?? ""} onChange={(event) => {
           update({ ...filters, price: priceRange(event.target.value) });

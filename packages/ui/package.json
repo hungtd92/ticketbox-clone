@@ -2,6 +2,8 @@
   "name": "@ticketbox/ui",
   "private": true,
   "exports": {
+    "./chip": "./src/components/chip.tsx",
+    "./icon": "./src/components/icon.tsx",
     "./quantity-stepper": "./src/components/quantity-stepper.tsx",
     "./countdown-banner": "./src/components/countdown-banner.tsx",
     "./tabs": "./src/components/tabs.tsx",

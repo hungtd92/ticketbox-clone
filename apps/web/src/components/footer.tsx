@@ -9,7 +9,7 @@ const links = [
 export function SiteFooter() {
   return (
     <footer className="border-t border-border bg-surface">
-      <div className="mx-auto flex max-w-page flex-wrap items-center justify-between gap-x-3 px-6 py-2.5 text-caption text-muted">
+      <div className="mx-auto flex max-w-page flex-wrap items-center justify-between gap-x-3 px-6 py-2.5 text-body-sm text-muted">
         <p>VéHub — dự án học tập, không bán vé thật</p>
         <nav aria-label="Chính sách và liên hệ">
           <ul className="flex flex-wrap items-center gap-x-1">

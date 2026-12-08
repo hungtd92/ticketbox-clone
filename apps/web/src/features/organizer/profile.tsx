@@ -22,7 +22,7 @@ export function ProfilePage() {
   });
   return (
     <div className="grid max-w-xl gap-4">
-      <h1 className="text-section font-bold">Hồ sơ BTC</h1>
+      <h1 className="text-headline-md font-bold">Hồ sơ BTC</h1>
       <Card className="grid gap-4 p-5">
         {profile.isPending ? <p role="status">Đang tải hồ sơ…</p>
           : profile.isError ? <p role="alert">{profile.error.message}</p>
@@ -31,7 +31,7 @@ export function ProfilePage() {
               <h2 className="font-semibold">{profile.data.name}</h2>
               <p>{profile.data.status === "approved" ? <Badge variant="success">Đã duyệt</Badge>
                 : profile.data.status === "pending" ? <Badge variant="warning">Chờ duyệt</Badge>
-                : <Badge variant="danger">{profile.data.status === "rejected" ? "Bị từ chối" : "Tạm ngưng"}</Badge>}</p>
+                : <Badge variant="error">{profile.data.status === "rejected" ? "Bị từ chối" : "Tạm ngưng"}</Badge>}</p>
               {profile.data.reviewNote && <p className="whitespace-pre-wrap break-words">{profile.data.reviewNote}</p>}
             </>
           ) : (
