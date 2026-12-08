@@ -252,9 +252,9 @@ Thứ tự: Queue → Inventory → Check-in. Mỗi core lặp lại các bướ
 
 _(Agent ghi vào đây khi gặp điểm không rõ hoặc cần vượt phạm vi. Mỗi dòng: ngày · milestone · câu hỏi.)_
 
-- 2026-12-08 · M2.8 · `task lint` bị chặn bởi lỗi thụt dòng có sẵn tại `backend/app/src/integrationTest/java/vn/ticketbox/OrderingIT.java:214`. Ai sẽ xử lý thay đổi định dạng backend ngoài phạm vi CR-002?
-
 ## Nhật ký
+
+- 2026-12-09 · M2.8 · Trả lời câu hỏi mở: người dùng áp Spotless cho OrderingIT trong commit riêng `style(test)` (lỗi định dạng còn sót từ M2.7). `task lint` pass. Đóng M2.8.
 
 - 2026-12-09 · fix · Đặt mặc định 4 worker JobRunr và pool Hikari 20 kết nối, cho phép cấu hình qua môi trường. IT xác nhận job quét hết hạn chạy cùng 50 request đọc đơn thành công với timeout lấy kết nối 3 giây và vé được trả về kho. `task lint`, `task test:unit` và `task test:integration` pass. Đã khởi động `task dev` và `task smoke` pass.
 
