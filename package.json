@@ -8,6 +8,6 @@
   },
   "devDependencies": {
     "@bufbuild/buf": "1.57.0",
-    "@playwright/test": "1.58.2"
+    "@playwright/test": "1.65.2"
   }
 }
