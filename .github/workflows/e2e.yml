@@ -10,7 +10,7 @@ permissions:
 
 jobs:
   purchase:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-26.04   # ghi rõ phiên bản; Playwright cần bản 1.61 trở lên
     timeout-minutes: 20
     env:
       COREPACK_HOME: ${{ github.workspace }}/.cache/corepack
@@ -30,6 +30,7 @@ jobs:
         with:
           repo-token: ${{ secrets.GITHUB_TOKEN }}
       - run: corepack pnpm install --frozen-lockfile
+      - run: corepack pnpm exec playwright --version
       - run: corepack pnpm exec playwright install --with-deps chromium
       - run: cp .env.example .env
       - run: task infra:up
