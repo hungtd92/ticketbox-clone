@@ -1,6 +1,8 @@
 package vn.ticketbox;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.doAnswer;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -17,6 +19,7 @@ import java.nio.file.Path;
 import java.util.Base64;
 import java.util.Map;
 import java.util.UUID;
+import java.util.concurrent.atomic.AtomicReference;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -26,6 +29,8 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
+import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 import org.testcontainers.containers.GenericContainer;
 import org.testcontainers.containers.Network;
 import org.testcontainers.containers.PostgreSQLContainer;
@@ -36,6 +41,7 @@ import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
 import org.testcontainers.utility.DockerImageName;
 import org.yaml.snakeyaml.Yaml;
+import vn.ticketbox.catalog.internal.CoverStorage;
 import vn.ticketbox.platform.security.JwtIssuer;
 
 @Testcontainers
@@ -45,6 +51,10 @@ class OrganizerIT {
     private static final String EVENTS = "/events";
     private static final String ORGANIZERS = "/organizers";
     private static final String BUCKET = "event-covers";
+    private static final byte[] PNG =
+            Base64.getDecoder()
+                    .decode(
+                            "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jWqkAAAAASUVORK5CYII=");
     private static final Map<String, String> EVENT =
             Map.of("title", "Đêm nhạc sống", "category", "Nhạc sống", "description", "Acoustic");
 
@@ -124,6 +134,7 @@ class OrganizerIT {
     @LocalServerPort private int port;
     @Autowired private JwtIssuer jwt;
     @Autowired private JdbcTemplate jdbc;
+    @MockitoSpyBean private CoverStorage covers;
     @Autowired private ObjectMapper json;
     private final HttpClient client = HttpClient.newHttpClient();
 
@@ -232,11 +243,7 @@ class OrganizerIT {
                 "upload_invalid");
         problem(upload(token, event, new byte[5 * 1024 * 1024 + 1]), 400, "upload_invalid");
 
-        byte[] png =
-                Base64.getDecoder()
-                        .decode(
-                                "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jWqkAAAAASUVORK5CYII=");
-        var updated = body(upload(token, event, png), 200);
+        var updated = body(upload(token, event, PNG), 200);
         URI coverUrl = URI.create(updated.path("coverUrl").asText());
         assertThat(coverUrl.getPath()).matches("/event-covers/[0-9a-f-]{36}");
         var stored =
@@ -245,9 +252,38 @@ class OrganizerIT {
                         HttpResponse.BodyHandlers.ofByteArray());
         assertThat(stored.statusCode()).isEqualTo(200);
         assertThat(stored.headers().firstValue("Content-Type")).contains("image/png");
-        assertThat(stored.body()).containsExactly(png);
+        assertThat(stored.body()).containsExactly(PNG);
         assertThat(body(call(token, "GET", event, null), 200).path("coverUrl"))
                 .isEqualTo(updated.path("coverUrl"));
+    }
+
+    @Test
+    void coverUploadDoesNotKeepDraftLockedAndRejectsAConcurrentStatusChange() throws Exception {
+        String token = approved();
+        String event = createEvent(token, EVENT);
+        UUID id = UUID.fromString(event.substring(event.lastIndexOf('/') + 1));
+        var uploaded = new AtomicReference<String>();
+        doAnswer(
+                        invocation -> {
+                            assertThat(TransactionSynchronizationManager.isSynchronizationActive())
+                                    .isFalse();
+                            uploaded.set((String) invocation.callRealMethod());
+                            jdbc.update("UPDATE app.events SET status = 'review' WHERE id = ?", id);
+                            return uploaded.get();
+                        })
+                .when(covers)
+                .store(any(), any(), any());
+
+        problem(upload(token, event, PNG), 409, "event_not_editable");
+        assertThat(
+                        jdbc.queryForObject(
+                                "SELECT cover_url FROM app.events WHERE id = ?", String.class, id))
+                .isNull();
+        var discarded =
+                client.send(
+                        HttpRequest.newBuilder(URI.create(uploaded.get())).GET().build(),
+                        HttpResponse.BodyHandlers.discarding());
+        assertThat(discarded.statusCode()).isIn(403, 404);
     }
 
     @Test

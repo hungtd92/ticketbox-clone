@@ -247,6 +247,8 @@ RETURNING id;  -- 0 dòng trả về = hết vé
 
 ## 9. Hệ thống cần dựng
 
+Ranh giới JDBC khi gọi I/O chậm và cách dùng lease Redis cho email vé, chỉ mục tìm kiếm được quy định trong [ADR-008](docs/adr/ADR-008-jdbc-boundaries-and-redis-leases.md).
+
 | # | Hệ thống | Loại | Công nghệ | Phase |
 |---|---|---|---|---|
 | 1 | Web app | Tự viết | Next.js | 0–1 |

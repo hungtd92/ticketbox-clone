@@ -15,7 +15,10 @@ import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.RowMapper;
 import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionTemplate;
 import vn.ticketbox.api.model.OrgEvent;
 import vn.ticketbox.api.model.OrgEventInput;
 import vn.ticketbox.api.model.OrgEventPatch;
@@ -64,6 +67,7 @@ public class EventService {
 
     private final NamedParameterJdbcTemplate jdbc;
     private final CoverStorage covers;
+    private final TransactionTemplate coverWrite;
 
     private final ApplicationEventPublisher events;
     private final vn.ticketbox.inventory.api.InventoryPort inventoryPort;
@@ -71,10 +75,12 @@ public class EventService {
     EventService(
             NamedParameterJdbcTemplate jdbc,
             CoverStorage covers,
+            PlatformTransactionManager transactions,
             ApplicationEventPublisher events,
             vn.ticketbox.inventory.api.InventoryPort inventoryPort) {
         this.jdbc = jdbc;
         this.covers = covers;
+        this.coverWrite = new TransactionTemplate(transactions);
         this.events = events;
         this.inventoryPort = inventoryPort;
     }
@@ -387,18 +393,35 @@ VALUES (?, ?, ?, ?, ?, ?, ?, ?)
         }
     }
 
-    @Transactional
+    @Transactional(propagation = Propagation.NEVER)
     public OrgEvent cover(List<UUID> scope, UUID event, byte[] bytes) {
-        requireDraft(scope, event);
+        requireDraft(scope, event, false);
         String contentType = coverType(bytes);
         String key = UuidV7.next().toString();
         String url = covers.store(key, contentType, bytes);
-        return jdbc.getJdbcTemplate()
-                .queryForObject(
-                        "UPDATE app.events SET cover_url = ? WHERE id = ? RETURNING *",
-                        EVENT,
-                        url,
-                        event);
+        try {
+            return coverWrite.execute(
+                    status -> {
+                        requireDraft(scope, event);
+                        return jdbc.getJdbcTemplate()
+                                .queryForObject(
+                                        """
+                                        UPDATE app.events SET cover_url = ? WHERE id = ?
+                                        RETURNING *
+                                        """,
+                                        EVENT,
+                                        url,
+                                        event);
+                    });
+        } catch (CatalogException failure) {
+            // The upload succeeded, but the event stopped being editable before the write.
+            try {
+                covers.delete(key);
+            } catch (RuntimeException cleanupFailure) {
+                failure.addSuppressed(cleanupFailure);
+            }
+            throw failure;
+        }
     }
 
     private OrgEvent findEvent(List<UUID> scope, UUID id, boolean lock) {
@@ -417,7 +440,11 @@ VALUES (?, ?, ?, ?, ?, ?, ?, ?)
     }
 
     private OrgEvent requireDraft(List<UUID> scope, UUID id) {
-        OrgEvent event = findEvent(scope, id, true);
+        return requireDraft(scope, id, true);
+    }
+
+    private OrgEvent requireDraft(List<UUID> scope, UUID id, boolean lock) {
+        OrgEvent event = findEvent(scope, id, lock);
         if (event.getStatus() != OrgEvent.StatusEnum.DRAFT) {
             throw new CatalogException(
                     HttpStatus.CONFLICT, "event_not_editable", "Only draft events can be edited.");
