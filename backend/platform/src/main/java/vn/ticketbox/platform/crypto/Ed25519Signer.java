@@ -7,9 +7,11 @@ import java.security.GeneralSecurityException;
 import java.security.KeyPair;
 import java.security.MessageDigest;
 import java.security.Signature;
+import java.security.interfaces.EdECPublicKey;
 import java.time.Instant;
 import java.util.Base64;
 import java.util.Map;
+import java.util.Optional;
 import java.util.UUID;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
@@ -66,6 +68,50 @@ public class Ed25519Signer {
         }
     }
 
+    public String keyId() {
+        return kid;
+    }
+
+    public String rawPublicKey() {
+        var point = ((EdECPublicKey) keys.getPublic()).getPoint();
+        byte[] bigEndian = point.getY().toByteArray();
+        byte[] encoded = new byte[32];
+        for (int i = 0; i < encoded.length && i < bigEndian.length; i++) {
+            encoded[i] = bigEndian[bigEndian.length - 1 - i];
+        }
+        if (point.isXOdd()) {
+            encoded[31] |= (byte) 128;
+        }
+        return ENCODE.encodeToString(encoded);
+    }
+
+    public record TicketClaims(UUID ticketId, UUID showtimeId, int version) {}
+
+    public Optional<TicketClaims> readTicket(String jws) {
+        if (!verify(jws)) {
+            return Optional.empty();
+        }
+        try {
+            var claims = json.readTree(DECODE.decode(jws.split("\\.", -1)[1]));
+            if (claims == null) {
+                return Optional.empty();
+            }
+            var version = claims.path("v");
+            if (!version.isIntegralNumber()
+                    || !version.canConvertToInt()
+                    || version.intValue() < 1) {
+                return Optional.empty();
+            }
+            return Optional.of(
+                    new TicketClaims(
+                            UUID.fromString(claims.path("tid").asText()),
+                            UUID.fromString(claims.path("sid").asText()),
+                            version.intValue()));
+        } catch (IOException | IllegalArgumentException exception) {
+            return Optional.empty();
+        }
+    }
+
     public boolean verify(String jws) {
         try {
             String[] parts = jws.split("\\.", -1);
@@ -73,7 +119,8 @@ public class Ed25519Signer {
                 return false;
             }
             var protectedHeader = json.readTree(DECODE.decode(parts[0]));
-            if (!"EdDSA".equals(protectedHeader.path("alg").asText())
+            if (protectedHeader == null
+                    || !"EdDSA".equals(protectedHeader.path("alg").asText())
                     || !kid.equals(protectedHeader.path("kid").asText())) {
                 return false;
             }

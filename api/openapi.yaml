@@ -1369,6 +1369,61 @@ paths:
           content:
             application/problem+json:
               schema: {$ref: '#/components/schemas/Problem'}
+  /api/v1/checkin/showtimes/{id}/manifest:
+    get:
+      tags: [OrgCheckin]
+      operationId: getCheckinManifest
+      security: [{bearerAuth: []}]
+      parameters:
+        - $ref: '#/components/parameters/ResourceId'
+        - name: If-None-Match
+          in: header
+          schema: {type: string}
+      responses:
+        '200':
+          description: Check-in manifest.
+          headers:
+            ETag: {schema: {type: string}}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/CheckinManifest'}
+        '304':
+          description: Manifest unchanged.
+          headers:
+            ETag: {schema: {type: string}}
+        '404':
+          description: Showtime unavailable to the caller.
+          content:
+            application/problem+json:
+              schema: {$ref: '#/components/schemas/Problem'}
+  /api/v1/checkin/scans:
+    post:
+      tags: [OrgCheckin]
+      operationId: submitCheckinScans
+      security: [{bearerAuth: []}]
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/CheckinScanBatch'}
+      responses:
+        '200':
+          description: Results in request order.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/CheckinScanResults'}
+        '400':
+          description: Invalid scan batch.
+          content:
+            application/problem+json:
+              schema: {$ref: '#/components/schemas/Problem'}
+        '404':
+          description: A showtime is unavailable to the caller.
+          content:
+            application/problem+json:
+              schema: {$ref: '#/components/schemas/Problem'}
 components:
   securitySchemes:
     bearerAuth:
@@ -1392,6 +1447,70 @@ components:
         minLength: 1
         maxLength: 128
   schemas:
+    CheckinManifest:
+      type: object
+      required: [showtimeId, generatedAt, qrKey, tickets]
+      properties:
+        showtimeId: {type: string, format: uuid}
+        generatedAt: {type: string, format: date-time}
+        qrKey: {$ref: '#/components/schemas/CheckinQrKey'}
+        tickets:
+          type: array
+          items: {$ref: '#/components/schemas/CheckinManifestTicket'}
+    CheckinQrKey:
+      type: object
+      required: [kid, alg, publicKey]
+      properties:
+        kid: {type: string}
+        alg: {type: string, enum: [EdDSA]}
+        publicKey: {type: string, description: Raw Ed25519 public key encoded as unpadded base64url.}
+    CheckinManifestTicket:
+      type: object
+      required: [ticketId, code, ticketTypeName, status]
+      properties:
+        ticketId: {type: string, format: uuid}
+        code: {type: string}
+        ticketTypeName: {type: string}
+        status: {type: string, enum: [valid, revoked]}
+        usedAt: {type: string, format: date-time}
+        usedGate: {type: string}
+    CheckinScanBatch:
+      type: object
+      required: [deviceId, gate, scans]
+      properties:
+        deviceId: {type: string, minLength: 1}
+        gate: {type: string, minLength: 1}
+        scans:
+          type: array
+          minItems: 1
+          maxItems: 500
+          items: {$ref: '#/components/schemas/CheckinScan'}
+    CheckinScan:
+      type: object
+      required: [scanId, showtimeId, qr, scannedAt]
+      properties:
+        scanId: {type: string, format: uuid}
+        showtimeId: {type: string, format: uuid}
+        qr: {type: string}
+        scannedAt: {type: string, format: date-time}
+    CheckinScanResults:
+      type: object
+      required: [results]
+      properties:
+        results:
+          type: array
+          items: {$ref: '#/components/schemas/CheckinScanResult'}
+    CheckinScanResult:
+      type: object
+      required: [scanId, outcome]
+      properties:
+        scanId: {type: string, format: uuid}
+        ticketId: {type: string, format: uuid}
+        outcome:
+          type: string
+          enum: [accepted, already_used, wrong_showtime, invalid_signature, unknown_ticket, revoked]
+        firstScannedAt: {type: string, format: date-time}
+        firstGate: {type: string}
     OrgShowtimeStats:
       type: object
       required: [showtime, kpis, tiers, recentBuyers]

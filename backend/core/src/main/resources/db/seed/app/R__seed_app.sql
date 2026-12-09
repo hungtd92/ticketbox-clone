@@ -17,6 +17,14 @@ INSERT INTO app.organizer_members (organizer_id, user_id, role)
 VALUES ('019b76da-a800-7000-8000-000000000010', '019b76da-a800-7000-8000-000000000003', 'owner')
 ON CONFLICT DO NOTHING;
 
+INSERT INTO app.users (id, email, name, role)
+VALUES ('019b76da-a800-7000-8000-000000000005', 'staff@vehub.local', 'Nhân viên VéHub', 'staff')
+ON CONFLICT DO NOTHING;
+
+INSERT INTO app.organizer_members (organizer_id, user_id, role)
+VALUES ('019b76da-a800-7000-8000-000000000010', '019b76da-a800-7000-8000-000000000005', 'staff')
+ON CONFLICT DO NOTHING;
+
 INSERT INTO app.venues (id, name, address, city)
 VALUES
     ('019b76da-a800-7000-8000-000000000021', 'Nhà hát Thành phố', '7 Công trường Lam Sơn', 'TP. Hồ Chí Minh'),

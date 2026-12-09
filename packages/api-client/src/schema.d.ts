@@ -645,10 +645,96 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/checkin/showtimes/{id}/manifest": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["getCheckinManifest"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/checkin/scans": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["submitCheckinScans"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        CheckinManifest: {
+            /** Format: uuid */
+            showtimeId: string;
+            /** Format: date-time */
+            generatedAt: string;
+            qrKey: components["schemas"]["CheckinQrKey"];
+            tickets: components["schemas"]["CheckinManifestTicket"][];
+        };
+        CheckinQrKey: {
+            kid: string;
+            /** @enum {string} */
+            alg: "EdDSA";
+            /** @description Raw Ed25519 public key encoded as unpadded base64url. */
+            publicKey: string;
+        };
+        CheckinManifestTicket: {
+            /** Format: uuid */
+            ticketId: string;
+            code: string;
+            ticketTypeName: string;
+            /** @enum {string} */
+            status: "valid" | "revoked";
+            /** Format: date-time */
+            usedAt?: string;
+            usedGate?: string;
+        };
+        CheckinScanBatch: {
+            deviceId: string;
+            gate: string;
+            scans: components["schemas"]["CheckinScan"][];
+        };
+        CheckinScan: {
+            /** Format: uuid */
+            scanId: string;
+            /** Format: uuid */
+            showtimeId: string;
+            qr: string;
+            /** Format: date-time */
+            scannedAt: string;
+        };
+        CheckinScanResults: {
+            results: components["schemas"]["CheckinScanResult"][];
+        };
+        CheckinScanResult: {
+            /** Format: uuid */
+            scanId: string;
+            /** Format: uuid */
+            ticketId?: string;
+            /** @enum {string} */
+            outcome: "accepted" | "already_used" | "wrong_showtime" | "invalid_signature" | "unknown_ticket" | "revoked";
+            /** Format: date-time */
+            firstScannedAt?: string;
+            firstGate?: string;
+        };
         OrgShowtimeStats: {
             showtime: components["schemas"]["OrgStatsShowtime"];
             kpis: components["schemas"]["OrgStatsKpis"];
@@ -3169,6 +3255,92 @@ export interface operations {
             };
             /** @description Admin role required. */
             403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    getCheckinManifest: {
+        parameters: {
+            query?: never;
+            header?: {
+                "If-None-Match"?: string;
+            };
+            path: {
+                id: components["parameters"]["ResourceId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Check-in manifest. */
+            200: {
+                headers: {
+                    ETag?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CheckinManifest"];
+                };
+            };
+            /** @description Manifest unchanged. */
+            304: {
+                headers: {
+                    ETag?: string;
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Showtime unavailable to the caller. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    submitCheckinScans: {
+        parameters: {
+            query?: never;
+            header: {
+                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CheckinScanBatch"];
+            };
+        };
+        responses: {
+            /** @description Results in request order. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CheckinScanResults"];
+                };
+            };
+            /** @description Invalid scan batch. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description A showtime is unavailable to the caller. */
+            404: {
                 headers: {
                     [name: string]: unknown;
                 };

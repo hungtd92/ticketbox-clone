@@ -306,6 +306,106 @@ VALUES (?, ?, ?, now() + interval '1 day', now() + interval '25 hours',
         problem(send(owner, "GET", path + "?cursor=invalid", null, null), 400, "invalid_cursor");
     }
 
+    @Test
+    void purchasedTicketAppearsInScopedManifestAndChecksIn() throws Exception {
+        UUID staff = member(organizer, "staff", "staff");
+        UUID owner = member(organizer, "owner", "organizer");
+        UUID manager = member(organizer, "manager", "organizer");
+        UUID other = UUID.randomUUID();
+        jdbc.update(
+                "INSERT INTO app.organizers (id, name, status) VALUES (?, 'Other', 'approved')",
+                other);
+        UUID outsider = member(other, "owner", "organizer");
+        String path = "/checkin/showtimes/" + showtime + "/manifest";
+        for (UUID user : List.of(owner, manager)) {
+            assertThat(send(user, "organizer", "GET", path, null, null).statusCode())
+                    .isEqualTo(200);
+        }
+        problem(send(outsider, "organizer", "GET", path, null, null), 404, "showtime_not_found");
+        problem(send(buyer, "GET", path, null, null), 404, "showtime_not_found");
+
+        String order = placeOrder(ticket(100_000, 5), 1);
+        payDashboardOrder(order, 100_000);
+        org.awaitility.Awaitility.await()
+                .atMost(Duration.ofSeconds(5))
+                .untilAsserted(
+                        () ->
+                                assertThat(
+                                                body(
+                                                                send(
+                                                                        staff, "staff", "GET", path,
+                                                                        null, null),
+                                                                200)
+                                                        .path("tickets"))
+                                        .hasSize(1));
+        var response = send(staff, "staff", "GET", path, null, null);
+        var manifest = body(response, 200);
+        var ticket = manifest.at("/tickets/0");
+        assertThat(response.body()).doesNotContain(email(buyer), "\"email\"", "\"name\"");
+        assertThat(manifest.at("/qrKey/alg").asText()).isEqualTo("EdDSA");
+        assertThat(Base64.getUrlDecoder().decode(manifest.at("/qrKey/publicKey").asText()))
+                .hasSize(32);
+        String etag = response.headers().firstValue("ETag").orElseThrow();
+        var conditional =
+                HttpRequest.newBuilder(URI.create("http://localhost:" + port + "/api/v1" + path))
+                        .header("Authorization", "Bearer " + tokens.issue(staff, "staff"))
+                        .header("If-None-Match", etag)
+                        .GET()
+                        .build();
+        assertThat(http.send(conditional, HttpResponse.BodyHandlers.ofString()).statusCode())
+                .isEqualTo(304);
+
+        var qr =
+                body(
+                                send(
+                                        buyer,
+                                        "GET",
+                                        "/me/tickets/" + ticket.path("ticketId").asText(),
+                                        null,
+                                        null),
+                                200)
+                        .path("qrPayload")
+                        .asText();
+        var scan =
+                Map.of(
+                        "scanId",
+                        UUID.randomUUID(),
+                        "showtimeId",
+                        showtime,
+                        "qr",
+                        qr,
+                        "scannedAt",
+                        Instant.now().toString());
+        var batch = Map.of("deviceId", "test-device", "gate", "North", "scans", List.of(scan));
+        var scans = "/checkin/scans";
+        problem(
+                send(outsider, "organizer", "POST", scans, key(), json.writeValueAsString(batch)),
+                404,
+                "showtime_not_found");
+        var oversized =
+                Map.of(
+                        "deviceId",
+                        "test-device",
+                        "gate",
+                        "North",
+                        "scans",
+                        java.util.Collections.nCopies(501, scan));
+        problem(
+                send(staff, "staff", "POST", scans, key(), json.writeValueAsString(oversized)),
+                400,
+                "http_400");
+        var result =
+                body(
+                        send(staff, "staff", "POST", scans, key(), json.writeValueAsString(batch)),
+                        200);
+        assertThat(result.at("/results/0/outcome").asText()).isEqualTo("accepted");
+        assertThat(result.at("/results/0/ticketId").asText())
+                .isEqualTo(ticket.path("ticketId").asText());
+        var updated = http.send(conditional, HttpResponse.BodyHandlers.ofString());
+        assertThat(body(updated, 200).at("/tickets/0/usedGate").asText()).isEqualTo("North");
+        assertThat(updated.headers().firstValue("ETag").orElseThrow()).isNotEqualTo(etag);
+    }
+
     private UUID member(UUID organization, String membership, String role) {
         UUID user = UUID.randomUUID();
         jdbc.update(
