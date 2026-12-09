@@ -26,13 +26,15 @@ tasks:
       - '{{.PNPM}} install'
 
   smoke:
-    desc: Kiểm tra health contract, Actuator và rewrite của web local
+    desc: Kiểm tra health contract, Actuator và rewrite của web và check-in local
     cmds:
       - curl --fail --silent --show-error --max-time 10 http://127.0.0.1:8081/health
       - curl --fail --silent --show-error --max-time 10 http://127.0.0.1:8080/healthz
       - curl --fail --silent --show-error --max-time 10 http://127.0.0.1:8080/actuator/health
       - curl --fail --silent --show-error --max-time 10 http://127.0.0.1:3000/api/healthz
       - curl --fail --silent --show-error --max-time 30 --output /dev/null http://127.0.0.1:3000/
+      - curl --fail --silent --show-error --max-time 10 http://127.0.0.1:3001/api/healthz
+      - curl --fail --silent --show-error --max-time 30 --output /dev/null http://127.0.0.1:3001/login
 
   infra:up:
     desc: Khởi động hạ tầng local và đợi các dịch vụ healthy
@@ -66,7 +68,7 @@ tasks:
 
   dev:apps:
     internal: true
-    deps: [dev:backend, dev:mock-payment, dev:web]
+    deps: [dev:backend, dev:mock-payment, dev:web, dev:checkin]
 
   dev:backend:
     internal: true
@@ -90,6 +92,11 @@ tasks:
     internal: true
     cmds:
       - '{{.PNPM}} --filter web dev --hostname 127.0.0.1 --port 3000'
+
+  dev:checkin:
+    internal: true
+    cmds:
+      - '{{.PNPM}} --filter checkin dev --hostname 127.0.0.1 --port 3001'
 
   gen:
     desc: Sinh contract Java và TypeScript bằng công cụ local
@@ -131,7 +138,7 @@ tasks:
       - '{{.PNPM}} exec playwright test --config=e2e/playwright.config.ts'
 
   e2e:screens:
-    desc: Chụp toàn trang ở 1280×800 và 375×812, lưu trong test-results/screens/
+    desc: Chụp web ở 1280×800 và 375×812, check-in ở 390×844, lưu trong test-results/screens/
     cmds:
       - '{{.PNPM}} exec playwright test --config=e2e/visual/playwright.config.ts'
 

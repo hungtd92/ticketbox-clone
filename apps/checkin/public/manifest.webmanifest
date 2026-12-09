@@ -1,0 +1,12 @@
+{
+  "name": "VéHub Check-in",
+  "short_name": "VéHub Check-in",
+  "lang": "vi",
+  "id": "/",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "theme_color": "rgb(11, 16, 32)",
+  "background_color": "rgb(11, 16, 32)",
+  "icons": [{ "src": "/checkin.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any maskable" }]
+}

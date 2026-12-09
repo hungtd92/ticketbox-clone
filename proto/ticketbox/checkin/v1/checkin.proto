@@ -63,6 +63,7 @@ message ManifestTicket {
   TicketStatus status = 4;
   google.protobuf.Timestamp used_at = 5;
   optional string used_gate = 6;
+  int32 qr_version = 7;
 }
 
 message SubmitScansRequest {

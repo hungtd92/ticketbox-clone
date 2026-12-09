@@ -192,9 +192,9 @@
 - [x] Seed dev: 1 staff thuộc organizer đã seed.
 - **Kiểm tra:** `E8_twoDevicesSameTicket_earliestWinsIT` và `E9_tamperedQr_rejectedIT` trên server.
 
-### [ ] M3.2 PWA check-in
-- [ ] `apps/checkin`: đăng nhập staff, tải manifest + public key vào IndexedDB, quét camera, xác thực chữ ký offline, hàng đợi đồng bộ.
-- [ ] Giao diện tối theo UI_SPEC 3.8 bản CR-002 và ảnh `08-checkin.png`, dùng chung token trong `packages/config`.
+### [x] M3.2 PWA check-in
+- [x] `apps/checkin`: đăng nhập staff, tải manifest + public key vào IndexedDB, quét camera, xác thực chữ ký offline, hàng đợi đồng bộ.
+- [x] Giao diện tối theo UI_SPEC 3.8 bản CR-002 và ảnh `08-checkin.png`, dùng chung token trong `packages/config`.
 - **Kiểm tra:** SPEC AC4 (tắt mạng vẫn quét, < 300 ms); test E9 (QR sửa → không hợp lệ).
 
 ---
@@ -253,6 +253,10 @@ Thứ tự: Queue → Inventory → Check-in. Mỗi core lặp lại các bướ
 _(Agent ghi vào đây khi gặp điểm không rõ hoặc cần vượt phạm vi. Mỗi dòng: ngày · milestone · câu hỏi.)_
 
 ## Nhật ký
+
+- 2026-12-09 · M3.2 · Bổ sung qrVersion vào manifest (thêm trường, buf breaking pass) theo xác nhận của người dùng.
+
+- 2026-12-09 · M3.2 · `task lint:fe`, `task test:fe`, Buf lint, `task lint` và `task test:unit` pass (63 test backend/kiến trúc, 91 Vitest). Chạy lại `task gen` không tạo thêm diff. `task deps`, `task infra:up`, `task seed` và `task test:integration` (đã duyệt, 78 test) pass. IT xác nhận danh sách suất theo BTC, buyer nhận danh sách rỗng và ETag đổi khi chỉ đổi phiên bản QR. Sau khi khởi động lại dev với TTL giữ vé 20 giây, 2 worker JobRunr và pool JDBC 40 kết nối, `task smoke`, `task e2e` (3/3) và `task e2e:screens` (3/3) pass. F4 tải lại trang ngoại tuyến và hiển thị kết quả sau 131,1 ms trên Chromium, từ chối QR sửa và đồng bộ `usedAt` khi có mạng. Đã kiểm tra ảnh `test-results/screens/08-checkin-390.png` ở 390×844.
 
 - 2026-12-09 · M3.1 · Tách E8 và E9 phía server thành hai lớp IT riêng theo tên yêu cầu. `task lint` và `task test:integration` (B2, đã duyệt) pass.
 

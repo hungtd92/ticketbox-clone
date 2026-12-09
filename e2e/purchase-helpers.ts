@@ -32,7 +32,15 @@ export async function login(
   const subject = "Mã đăng nhập VéHub";
   const existing = await matchingMessageIds(request, email, subject);
   await page.getByLabel("Email", { exact: true }).fill(email);
+  const otpRequest = page.waitForResponse((response) =>
+    new URL(response.url()).pathname === "/api/v1/auth/otp/request" && response.request().method() === "POST");
   await page.getByRole("button", { name: "Gửi mã", exact: true }).click();
+  if ((await otpRequest).status() === 429) {
+    // Check-in E2E and screenshots reuse the seeded staff account.
+    const resend = page.getByRole("button", { name: "Gửi lại", exact: true });
+    await expect(resend).toBeEnabled({ timeout: 65_000 });
+    await resend.click();
+  }
   const id = await waitForMail(request, email, subject, existing);
   const response = await request.get(`${mailpit}/api/v1/message/${id}`);
   expect(response.ok()).toBeTruthy();

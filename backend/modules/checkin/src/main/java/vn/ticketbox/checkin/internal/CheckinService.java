@@ -82,7 +82,7 @@ VALUES (?, ?, ?, ?, ?) ON CONFLICT (ticket_id) DO NOTHING
         for (var row :
                 db.fetch(
                         """
-                        SELECT ticket_id, code, ticket_type_name, status, used_at, used_gate
+                        SELECT ticket_id, code, ticket_type_name, status, qr_version, used_at, used_gate
                         FROM checkin.tickets WHERE showtime_id = ? ORDER BY ticket_id
                         """,
                         UUID.fromString(request.getShowtimeId()))) {
@@ -91,6 +91,7 @@ VALUES (?, ?, ?, ?, ?) ON CONFLICT (ticket_id) DO NOTHING
                             .setTicketId(row.get("ticket_id", UUID.class).toString())
                             .setCode(row.get("code", String.class))
                             .setTicketTypeName(row.get("ticket_type_name", String.class))
+                            .setQrVersion(row.get("qr_version", Integer.class))
                             .setStatus(
                                     "revoked".equals(row.get("status", String.class))
                                             ? TicketStatus.TICKET_STATUS_REVOKED
