@@ -165,10 +165,10 @@
 - [x] Công cụ chụp màn hình `e2e/visual/` (Playwright, chỉ chụp, không so ảnh): đăng nhập bằng tài khoản seed, chụp các route đã có ở 1280px và 375px vào `test-results/screens/<route>-<width>.png`; `task e2e:screens`.
 - **Kiểm tra:** `task lint:fe`, `task test:fe` pass; không có mã hex ngoài `packages/config`; `task e2e` (F1, F2) pass; `task e2e:screens` ra ảnh cho mọi route hiện có.
 
-### [ ] M2.9 Khung buyer, trang chủ và tìm kiếm
-- [ ] SiteHeader theo UI_SPEC 3.1: thanh tìm kiếm pill (từ khoá + chọn thành phố → `/search?q=&city=`), dải danh mục có icon, chip avatar và menu khi đã đăng nhập, biến thể `minimal`. Footer mới.
-- [ ] Trang chủ: khối sự kiện nổi bật và lưới thẻ ảnh 4:3 (4/2/1 cột), badge trạng thái, bộ lọc pill. Dữ liệu từ API hiện có, không thêm endpoint.
-- [ ] Trang tìm kiếm dùng cùng thẻ sự kiện và bộ lọc. Đủ trạng thái đang tải (skeleton), rỗng, lỗi.
+### [x] M2.9 Khung buyer, trang chủ và tìm kiếm
+- [x] SiteHeader theo UI_SPEC 3.1: thanh tìm kiếm pill (từ khoá + chọn thành phố → `/search?q=&city=`), dải danh mục có icon, chip avatar và menu khi đã đăng nhập, biến thể `minimal`. Footer mới.
+- [x] Trang chủ: khối sự kiện nổi bật và lưới thẻ ảnh 4:3 (4/2/1 cột), badge trạng thái, bộ lọc pill. Dữ liệu từ API hiện có, không thêm endpoint.
+- [x] Trang tìm kiếm dùng cùng thẻ sự kiện và bộ lọc. Đủ trạng thái đang tải (skeleton), rỗng, lỗi.
 - **Kiểm tra:** so khớp `01-trang-chu.png` qua ảnh `task e2e:screens` ở 1280px và 375px; tìm "nhac" vẫn ra sự kiện Nhạc (M1.6); `task e2e` pass.
 
 ### [ ] M2.10 Chi tiết sự kiện, thanh toán, kết quả và Vé của tôi
@@ -253,6 +253,10 @@ Thứ tự: Queue → Inventory → Check-in. Mỗi core lặp lại các bướ
 _(Agent ghi vào đây khi gặp điểm không rõ hoặc cần vượt phạm vi. Mỗi dòng: ngày · milestone · câu hỏi.)_
 
 ## Nhật ký
+
+- 2026-12-09 · M2.9 · Chụp lại trang chủ và tìm kiếm ở 1280px/375px khi chưa đăng nhập và không có phần tử đang focus. Thêm `header-logged-in-1280.png` trước bước kiểm tra bàn phím. `task lint:fe` và `task e2e:screens` (3/3) pass.
+
+- 2026-12-09 · M2.9 · `task lint:fe`, `task test:fe` (65 test), Buf lint, `task lint` và `task test:unit` pass. `task gen` không tạo diff. `task infra:up`, `task seed`, `task dev` (TTL giữ vé 20 giây cho F2), `task smoke`, `task e2e` (F1/F2) và `task e2e:screens` (3/3) pass. Ảnh trang chủ và tìm kiếm ở 1280px/375px nằm trong `test-results/screens/`. Playwright xác nhận Enter tìm "nhac" ra hai sự kiện Nhạc và Esc đóng menu avatar, trả focus về chip. Đối chiếu ảnh 01: dữ liệu dev cho bốn thẻ, dùng ảnh thay thế và chip đã đăng nhập. Ở 375px, ô thành phố xuống hàng, dải danh mục cuộn ngang, ảnh nổi bật lên trên và lưới về một cột theo UI_SPEC.
 
 - 2026-12-09 · M2.8 · Trả lời câu hỏi mở: người dùng áp Spotless cho OrderingIT trong commit riêng `style(test)` (lỗi định dạng còn sót từ M2.7). `task lint` pass. Đóng M2.8.
 

@@ -12,8 +12,8 @@ export default async function SearchPage({ searchParams }: { searchParams: Searc
   const filters = catalogFilters(category, city, when, price);
 
   return (
-    <section aria-labelledby="search-heading" className="space-y-5">
-      <h1 id="search-heading" className="break-words text-2xl font-bold">
+    <section aria-labelledby="search-heading" className="space-y-gutter-xl">
+      <h1 id="search-heading" className="break-words text-headline-lg-mobile md:text-headline-lg font-bold">
         {term ? `Kết quả tìm kiếm cho “${term}”` : "Tìm kiếm sự kiện"}
       </h1>
       <CatalogFiltersBar filters={filters} searchTerm={term} />

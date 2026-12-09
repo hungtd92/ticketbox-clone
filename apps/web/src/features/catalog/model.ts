@@ -72,6 +72,23 @@ const localTime = new Intl.DateTimeFormat("vi-VN", {
   hourCycle: "h23",
 });
 
+const shortDate = new Intl.DateTimeFormat("vi-VN", {
+  ...vietnam,
+  day: "2-digit",
+  month: "2-digit",
+});
+
+export function eventDate(value: string) {
+  const parts = shortDate.formatToParts(new Date(value));
+  const day = parts.find((part) => part.type === "day")?.value;
+  const month = parts.find((part) => part.type === "month")?.value;
+  return `${day}/${month}`;
+}
+
+export function eventDateAndTime(value: string) {
+  return `${eventDate(value)} · ${localTime.format(new Date(value))}`;
+}
+
 export function eventTime(value: string) {
   const date = new Date(value);
   const parts = Object.fromEntries(localDate.formatToParts(date).map(({ type, value }) => [type, value]));

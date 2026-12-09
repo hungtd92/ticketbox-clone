@@ -4,7 +4,7 @@ import { useQuery } from "@tanstack/react-query";
 import { createApiClient } from "@ticketbox/api-client";
 import { Button } from "@ticketbox/ui/button";
 import Link from "next/link";
-import { EventCard, EventResultsState } from "./event-card";
+import { EventCard, EventGrid, EventResultsState } from "./event-card";
 import { searchHref, type CatalogFilters } from "./model";
 
 const api = createApiClient("");
@@ -43,9 +43,9 @@ export function SearchResults({ term, filters, page }: { term: string; filters: 
       {items.length ? (
         <>
           <p className="text-body-md text-muted" role="status">{total.toLocaleString("vi-VN")} sự kiện</p>
-          <div className="grid grid-cols-[repeat(auto-fill,minmax(min(260px,100%),1fr))] gap-5">
+          <EventGrid>
             {items.map((event) => <EventCard key={event.slug} event={event} />)}
-          </div>
+          </EventGrid>
         </>
       ) : <p className="py-8 text-muted" role="status">Không tìm thấy sự kiện phù hợp</p>}
       {(pageCount > 1 || page > 1) && (
