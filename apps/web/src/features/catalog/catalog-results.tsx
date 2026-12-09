@@ -3,7 +3,7 @@
 import { useInfiniteQuery } from "@tanstack/react-query";
 import { Button } from "@ticketbox/ui/button";
 import { loadEventPage } from "./catalog-api";
-import { EventCard, EventResultsState } from "./event-card";
+import { EventCard, EventGrid, EventResultsState } from "./event-card";
 import type { CatalogFilters, EventPageData } from "./model";
 
 export function CatalogResults({ filters, initial }: { filters: CatalogFilters; initial: EventPageData | null }) {
@@ -25,9 +25,9 @@ export function CatalogResults({ filters, initial }: { filters: CatalogFilters; 
   return (
     <div className="space-y-5">
       {cards.length ? (
-        <div className="grid grid-cols-[repeat(auto-fill,minmax(min(260px,100%),1fr))] gap-5">
+        <EventGrid>
           {cards.map((event) => <EventCard key={event.slug} event={event} />)}
-        </div>
+        </EventGrid>
       ) : initial ? <EventResultsState state="empty" /> : <EventResultsState state="error" />}
       {events.isFetchNextPageError && <EventResultsState state="error" />}
       {events.hasNextPage && (

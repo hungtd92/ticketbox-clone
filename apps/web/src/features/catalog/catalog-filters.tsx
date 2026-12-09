@@ -1,34 +1,46 @@
 "use client";
 
 import Link from "next/link";
+import { Icon } from "@ticketbox/ui/icon";
 import { useRouter, useSearchParams } from "next/navigation";
 import { catalogFilters, catalogHref, priceRange, priceRanges, searchHref, type CatalogFilters } from "./model";
 
 const categories = [
-  { label: "Tất cả", value: undefined },
-  { label: "Nhạc sống", value: "Nhạc sống" },
-  { label: "Sân khấu & kịch", value: "Kịch nói" },
-  { label: "Hội thảo", value: "Hội thảo" },
-  { label: "Thể thao", value: "Thể thao" },
-  { label: "Khác", value: "Khác" },
+  { label: "Tất cả", icon: "apps", value: undefined },
+  { label: "Nhạc sống", icon: "music_note", value: "Nhạc sống" },
+  { label: "Sân khấu & kịch", icon: "theater_comedy", value: "Kịch nói" },
+  { label: "Hội thảo", icon: "co_present", value: "Hội thảo" },
+  { label: "Thể thao", icon: "directions_run", value: "Thể thao" },
+  { label: "Khác", icon: "palette", value: "Khác" },
 ];
 const cities = ["TP. Hồ Chí Minh", "Hà Nội", "Đà Nẵng", "Đà Lạt"];
-const select = "min-h-target w-full rounded-md border border-border-strong bg-surface px-3 text-body-md";
+const select = "min-h-target max-w-full rounded-full border border-border bg-surface px-gutter-lg text-body-sm text-ink focus-visible:outline-primary";
+
+export function CityOptions({ city, emptyLabel }: { city?: string; emptyLabel: string }) {
+  const availableCities = city && !cities.includes(city) ? [...cities, city] : cities;
+  return (
+    <>
+      <option value="">{emptyLabel}</option>
+      {availableCities.map((value) => <option key={value}>{value}</option>)}
+    </>
+  );
+}
 
 export function CategoryChips() {
   const params = useSearchParams();
   const filters = catalogFilters(params.get("category"), params.get("city"), params.get("when"), params.get("price"));
   return (
-    <nav aria-label="Danh mục sự kiện" className="mx-auto flex max-w-page flex-wrap gap-2 px-6 pb-3">
-      {categories.map(({ label, value }) => {
+    <nav aria-label="Danh mục" className="mx-auto flex max-w-page gap-gutter-xl overflow-x-auto whitespace-nowrap px-gutter-lg lg:gap-8 lg:px-section">
+      {categories.map(({ label, value, icon }) => {
         const active = filters.category === value;
         return (
           <Link
             key={label}
             href={catalogHref({ ...filters, category: value })}
             aria-current={active ? "page" : undefined}
-            className={`inline-flex min-h-target items-center rounded-full border px-4 text-body-md ${active ? "border-primary bg-primary-soft text-primary-ink" : "border-border bg-surface text-ink-2"}`}
+            className={`inline-flex shrink-0 flex-col items-center gap-gutter-xs border-b-2 py-gutter-md text-label-md font-semibold focus-visible:outline-primary ${active ? "border-ink text-ink" : "border-transparent text-muted hover:text-ink"}`}
           >
+            <Icon name={icon} className="text-headline-md" />
             {label}
           </Link>
         );
@@ -39,7 +51,6 @@ export function CategoryChips() {
 
 export function CatalogFiltersBar({ filters, searchTerm }: { filters: CatalogFilters; searchTerm?: string }) {
   const router = useRouter();
-  const availableCities = filters.city && !cities.includes(filters.city) ? [...cities, filters.city] : cities;
   const availableCategories = categories.some(({ value }) => value === filters.category)
     ? categories
     : [...categories, { label: filters.category ?? "", value: filters.category }];
@@ -48,7 +59,7 @@ export function CatalogFiltersBar({ filters, searchTerm }: { filters: CatalogFil
   }
 
   return (
-    <div className={`grid grid-cols-2 gap-2 ${searchTerm === undefined ? "sm:grid-cols-3" : "sm:grid-cols-4"}`}>
+    <div className="flex flex-wrap gap-gutter-sm">
       {searchTerm !== undefined && (
         <label className="grid gap-1 text-body-sm text-muted">
           Danh mục
@@ -64,8 +75,7 @@ export function CatalogFiltersBar({ filters, searchTerm }: { filters: CatalogFil
         <select className={select} value={filters.city ?? ""} onChange={(event) => {
           update({ ...filters, city: event.target.value || undefined });
         }}>
-          <option value="">Tất cả</option>
-          {availableCities.map((city) => <option key={city}>{city}</option>)}
+          <CityOptions city={filters.city} emptyLabel="Tất cả thành phố" />
         </select>
       </label>
       <label className="grid gap-1 text-body-sm text-muted">

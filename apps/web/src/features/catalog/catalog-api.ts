@@ -15,13 +15,6 @@ export async function loadEventPage(filters: CatalogFilters, cursor?: string) {
   return data;
 }
 
-export async function loadFeaturedEvent() {
-  const { data, response } = await catalog.GET("/api/v1/events/featured", { cache: "no-store" });
-  if (response.status === 404) return null;
-  if (!data) throw new Error("Không thể tải sự kiện nổi bật.");
-  return data;
-}
-
 export async function loadEventDetail(slug: string) {
   const { data, response } = await catalog.GET("/api/v1/events/{slug}", {
     params: { path: { slug } },
