@@ -4,13 +4,13 @@ import { use, useEffect, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import Link from "next/link";
 import { notFound, useRouter } from "next/navigation";
-import { Badge } from "@ticketbox/ui/badge";
 import { Button } from "@ticketbox/ui/button";
 import { Card } from "@ticketbox/ui/card";
 import { CountdownBanner } from "@ticketbox/ui/countdown-banner";
 import { Field } from "@ticketbox/ui/field";
 import { EventCover } from "../../../../features/catalog/event-card";
 import { eventTime, ticketPrice } from "../../../../features/catalog/model";
+import { HoldReference, PaymentMethods } from "../../../../features/checkout/checkout-details";
 import { remainingSeconds } from "../../../../features/checkout/model";
 import { authorization, useBuyerSession, useShowtimeEvent } from "../../../../features/checkout/queries";
 import { api } from "../../../../lib/api";
@@ -102,62 +102,57 @@ export default function CheckoutPage({ params }: { params: Promise<{ holdId: str
 
   const total = detail.items.reduce((sum, item) => sum + item.qty * item.unitPrice, 0);
   const locked = pay.isPending || pay.isSuccess || release.isPending || release.isSuccess;
-  return <>
-    <div className="-mx-6 -mt-7 mb-7"><CountdownBanner seconds={seconds} /></div>
-    <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(300px,30%)]">
-      <div className="min-w-0 space-y-5">
-        <Card className="space-y-3 p-5">
-          <h1 className="text-lg font-bold">Thông tin người nhận vé</h1>
+  return <div data-checkout="">
+    <div className="sticky top-0 z-10 md:static"><CountdownBanner seconds={seconds} /></div>
+    <div className="mx-auto grid max-w-page items-start gap-gutter-xl px-gutter-lg py-gutter-xl lg:grid-cols-[minmax(0,1fr)_minmax(0,40%)] lg:gap-8 lg:px-section lg:py-8">
+      <div className="min-w-0 space-y-gutter-xl">
+        <Card className="space-y-gutter-lg rounded-xl p-gutter-xl lg:p-8">
+          <h1 className="text-headline-sm font-semibold">Thông tin người nhận vé</h1>
           {profile.isPending ? <p role="status">Đang tải thông tin tài khoản…</p>
             : profile.isError ? <p role="alert">{profile.error.message} <button type="button" className="underline" onClick={() => profile.refetch()}>Thử lại</button></p>
             : <>
-              <div className="grid gap-3 sm:grid-cols-2">
+              <div className={`grid gap-gutter-lg ${profile.data.phone ? "sm:grid-cols-2" : ""}`}>
                 <Field label="Họ và tên" value={profile.data.name ?? ""} readOnly />
-                <Field label="Số điện thoại" value={profile.data.phone ?? ""} readOnly />
+                {profile.data.phone && <Field label="Số điện thoại" value={profile.data.phone} readOnly />}
               </div>
               <Field label="Email nhận vé" value={profile.data.email} readOnly />
-              <p className="text-body-md text-muted">Vé gửi tới email tài khoản</p>
             </>}
         </Card>
-        <Card className="space-y-3 p-5">
-          <h2 className="text-lg font-bold">Phương thức thanh toán</h2>
-          <label className="flex items-center gap-3 rounded-md border-2 border-primary bg-primary-soft p-4 font-semibold">
-            <input type="radio" name="payment" defaultChecked /> Cổng thanh toán thử nghiệm
-          </label>
-          <label className="flex items-center gap-3 rounded-md border border-border p-4 text-muted">
-            <input type="radio" name="payment" disabled /> VNPay (sandbox) <Badge>V2</Badge>
-          </label>
-        </Card>
+        <PaymentMethods />
       </div>
-      <Card className="min-w-0 space-y-4 p-5">
-        <h2 className="text-lg font-bold">Tóm tắt đơn</h2>
+      <Card variant="elevated" className="min-w-0 space-y-gutter-lg p-gutter-xl">
+        <h2 className="text-headline-sm font-semibold">Tóm tắt đơn</h2>
         {event.data && <div className="flex gap-3 border-b border-border pb-4 text-body-md">
-          <EventCover url={event.data.coverUrl} className="h-16 w-16 shrink-0 rounded-md" />
+          <EventCover url={event.data.coverUrl} className="size-20 shrink-0 rounded-md" />
           <div>
             <p className="font-semibold">{event.data.title}</p>
-            {showtime && <><p>{eventTime(showtime.startsAt)}</p><p>{showtime.venue.name}</p></>}
+            {showtime && <><p className="text-muted">{eventTime(showtime.startsAt)}</p><p className="text-muted">{showtime.venue.name}</p></>}
           </div>
         </div>}
         {event.isPending && <p role="status">Đang tải sự kiện…</p>}
         {event.isError && <p role="alert">{event.error.message} <button type="button" className="underline" onClick={() => event.refetch()}>Thử lại</button></p>}
-        {detail.items.map((item) => <p key={item.ticketTypeId} className="flex justify-between gap-2 text-body-md">
+        {detail.items.map((item) => <p key={item.ticketTypeId} className="flex justify-between gap-gutter-sm text-body-md tabular-nums">
           <span>{item.qty} × {item.name}</span><span>{ticketPrice(item.qty * item.unitPrice)}</span>
         </p>)}
-        <p className="flex justify-between gap-2 border-t border-border pt-3 font-bold"><span>Tổng thanh toán</span><span>{ticketPrice(total)}</span></p>
+        <p className="flex justify-between gap-gutter-sm text-body-md text-muted tabular-nums"><span>Phí dịch vụ</span><span>{ticketPrice(0)}</span></p>
+        <p className="flex justify-between gap-gutter-sm border-t border-border pt-gutter-lg text-title-lg font-semibold tabular-nums"><span>Tổng thanh toán</span><span>{ticketPrice(total)}</span></p>
         {(pay.error || release.error) && <p role="alert" className="text-danger">{(pay.error ?? release.error)?.message}</p>}
-        <Button className="w-full" disabled={locked || !profile.isSuccess} onClick={() => {
-          if (busy.current) return;
-          busy.current = true;
-          release.reset();
-          pay.mutate();
-        }}>{pay.isPending || pay.isSuccess ? "Đang xử lý…" : "Thanh toán"}</Button>
-        <Button variant="secondary" className="w-full" disabled={locked || event.isPending || event.isError} onClick={() => {
-          if (busy.current) return;
-          busy.current = true;
-          pay.reset();
-          release.mutate(href);
-        }}>Huỷ giữ chỗ</Button>
+        <div className="grid gap-gutter-sm">
+          <Button className="w-full" disabled={locked || !profile.isSuccess} onClick={() => {
+            if (busy.current) return;
+            busy.current = true;
+            release.reset();
+            pay.mutate();
+          }}>{pay.isPending || pay.isSuccess ? "Đang xử lý…" : "Thanh toán"}</Button>
+          <Button variant="secondary" className="w-full" disabled={locked || event.isPending || event.isError} onClick={() => {
+            if (busy.current) return;
+            busy.current = true;
+            pay.reset();
+            release.mutate(href);
+          }}>Huỷ giữ chỗ</Button>
+        </div>
+        <HoldReference holdId={holdId} />
       </Card>
     </div>
-  </>;
+  </div>;
 }

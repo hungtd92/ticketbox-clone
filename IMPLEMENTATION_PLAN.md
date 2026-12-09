@@ -171,10 +171,10 @@
 - [x] Trang tìm kiếm dùng cùng thẻ sự kiện và bộ lọc. Đủ trạng thái đang tải (skeleton), rỗng, lỗi.
 - **Kiểm tra:** so khớp `01-trang-chu.png` qua ảnh `task e2e:screens` ở 1280px và 375px; tìm "nhac" vẫn ra sự kiện Nhạc (M1.6); `task e2e` pass.
 
-### [ ] M2.10 Chi tiết sự kiện, thanh toán, kết quả và Vé của tôi
-- [ ] Chi tiết (UI_SPEC 3.2): ảnh bìa bo 24px, nút suất diễn, dải E6, bảng hạng vé, thẻ "Đơn của bạn" sticky có bộ đếm "đã chọn / N vé"; "Chia sẻ · V3", "Lưu · V3" tắt.
-- [ ] Checkout (3.4): header minimal + thanh 3 bước, CountdownBanner toàn chiều ngang (mm:ss font đơn cách), thông tin người nhận chỉ đọc, phương thức thanh toán, tóm tắt đơn có mã giữ chỗ.
-- [ ] Trang kết quả đơn cùng phong cách. Vé của tôi (3.5): thẻ vé ngang, cột QR nền phụ, đường kẻ đứt, Tabs.
+### [x] M2.10 Chi tiết sự kiện, thanh toán, kết quả và Vé của tôi
+- [x] Chi tiết (UI_SPEC 3.2): ảnh bìa bo 24px, nút suất diễn, dải E6, bảng hạng vé, thẻ "Đơn của bạn" sticky có bộ đếm "đã chọn / N vé"; "Chia sẻ · V3", "Lưu · V3" tắt.
+- [x] Checkout (3.4): header minimal + thanh 3 bước, CountdownBanner toàn chiều ngang (mm:ss font đơn cách), thông tin người nhận chỉ đọc, phương thức thanh toán, tóm tắt đơn có mã giữ chỗ.
+- [x] Trang kết quả đơn cùng phong cách. Vé của tôi (3.5): thẻ vé ngang, cột QR nền phụ, đường kẻ đứt, Tabs.
 - **Kiểm tra:** so khớp `02-chi-tiet.png`, `04-thanh-toan.png`, `05-ve-cua-toi.png` ở 1280px và 375px; `task e2e` (F1, F2, E5 bấm đúp) pass.
 
 ### [ ] M2.11 Khu BTC, Admin, đăng nhập và rà soát
@@ -253,6 +253,8 @@ Thứ tự: Queue → Inventory → Check-in. Mỗi core lặp lại các bướ
 _(Agent ghi vào đây khi gặp điểm không rõ hoặc cần vượt phạm vi. Mỗi dòng: ngày · milestone · câu hỏi.)_
 
 ## Nhật ký
+
+- 2026-12-09 · M2.10 · `task lint:fe`, `task test:fe` (71 test), Buf lint, `task lint` và `task test:unit` pass. `task gen` không tạo diff. `task infra:up`, `task seed`, `task dev` (TTL giữ vé 20 giây), `task smoke`, `task e2e` (2/2, F1/F2/E5) và `task e2e:screens` (3/3) pass. Đã đối chiếu tám ảnh M2.10 trong `test-results/screens/` ở 1280px và 375px. Mẫu dev dùng ảnh thay thế, miễn phí dịch vụ và không có số điện thoại. Đồng hồ checkout ở trạng thái danger do TTL kiểm thử. Trang kết quả được chụp khi chờ phản hồi đơn. Vé của tôi hiện QR ký số và vé phát hành thật trong môi trường dev.
 
 - 2026-12-09 · M2.9 · Chụp lại trang chủ và tìm kiếm ở 1280px/375px khi chưa đăng nhập và không có phần tử đang focus. Thêm `header-logged-in-1280.png` trước bước kiểm tra bàn phím. `task lint:fe` và `task e2e:screens` (3/3) pass.
 

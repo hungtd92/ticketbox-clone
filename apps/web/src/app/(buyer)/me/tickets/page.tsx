@@ -3,11 +3,14 @@
 import { useQuery } from "@tanstack/react-query";
 import { Badge } from "@ticketbox/ui/badge";
 import { Button } from "@ticketbox/ui/button";
+import { Icon } from "@ticketbox/ui/icon";
 import { Card } from "@ticketbox/ui/card";
 import { Tabs } from "@ticketbox/ui/tabs";
 import { useRouter, useSearchParams } from "next/navigation";
 import { QRCodeSVG } from "qrcode.react";
 import { Suspense, useEffect, useState } from "react";
+import { eventTime } from "../../../../features/catalog/model";
+import { useShowtimeEvent } from "../../../../features/checkout/queries";
 import { api } from "../../../../lib/api";
 import { useSession } from "../../../../lib/auth";
 import { ApiProblem } from "../../../../lib/problem";
@@ -31,10 +34,6 @@ async function fetchTickets(tab: Tab, accessToken: string, signal: AbortSignal) 
 
 type Ticket = Awaited<ReturnType<typeof fetchTickets>>[number];
 
-const showtime = new Intl.DateTimeFormat("vi-VN", {
-  weekday: "long", day: "numeric", month: "numeric",
-  hour: "2-digit", minute: "2-digit", timeZone: "Asia/Ho_Chi_Minh",
-});
 const statuses = {
   valid: { label: "Hợp lệ", variant: "success" },
   used: { label: "Đã dùng", variant: "status" },
@@ -44,32 +43,36 @@ const statuses = {
 
 function TicketCard({ ticket }: { ticket: Ticket }) {
   const status = statuses[ticket.status];
+  const event = useShowtimeEvent(ticket.showtimeId);
   const details = [
-    ["Suất diễn", showtime.format(new Date(ticket.startsAt))],
+    ["Suất diễn", eventTime(ticket.startsAt)],
     ["Hạng vé", ticket.ticketTypeName],
     ["Địa điểm", ticket.venueName],
     ["Mã vé", ticket.code],
   ];
   return (
-    <Card className="grid overflow-hidden md:grid-cols-[5fr_2fr]">
-      <div className="p-6">
-        <Badge variant={status.variant}>{status.label}</Badge>
-        <h2 className="mt-2 text-xl font-bold text-ink">{ticket.eventName}</h2>
-        <dl className="my-4 grid grid-cols-2 gap-3">
+    <Card className="grid overflow-hidden rounded-xl shadow-subtle md:grid-cols-[2fr_1fr]">
+      <div className="min-w-0 p-gutter-lg sm:p-gutter-xl">
+        <div className="flex items-center justify-between gap-gutter-sm">
+          <Badge variant={status.variant}>{status.label}</Badge>
+          {event.data && <span className="text-label-sm text-muted">{event.data.category}</span>}
+        </div>
+        <h2 className="mt-gutter-lg text-headline-sm font-semibold text-ink">{ticket.eventName}</h2>
+        <dl className="my-gutter-lg grid grid-cols-2 gap-gutter-lg">
           {details.map(([label, content]) => (
-            <div key={label}>
+            <div key={label} className="min-w-0">
               <dt className="text-label-sm text-muted">{label}</dt>
-              <dd className="break-words text-body-md font-semibold">{content}</dd>
+              <dd className={`break-words font-semibold ${label === "Mã vé" ? "font-mono text-mono-md tabular-nums" : "text-body-md"}`}>{content}</dd>
             </div>
           ))}
         </dl>
-        <div className="flex flex-wrap gap-2">
-          <Button variant="secondary" disabled>Tải vé (PDF) · V2</Button>
-          <Button variant="secondary" disabled>Tặng vé · V3</Button>
+        <div className="flex flex-wrap gap-gutter-sm">
+          <Button variant="secondary" className="gap-gutter-xs px-gutter-md text-body-sm sm:px-gutter-lg" disabled><Icon name="download" className="!text-base" />Tải vé (PDF) · V2</Button>
+          <Button variant="secondary" className="gap-gutter-xs px-gutter-md text-body-sm sm:px-gutter-lg" disabled><Icon name="redeem" className="!text-base" />Tặng vé · V3</Button>
         </div>
       </div>
-      <div className="flex flex-col items-center justify-center gap-2 border-t border-dashed border-border bg-disabled-surface p-6 text-center md:border-l md:border-t-0">
-        <div className="size-ticket-qr rounded-md bg-surface text-ink">
+      <div className="flex flex-col items-center justify-center gap-gutter-md border-t border-dashed border-outline-variant bg-surface-container-low p-gutter-xl text-center md:border-l md:border-t-0">
+        <div className="rounded-lg border border-border bg-background p-gutter-xs text-ink">
           <QRCodeSVG value={ticket.qrPayload} size={160} marginSize={4} bgColor="transparent" fgColor="currentColor" title="Mã QR vé" />
         </div>
         <p className="text-label-sm text-muted">QR ký số Ed25519 · Đưa staff quét tại cổng</p>
@@ -115,19 +118,20 @@ function TicketList({ accessToken, userId, paid, orderId }: {
   });
 
   return (
-    <section className="mx-auto max-w-tickets">
+    <section className="mx-auto max-w-tickets lg:px-7">
       {paid && (
-        <div role="status" className="mb-5 rounded-md bg-success-soft px-5 py-3 text-success-ink">
-          Thanh toán thành công. {waiting ? "Đang phát hành vé…" : received ? "Bạn có thể xem vé ở bên dưới." : "Vui lòng tải lại trang để kiểm tra vé."}
+        <div role="status" className="mb-gutter-xl flex items-start gap-gutter-md rounded-lg bg-success-container p-gutter-lg text-body-md font-semibold text-success-ink">
+          <Icon name="check_circle" className="!text-xl" />
+          <span>Thanh toán thành công. {waiting ? "Đang phát hành vé…" : received ? "Bạn có thể xem vé ở bên dưới." : "Vui lòng tải lại trang để kiểm tra vé."}</span>
         </div>
       )}
-      <div className="flex flex-wrap items-center justify-between gap-5">
-        <h1 className="text-3xl font-bold text-ink">Vé của tôi</h1>
-        <Tabs label="Vé của tôi" options={tabs} value={tab} onChange={setTab}>
+      <div className="flex flex-wrap items-center justify-between gap-gutter-xl">
+        <h1 className="text-headline-lg-mobile font-bold md:text-headline-lg text-ink">Vé của tôi</h1>
+        <Tabs variant="pill" label="Vé của tôi" options={tabs} value={tab} onChange={setTab}>
           {tickets.isPending && !waiting && <p role="status">Đang tải vé…</p>}
           {tickets.isError && !waiting && <p role="alert" className="text-danger">Không thể tải vé. <button type="button" className="underline" onClick={() => tickets.refetch()}>Thử lại</button></p>}
           {tickets.data?.length === 0 && !waiting && <p className="text-muted">Bạn chưa có vé trong mục này.</p>}
-          <div className="grid gap-5">
+          <div className="grid gap-gutter-xl">
             {tickets.data?.map((ticket) => <TicketCard key={ticket.id} ticket={ticket} />)}
           </div>
         </Tabs>

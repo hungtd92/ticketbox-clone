@@ -27,7 +27,7 @@ afterEach(() => {
 });
 
 const ticket = {
-  id: "new-ticket", orderId: "recent", eventName: "Đêm nhạc",
+  id: "new-ticket", showtimeId: "showtime", orderId: "recent", eventName: "Đêm nhạc",
   startsAt: "2027-11-20T12:30:00Z", venueName: "Hội trường",
   ticketTypeName: "Standard", code: "TBX-TABC-WXYZ-2468", status: "valid",
   qrPayload: "signed-ticket-fixture",
@@ -36,7 +36,7 @@ const ticket = {
 it("đợi vé của đúng đơn, rồi hiển thị mã QR và các nút bị tắt", async () => {
   vi.useFakeTimers();
   let available = false;
-  get.mockImplementation((_path, { params }) => Promise.resolve({
+  get.mockImplementation((path, { params }) => Promise.resolve(path === "/api/v1/showtimes/{id}/event" ? { data: { category: "Nhạc sống" }, response: { status: 200 } } : {
     data: params.query.tab === "past" ? [] : [
       { ...ticket, id: "old-ticket", orderId: "old", eventName: "Sự kiện trước" },
       ...(available ? [ticket] : []),
@@ -74,4 +74,19 @@ it("chuyển sang đăng nhập và giữ lại liên kết của đơn", () => 
   render(<Providers><MyTicketsPage /></Providers>);
   expect(replace).toHaveBeenCalledWith("/login?next=%2Fme%2Ftickets%3Fpaid%3D1%26orderId%3Drecent");
   expect(get).not.toHaveBeenCalled();
+});
+
+it("hiển thị badge theo trạng thái, danh mục và tắt cả hai tính năng V2/V3", async () => {
+  get.mockImplementation((path, { params }) => Promise.resolve(path === "/api/v1/showtimes/{id}/event"
+    ? { data: { category: "Nhạc sống" }, response: { status: 200 } }
+    : { data: params.query.tab === "past" ? [] : ["valid", "used", "transferred", "void"].map((status) => ({ ...ticket, id: status, status })) }));
+  render(<Providers><MyTicketsPage /></Providers>);
+  expect(await screen.findByText("Hợp lệ")).toBeTruthy();
+  expect(screen.getByText("Đã dùng")).toBeTruthy();
+  expect(screen.getByText("Đã chuyển")).toBeTruthy();
+  expect(screen.getByText("Đã hủy")).toBeTruthy();
+  expect(await screen.findAllByText("Nhạc sống")).toHaveLength(4);
+  for (const button of screen.getAllByRole<HTMLButtonElement>("button", { name: /Tải vé|Tặng vé/ })) {
+    expect(button.disabled).toBe(true);
+  }
 });

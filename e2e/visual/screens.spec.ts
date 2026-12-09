@@ -1,5 +1,5 @@
 import { expect, test as base, type Locator, type Page } from "@playwright/test";
-import { choose, completePayment, eventPath, login, showtimeId } from "../purchase-helpers";
+import { eventPath, login, showtimeId } from "../purchase-helpers";
 
 const viewports = [{ width: 1280, height: 800 }, { width: 375, height: 812 }];
 const screenshotStyle = "nextjs-portal { visibility: hidden; }";
@@ -28,6 +28,10 @@ async function capture(page: Page, name: string, ready: Locator) {
   await expect(ready).toBeVisible();
   for (const viewport of viewports) {
     await page.setViewportSize(viewport);
+    await page.evaluate(() => {
+      if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
+    });
+    await expect(page.locator(":focus")).toHaveCount(0);
     await page.screenshot({
       fullPage: true,
       style: screenshotStyle,
@@ -77,33 +81,37 @@ test("Đăng nhập và các màn mua vé", async ({ observedPage: page, request
   await page.keyboard.press("Escape");
   await expect(signOut).toBeHidden();
   await expect(account).toBeFocused();
-  await page.goto("/me/tickets");
-  const ticket = page.getByText("QR ký số Ed25519 · Đưa staff quét tại cổng").first();
-  const noTickets = page.getByText("Bạn chưa có vé trong mục này.");
-  await expect(ticket.or(noTickets)).toBeVisible();
-  const hasTicket = await ticket.isVisible();
-  if (hasTicket) await capture(page, "ve-cua-toi", ticket);
-
   await page.goto(eventPath);
   const buy = page.getByRole("button", { name: "Mua vé" });
-  await expect(page.getByRole("button", { name: "Tăng số lượng Phổ thông" })).toBeEnabled();
+  await page.getByRole("button", { name: "Tăng số lượng Phổ thông" }).click();
   await capture(page, "chi-tiet", buy);
 
-  await choose(page, 1);
+  await buy.click();
   await expect(page).toHaveURL(/\/checkout\//);
   const pay = page.getByRole("button", { name: "Thanh toán", exact: true });
   await expect(pay).toBeEnabled();
   await capture(page, "thanh-toan", page.getByRole("timer"));
-  if (hasTicket) {
-    await page.getByRole("button", { name: "Huỷ giữ chỗ" }).click();
-    await expect(page).toHaveURL(eventPath);
-    return;
-  }
   await pay.click();
   await expect(page).toHaveURL(/:8081\/pay\//);
-  await completePayment(page);
+  const orderEndpoint = /\/api\/v1\/orders\/[^/?]+$/;
+  // Capture the loading state while the real order response is in flight.
+  let resumeOrder!: () => void;
+  const canReadOrder = new Promise<void>((resolve) => { resumeOrder = resolve; });
+  await page.route(orderEndpoint, async (route) => {
+    await canReadOrder;
+    await route.continue();
+  });
+  try {
+    await page.getByRole("button", { name: "Thanh toán thành công" }).click();
+    await expect(page).toHaveURL(/\/orders\/[^/]+\/result/);
+    await capture(page, "ket-qua", page.getByRole("heading", { name: "Kết quả thanh toán" }));
+  } finally {
+    resumeOrder();
+  }
+  await expect(page).toHaveURL(/\/me\/tickets\?paid=1/);
   await expect(page.getByText("Bạn có thể xem vé ở bên dưới.", { exact: false })).toBeVisible();
-  await capture(page, "ve-cua-toi", ticket);
+  await capture(page, "ve-cua-toi", page.getByText("QR ký số Ed25519 · Đưa staff quét tại cổng").first());
+
 });
 
 test("Dashboard BTC", async ({ observedPage: page, request }) => {

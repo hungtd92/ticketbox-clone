@@ -6,7 +6,7 @@ export default function BuyerLayout({ children }: { children: ReactNode }) {
   return (
     <div className="flex min-h-screen flex-col">
       <SiteHeader />
-      <main className="mx-auto w-full max-w-page flex-1 px-gutter-lg pb-gutter-xl pt-gutter-xl lg:px-section lg:py-8">{children}</main>
+      <main className="mx-auto w-full max-w-page flex-1 px-gutter-lg pb-gutter-xl pt-gutter-xl lg:px-section lg:py-8 has-[>[data-checkout]]:max-w-none has-[>[data-checkout]]:bg-surface-container-low has-[>[data-checkout]]:p-0">{children}</main>
       <SiteFooter />
     </div>
   );
