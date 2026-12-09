@@ -89,9 +89,17 @@ export function eventDateAndTime(value: string) {
   return `${eventDate(value)} · ${localTime.format(new Date(value))}`;
 }
 
-export function eventTime(value: string) {
+export function showtimeClock(value: string) {
+  return localTime.format(new Date(value));
+}
+
+export function showtimeDate(value: string) {
   const date = new Date(value);
   const parts = Object.fromEntries(localDate.formatToParts(date).map(({ type, value }) => [type, value]));
   const weekday = parts.weekday.replace(/(^|\s)\p{L}/gu, (match) => match.toLocaleUpperCase("vi"));
-  return `${weekday}, ${parts.day}/${parts.month} · ${localTime.format(date)}`;
+  return `${weekday}, ${parts.day}/${parts.month}`;
+}
+
+export function eventTime(value: string) {
+  return `${showtimeDate(value)} · ${showtimeClock(value)}`;
 }

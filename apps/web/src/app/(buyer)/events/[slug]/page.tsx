@@ -1,3 +1,5 @@
+import { Button } from "@ticketbox/ui/button";
+import { Icon } from "@ticketbox/ui/icon";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { loadEventDetail } from "../../../../features/catalog/catalog-api";
@@ -25,17 +27,22 @@ export default async function EventPage({ params }: { params: Promise<{ slug: st
         <span aria-hidden>/</span>
         <span aria-current="page">{event.title}</span>
       </nav>
-      <EventCover url={event.coverUrl} className="h-52 rounded-2xl md:h-[320px]" />
-      <ShowtimePicker event={event}>
-          <header className="space-y-2">
-            <p className="text-body-sm font-semibold uppercase text-primary-ink">{event.category}</p>
-            <h1 className="break-words text-3xl font-bold">{event.title}</h1>
-            <div className="flex flex-wrap gap-x-6 gap-y-2 text-body-md text-ink-2">
-              {event.venue && <p>{event.venue.name}, {event.venue.city}</p>}
-              <p>Ban tổ chức {event.organizerName}</p>
-            </div>
-          </header>
-      </ShowtimePicker>
+      <header className="flex flex-wrap items-end justify-between gap-gutter-md">
+        <div className="min-w-0 space-y-gutter-sm">
+          <p className="text-label-sm font-semibold uppercase text-primary">{event.category}</p>
+          <h1 className="break-words text-headline-lg-mobile font-bold md:text-headline-lg">{event.title}</h1>
+          <div className="flex flex-wrap items-center gap-x-gutter-lg gap-y-gutter-xs text-body-md text-muted">
+            {event.venue && <p className="flex items-center gap-gutter-xs"><Icon name="location_on" className="!text-base" />{event.venue.name} · {event.venue.city}</p>}
+            <p>BTC: <span className="font-medium text-ink">{event.organizerName}</span></p>
+          </div>
+        </div>
+        <div className="flex flex-wrap gap-gutter-xs">
+          <Button disabled variant="secondary" className="gap-gutter-xs disabled:border-transparent disabled:bg-transparent"><Icon name="ios_share" className="!text-base" />Chia sẻ · V3</Button>
+          <Button disabled variant="secondary" className="gap-gutter-xs disabled:border-transparent disabled:bg-transparent"><Icon name="favorite_border" className="!text-base" />Lưu · V3</Button>
+        </div>
+      </header>
+      <EventCover url={event.coverUrl} className="h-[200px] rounded-xl md:h-[320px]" />
+      <ShowtimePicker event={event} />
     </div>
   );
 }

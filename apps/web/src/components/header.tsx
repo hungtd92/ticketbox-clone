@@ -45,7 +45,7 @@ function HeaderSearch() {
         placeholder="Tìm sự kiện, nghệ sĩ, địa điểm"
         className="min-h-target min-w-0 rounded-full bg-transparent px-gutter-lg text-body-md placeholder:text-muted focus-visible:outline-primary" />
       <Button type="submit" aria-label="Tìm kiếm" className="rounded-full px-0 md:col-start-3 md:row-start-1">
-        <Icon name="search" className="text-xl leading-none" />
+        <Icon name="search" className="!text-xl leading-none" />
       </Button>
       <select name="city" aria-label="Thành phố" defaultValue={city}
         className="col-span-2 mx-gutter-md mb-gutter-xs min-h-target min-w-0 max-w-44 rounded-full border border-border bg-surface px-gutter-sm text-body-sm focus-visible:outline-primary md:col-span-1 md:col-start-2 md:row-start-1 md:m-0 md:rounded-none md:border-0 md:border-l">
@@ -55,7 +55,7 @@ function HeaderSearch() {
   );
 }
 
-function BuyerNavigation({ pathname }: { pathname: string }) {
+function BuyerNavigation({ pathname, compact }: { pathname: string; compact: boolean }) {
   const { data: session } = useSession();
   const signOut = useSignOut();
   const [open, setOpen] = useState(false);
@@ -66,18 +66,18 @@ function BuyerNavigation({ pathname }: { pathname: string }) {
   const isTickets = pathname === "/me/tickets";
 
   function ticketLink() {
-    return <Link href={session ? "/me/tickets" : "/login?next=/me/tickets"} aria-current={isTickets ? "page" : undefined} className={navigationLink}>Vé của tôi</Link>;
+    return <Link href={session ? "/me/tickets" : "/login?next=/me/tickets"} aria-current={isTickets ? "page" : undefined} className={`${navigationLink} whitespace-nowrap ${isTickets ? "!rounded-full bg-primary-soft !text-primary" : ""}`}>Vé của tôi</Link>;
   }
 
   return (
     <nav aria-label="Điều hướng chính" className="ml-auto flex min-w-0 items-center gap-gutter-xs text-body-sm">
-      <div className="hidden items-center gap-gutter-xs lg:flex">
+      <div className={compact ? "flex" : "hidden items-center gap-gutter-xs lg:flex"}>
         {ticketLink()}
-        <Link href="/org/events" className={navigationLink}>Dành cho BTC</Link>
-        {session?.user.role === "admin" && <Link href="/admin" className={navigationLink}>Quản trị</Link>}
+        {!compact && <Link href="/org/events" className={navigationLink}>Dành cho BTC</Link>}
+        {!compact && session?.user.role === "admin" && <Link href="/admin" className={navigationLink}>Quản trị</Link>}
       </div>
       {!session && <Button asChild><Link href="/login">Đăng nhập</Link></Button>}
-      <div className={session ? "relative min-w-0" : "relative lg:hidden"}
+      {(session || !compact) && <div className={session ? "relative min-w-0" : "relative lg:hidden"}
         onBlur={(event) => {
           if (!event.currentTarget.contains(event.relatedTarget)) setOpen(false);
         }}
@@ -89,11 +89,11 @@ function BuyerNavigation({ pathname }: { pathname: string }) {
           }
         }}>
         <Button ref={trigger} variant="secondary" aria-expanded={open} aria-controls={menuId}
-          aria-label={session ? undefined : "Menu"} className="max-w-full gap-gutter-sm rounded-full"
+          aria-label={session ? undefined : "Menu"} className={`max-w-full gap-gutter-sm rounded-full ${compact ? "px-gutter-sm text-body-sm lg:px-gutter-md" : ""}`}
           onClick={() => setOpen(!open)}>
           {session ? (
             <>
-              <span aria-hidden="true" className="grid size-7 shrink-0 place-items-center rounded-full bg-ink text-surface">{initial}</span>
+              <span aria-hidden="true" className="grid size-7 shrink-0 place-items-center rounded-full bg-ink text-background">{initial}</span>
               <span className="truncate">{name || "Tài khoản"}</span>
             </>
           ) : <Icon name="menu" />}
@@ -105,8 +105,8 @@ function BuyerNavigation({ pathname }: { pathname: string }) {
           }}>
           <div className="grid">{ticketLink()}</div>
           <div className="grid lg:hidden">
-            <Link href="/org/events" className={navigationLink}>Dành cho BTC</Link>
-            {session?.user.role === "admin" && <Link href="/admin" className={navigationLink}>Quản trị</Link>}
+            {!compact && <Link href="/org/events" className={navigationLink}>Dành cho BTC</Link>}
+            {!compact && session?.user.role === "admin" && <Link href="/admin" className={navigationLink}>Quản trị</Link>}
           </div>
           {session ? (
             <button type="button" className={`${navigationLink} w-full`} disabled={signOut.isPending}
@@ -114,42 +114,51 @@ function BuyerNavigation({ pathname }: { pathname: string }) {
           ) : null}
           {signOut.isError && <p role="alert" className="px-gutter-md text-danger">Không thể đăng xuất. Vui lòng thử lại.</p>}
         </div>
-      </div>
+      </div>}
     </nav>
   );
 }
 
-type SiteHeaderProps = { variant: "minimal"; showtime: ReactNode } | { variant?: "default" };
+export function PurchaseSteps({ step }: { step: 2 | 3 }) {
+  const labels = ["Chọn vé", "Thông tin & thanh toán", "Nhận vé"];
+  return <>
+    <span className="text-label-md text-primary sm:hidden">Bước {step}/3</span>
+    <ol aria-label="Các bước mua vé" className="sr-only gap-gutter-xl text-label-md sm:not-sr-only sm:flex">
+      {labels.map((label, index) => {
+        const number = index + 1;
+        return <li key={label} aria-current={number === step ? "step" : undefined}
+          className={number === step ? "font-semibold text-primary" : number < step ? "text-success" : "text-muted"}>
+          {number}. {label}{number < step && <Icon name="check" className="ml-gutter-xs align-middle !text-base" />}
+        </li>;
+      })}
+    </ol>
+  </>;
+}
+
+type SiteHeaderProps = { variant: "minimal"; showtime: ReactNode } | { variant?: "default" | "compact" };
 
 export function SiteHeader(props: SiteHeaderProps = {}) {
   const pathname = usePathname();
-  if (props.variant === "minimal") {
+  const isCheckout = pathname.startsWith("/checkout/");
+  const isResult = /^\/orders\/[^/]+\/result$/.test(pathname);
+  if (props.variant === "minimal" || isCheckout || isResult) {
     return <header className={headerStyle}>
-      <div className={`${headerRow} justify-between`}>
+      <div className={`${headerRow} justify-between lg:py-gutter-lg`}>
         <Logo />
-        <div className="min-w-0 break-words text-right text-body-sm text-muted">{props.showtime}</div>
+        {props.variant === "minimal"
+          ? <div className="min-w-0 break-words text-right text-body-sm text-muted">{props.showtime}</div>
+          : <PurchaseSteps step={isResult ? 3 : 2} />}
       </div>
     </header>;
   }
-  if (pathname.startsWith("/checkout/")) {
-    return <header className={headerStyle}>
-      <div className={`${headerRow} flex-wrap justify-between`}>
-        <Logo />
-        <ol aria-label="Các bước mua vé" className="flex flex-wrap gap-3 text-body-md">
-          <li className="text-success">1. Chọn vé ✓</li>
-          <li aria-current="step" className="font-semibold text-primary-ink">2. Thông tin &amp; thanh toán</li>
-          <li className="text-muted">3. Nhận vé</li>
-        </ol>
-      </div>
-    </header>;
-  }
-  const showCategories = pathname === "/" || pathname === "/search";
+  const compact = props.variant === "compact" || pathname.startsWith("/events/") || pathname === "/me/tickets";
+  const showCategories = !compact && (pathname === "/" || pathname === "/search");
   return (
     <header className={headerStyle}>
-      <div className={`${headerRow} flex-wrap md:flex-nowrap`}>
+      <div className={`${headerRow} ${compact ? "gap-gutter-xs lg:py-gutter-lg" : "flex-wrap md:flex-nowrap"}`}>
         <Logo />
-        <Suspense><HeaderSearch /></Suspense>
-        <BuyerNavigation key={pathname} pathname={pathname} />
+        {!compact && <Suspense><HeaderSearch /></Suspense>}
+        <BuyerNavigation key={pathname} pathname={pathname} compact={compact} />
       </div>
       {showCategories && <div className="border-t border-border"><Suspense><CategoryChips /></Suspense></div>}
     </header>

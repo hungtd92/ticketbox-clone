@@ -1,7 +1,10 @@
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, expect, test, vi } from "vitest";
 import { CountdownBanner } from "@ticketbox/ui/countdown-banner";
 import { QuantityStepper } from "@ticketbox/ui/quantity-stepper";
+import { PurchaseSteps } from "../../components/header";
+import { BookingSummary, TicketTierRow } from "../catalog/showtime-picker";
+import { HoldReference, PaymentMethods } from "./checkout-details";
 import { ApiProblem } from "../../lib/problem";
 import { remainingSeconds, resultState } from "./model";
 
@@ -55,4 +58,43 @@ test("result stops polling at the timeout or at each terminal state", () => {
   expect(resultState("cancelled", false)).toContain("huỷ");
   expect(resultState("refund_required", false)).toContain("sẽ được hoàn tiền");
   expect(resultState("refunded", false)).toContain("đã được hoàn tiền");
+});
+
+test("Đơn của bạn hiển thị số lượng, tổng tiền và chỉ cho mua khi đã chọn vé", () => {
+  const onBuy = vi.fn();
+  const { rerender } = render(<BookingSummary items={[]} count={0} limit={4} total={0} disabled={false} onBuy={onBuy} />);
+  const buy = screen.getByRole<HTMLButtonElement>("button", { name: "Mua vé" });
+  expect(screen.getByText("0 / 4 vé")).toBeTruthy();
+  expect(buy.disabled).toBe(true);
+  rerender(<BookingSummary items={[{ ticketTypeId: "tier", name: "VIP", qty: 2, price: 125_000 }]}
+    count={2} limit={4} total={250_000} disabled={false} onBuy={onBuy} />);
+  expect(screen.getByText("2 / 4 vé")).toBeTruthy();
+  expect(screen.getByText("Tổng cộng").parentElement?.textContent).toContain("250.000 đ");
+  expect(buy.disabled).toBe(false);
+  fireEvent.click(buy);
+  expect(onBuy).toHaveBeenCalledOnce();
+});
+
+test("E6 hạng hết vé hiển thị trạng thái và tắt cả hai nút", () => {
+  render(<table><tbody><TicketTierRow ticket={{ ticketTypeId: "tier", name: "VIP", description: "Gần sân khấu",
+    saleStatus: "sold_out", price: 200_000, remaining: 0, maxPerOrder: 4 }}
+    value={0} max={0} disabled={false} onChange={vi.fn()} /></tbody></table>);
+  const row = within(screen.getByRole("row"));
+  expect(row.getByText("Hết vé")).toBeTruthy();
+  expect(row.getByText("Gần sân khấu")).toBeTruthy();
+  for (const button of row.getAllByRole<HTMLButtonElement>("button")) expect(button.disabled).toBe(true);
+});
+
+test.each([[2, "Thông tin & thanh toán"], [3, "Nhận vé"]] as const)("đánh dấu bước %i và hiện nhãn di động", (step, label) => {
+  render(<PurchaseSteps step={step} />);
+  const list = screen.getByRole("list", { name: "Các bước mua vé" });
+  expect(list.querySelector('[aria-current="step"]')?.textContent).toContain(label);
+  expect(screen.getByText(`Bước ${step}/3`)).toBeTruthy();
+});
+
+test("mã giữ chỗ rút gọn và chỉ có cổng thử nghiệm được chọn", () => {
+  render(<><HoldReference holdId="8f29a030-67b5-4522-ad45-9ef39fd98270" /><PaymentMethods /></>);
+  expect(screen.getByText("HLD-8F29A")).toBeTruthy();
+  expect(screen.getByRole<HTMLInputElement>("radio", { name: "Cổng thanh toán thử nghiệm" }).checked).toBe(true);
+  expect(screen.getByRole<HTMLInputElement>("radio", { name: /VNPay/ }).disabled).toBe(true);
 });

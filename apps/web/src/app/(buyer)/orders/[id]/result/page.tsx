@@ -4,6 +4,7 @@ import { use, useEffect, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import Link from "next/link";
 import { notFound, useRouter } from "next/navigation";
+import { Badge } from "@ticketbox/ui/badge";
 import { Button } from "@ticketbox/ui/button";
 import { Card } from "@ticketbox/ui/card";
 import { resultState } from "../../../../../features/checkout/model";
@@ -49,20 +50,27 @@ function OrderResult({ id, user, token }: { id: string; user: string; token: str
     setAttempt((previous) => previous + 1);
   }
   if (order.data === null) notFound();
-  if (order.isError) return <Card className="space-y-4 p-5">
-    <p role="alert">{order.error.message}</p>
-    <Button onClick={retry}>Thử lại</Button>
-  </Card>;
+  let badge: { variant: "error" | "warning" | "success" | "status"; label: string } = { variant: "status", label: "Đang xử lý" };
+  if (order.data?.status === "expired") badge = { variant: "warning", label: "Đã hết hạn" };
+  else if (order.isError || terminal) badge = { variant: "error", label: "Thanh toán chưa hoàn tất" };
+  else if (state === "tickets") badge = { variant: "success", label: "Thành công" };
+  else if (timedOut) badge = { variant: "warning", label: "Hết thời gian chờ" };
 
-  return <Card className="mx-auto max-w-tickets space-y-4 p-5">
-    <h1 className="text-xl font-bold">Kết quả thanh toán</h1>
-    {terminal ? <>
-      <p role="status">{state}</p>
-      {order.data?.showtimeId && event.isPending ? <p role="status">Đang tải sự kiện…</p>
-        : event.isError ? <Button variant="secondary" onClick={() => event.refetch()}>Thử tải lại sự kiện</Button>
-        : <Button asChild><Link href={event.data ? `/events/${encodeURIComponent(event.data.slug)}` : "/"}>Về trang sự kiện</Link></Button>}
-    </> : <p role="status">{state === "tickets" ? "Thanh toán thành công. Đang mở Vé của tôi…" : "Đang xử lý thanh toán"}</p>}
-    {timedOut && !terminal && state !== "tickets" && <Button onClick={retry}>Thử lại</Button>}
+  return <Card className="mx-auto max-w-lg space-y-gutter-lg rounded-xl p-gutter-xl text-center sm:p-section">
+    <Badge variant={badge.variant}>{badge.label}</Badge>
+    <h1 className="text-headline-lg-mobile font-bold md:text-headline-lg">Kết quả thanh toán</h1>
+    {order.isError ? <>
+      <p role="alert" className="text-danger">{order.error.message}</p>
+      <Button onClick={retry}>Thử lại</Button>
+    </> : <>
+      {terminal ? <>
+        <p role="status">{state}</p>
+        {order.data?.showtimeId && event.isPending ? <p role="status">Đang tải sự kiện…</p>
+          : event.isError ? <Button variant="secondary" onClick={() => event.refetch()}>Thử tải lại sự kiện</Button>
+          : <Button asChild><Link href={event.data ? `/events/${encodeURIComponent(event.data.slug)}` : "/"}>Về trang sự kiện</Link></Button>}
+      </> : <p role="status">{state === "tickets" ? "Thanh toán thành công. Đang mở Vé của tôi…" : "Đang xử lý thanh toán"}</p>}
+      {timedOut && !terminal && state !== "tickets" && <Button onClick={retry}>Thử lại</Button>}
+    </>}
   </Card>;
 }
 

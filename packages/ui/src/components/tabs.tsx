@@ -9,14 +9,15 @@ type TabsProps<Value extends string> = {
   value: Value;
   onChange: (value: Value) => void;
   children: ReactNode;
+  variant?: "default" | "pill";
 };
 
-export function Tabs<Value extends string>({ label, options, value, onChange, children }: TabsProps<Value>) {
+export function Tabs<Value extends string>({ label, options, value, onChange, children, variant = "default" }: TabsProps<Value>) {
   const id = useId();
   const tabId = (option: Value) => `${id}-${option}`;
   return (
     <div className="contents">
-      <div role="tablist" aria-label={label} className="inline-flex w-fit gap-1 rounded-md bg-border p-1">
+      <div role="tablist" aria-label={label} className={`inline-flex w-fit gap-gutter-xs p-gutter-xs ${variant === "pill" ? "rounded-full border border-border bg-surface-container-low" : "rounded-md bg-border"}`}>
         {options.map((option, index) => (
           <button
             key={option.value}
@@ -35,7 +36,7 @@ export function Tabs<Value extends string>({ label, options, value, onChange, ch
               onChange(next);
               document.getElementById(tabId(next))?.focus();
             }}
-            className={`min-h-target min-w-target rounded-md focus-visible:outline-primary px-4 text-body-md ${value === option.value ? "bg-surface font-semibold text-ink" : "text-muted"}`}
+            className={`min-h-target min-w-target px-gutter-lg text-body-md focus-visible:outline-primary ${variant === "pill" ? "rounded-full" : "rounded-md"} ${value === option.value ? "bg-surface font-semibold text-ink" : "text-muted"}`}
           >{option.label}</button>
         ))}
       </div>

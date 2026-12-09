@@ -10,10 +10,11 @@ import { useSession } from "../../lib/auth";
 import { ApiProblem } from "../../lib/problem";
 import { api } from "../../lib/api";
 import { Card } from "@ticketbox/ui/card";
-import { EventPrice } from "./event-card";
-import { eventTime, ticketPrice, type EventDetailData } from "./model";
+import { Icon } from "@ticketbox/ui/icon";
+import type { components } from "@ticketbox/api-client";
+import { eventTime, showtimeDate, showtimeClock, ticketPrice, type EventDetailData } from "./model";
 
-export function ShowtimePicker({ event, children }: { event: EventDetailData; children?: ReactNode }) {
+export function ShowtimePicker({ event }: { event: EventDetailData }) {
   const router = useRouter();
   const session = useSession();
   const [quantities, setQuantities] = useState<Record<string, number>>({});
@@ -99,104 +100,82 @@ export function ShowtimePicker({ event, children }: { event: EventDetailData; ch
   const venue = selected?.venue ?? event.venue;
 
   return (
-    <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(300px,29%)]">
-      <div className="min-w-0 space-y-6">
-      {children}
-      <Card className="space-y-4 p-5">
-        <h2 className="text-lg font-bold">Chọn suất diễn</h2>
-        {selected ? (
-          <>
-            <div role="group" aria-label="Suất diễn" className="flex flex-wrap gap-2">
+    <div className="grid items-start gap-gutter-xl lg:grid-cols-[minmax(0,1fr)_minmax(300px,31%)] lg:gap-section">
+      <div className="min-w-0 space-y-gutter-xl">
+        <section className="space-y-gutter-lg">
+          <h2 className="text-title-lg font-semibold">Chọn suất diễn</h2>
+          {selected ? <>
+            <div role="group" aria-label="Suất diễn" className="grid gap-gutter-md sm:grid-cols-2">
               {event.showtimes.map((showtime) => {
                 const active = selected.id === showtime.id;
-                return (
-                  <button
-                    type="button"
-                    key={showtime.id}
-                    aria-pressed={active}
-                    className={`min-h-target rounded-md border-2 px-3 py-2 text-left text-body-md font-semibold ${active ? "border-primary bg-primary-soft" : "border-border-strong"}`}
-                    disabled={buy.isPending}
-                    onClick={() => {
-                      setSelectedId(showtime.id);
-                      setQuantities({});
-                      setProblem(undefined);
-                    }}
-                  >
-                    {eventTime(showtime.startsAt)}
-                  </button>
-                );
+                return <button type="button" key={showtime.id} aria-pressed={active}
+                  className={`min-h-target rounded-md border-2 p-gutter-lg text-left text-body-md font-semibold ${active ? "border-primary bg-primary-soft" : "border-border"}`}
+                  disabled={buy.isPending}
+                  onClick={() => {
+                    setSelectedId(showtime.id);
+                    setQuantities({});
+                    setProblem(undefined);
+                  }}>
+                  {showtimeDate(showtime.startsAt)}
+                  <span className="block text-body-sm font-normal text-muted">{showtimeClock(showtime.startsAt)} – {showtimeClock(showtime.endsAt)}</span>
+                </button>;
               })}
             </div>
-            <p aria-live="polite" className="rounded-md bg-warning-soft p-3 text-body-md text-warning-ink">
-              Suất này {selected.saleStatus === "sale_ended" ? "đã đóng bán. Đã mở bán lúc " : "mở bán lúc "}
-              {eventTime(selected.saleStartsAt)}{selected.queueEnabled ? " và có phòng chờ." : "."}
-              {tickets.length > 0 && ` Tối đa ${maxPerOrder} vé mỗi đơn.`}
+            <p aria-live="polite" className="flex items-start gap-gutter-md rounded-md bg-warning-container p-gutter-lg text-body-md text-warning-ink">
+              <Icon name="schedule" className="!text-xl" />
+              <span>Suất này {selected.saleStatus === "sale_ended" ? "đã đóng bán. Đã mở bán lúc " : "mở bán lúc "}
+                <strong>{eventTime(selected.saleStartsAt)}</strong>{selected.queueEnabled ? " và có phòng chờ." : "."}
+                {tickets.length > 0 && <> Tối đa <strong>{maxPerOrder} vé</strong> mỗi đơn.</>}
+              </span>
             </p>
-          </>
-        ) : <p className="text-muted">Chưa có suất diễn.</p>}
-        <h2 className="text-lg font-bold">Hạng vé</h2>
-        {tickets.length > 0 && <EventPrice minPrice={Math.min(...tickets.map((ticket) => ticket.price))} />}
-        {selected && inventory.isPending ? <p role="status">Đang tải hạng vé…</p>
-          : inventory.isError ? <p role="alert" className="text-danger">{inventory.error.message}</p>
-          : tickets.length === 0 ? <p className="text-muted">Chưa có hạng vé.</p>
-          : <div className="overflow-x-auto rounded-md border border-border">
-            <table className="w-full text-left text-body-md">
-              <thead className="border-b border-border text-muted"><tr>
-                <th scope="col" className="p-3">Tên hạng</th><th scope="col" className="p-3">Giá</th>
-                <th scope="col" className="p-3">Trạng thái</th>
-                <th scope="col" className="p-3">Số lượng</th>
-              </tr></thead>
-              <tbody className="divide-y divide-border">
-                {tickets.map((ticket) => {
-                  const soldOut = ticket.remaining === 0;
-                  const almostGone = ticket.remaining <= Math.max(5, (ticket.totalQty ?? 0) / 10);
-                  return <tr key={ticket.ticketTypeId}>
-                    <th scope="row" className="p-3">
-                      {ticket.name}
-                      {ticket.description && <p className="font-normal text-muted">{ticket.description}</p>}
-                    </th>
-                    <td className="whitespace-nowrap p-3 font-semibold">{ticketPrice(ticket.price)}</td>
-                    <td className="whitespace-nowrap p-3"><Badge variant={soldOut ? "error" : almostGone ? "warning" : "success"}>
-                      {soldOut ? "Hết vé" : almostGone ? "Sắp hết" : "Còn vé"}
-                    </Badge></td>
-                    <td className="p-3"><QuantityStepper
-                      name={ticket.name}
-                      value={items.find((item) => item.ticketTypeId === ticket.ticketTypeId)?.qty ?? 0}
-                      max={Math.min(ticket.remaining, ticket.maxPerOrder,
-                        maxPerOrder - count + (items.find((item) => item.ticketTypeId === ticket.ticketTypeId)?.qty ?? 0))}
-                      disabled={ticket.saleStatus !== "on_sale" || soldOut || buy.isPending}
-                      onChange={(qty) => setQuantities((previous) => ({ ...previous, [ticket.ticketTypeId]: qty }))}
-                    /></td>
-                  </tr>;
-                })}
-              </tbody>
-            </table>
-          </div>}
-      </Card>
-      <Card className="space-y-4 p-5">
-        <h2 className="text-lg font-bold">Giới thiệu</h2>
-        <p className="whitespace-pre-wrap text-ink-2">{event.description}</p>
-        <h2 className="text-lg font-bold">Địa điểm</h2>
-        {venue ? (
-          <div className="space-y-1 rounded-md bg-bg p-4 text-ink-2">
-            <p className="font-semibold">{venue.name}</p>
-            <p>{venue.address}, {venue.city}</p>
-          </div>
-        ) : <p className="text-muted">Chưa có thông tin địa điểm.</p>}
-      </Card>
+          </> : <p className="text-muted">Chưa có suất diễn.</p>}
+        </section>
+        <section className="space-y-gutter-lg">
+          <h2 className="text-title-lg font-semibold">Hạng vé</h2>
+          {selected && inventory.isPending ? <p role="status">Đang tải hạng vé…</p>
+            : inventory.isError ? <p role="alert" className="text-danger">{inventory.error.message} <button type="button" className="underline" onClick={() => inventory.refetch()}>Thử lại</button></p>
+            : tickets.length === 0 ? <p className="text-muted">Chưa có hạng vé.</p>
+            : <div className="overflow-x-auto rounded-lg border border-outline-variant">
+              <table role="table" className="w-full text-left text-body-md max-sm:block">
+                <thead role="rowgroup" className="sr-only"><tr role="row">
+                  <th scope="col">Tên hạng</th><th scope="col">Giá</th><th scope="col">Số lượng</th>
+                </tr></thead>
+                <tbody role="rowgroup" className="divide-y divide-border max-sm:block">
+                  {tickets.map((ticket) => {
+                    const value = items.find((item) => item.ticketTypeId === ticket.ticketTypeId)?.qty ?? 0;
+                    return <TicketTierRow key={ticket.ticketTypeId} ticket={ticket} value={value}
+                      max={Math.min(ticket.remaining, ticket.maxPerOrder, maxPerOrder - count + value)}
+                      disabled={buy.isPending}
+                      onChange={(qty) => setQuantities((previous) => ({ ...previous, [ticket.ticketTypeId]: qty }))} />;
+                  })}
+                </tbody>
+              </table>
+            </div>}
+        </section>
+        <div className="space-y-gutter-xl border-t border-border pt-gutter-xl">
+          <section className="space-y-gutter-sm">
+            <h2 className="text-title-lg font-semibold">Giới thiệu</h2>
+            <p className="whitespace-pre-wrap text-body-md text-muted">{event.description}</p>
+          </section>
+          <section className="space-y-gutter-sm">
+            <h2 className="text-title-lg font-semibold">Địa điểm</h2>
+            {venue ? (
+              <Card className="space-y-gutter-xs bg-surface-container-low p-gutter-xl text-body-md">
+                <p className="font-semibold">{venue.name}</p>
+                <p className="text-muted">{venue.address}, {venue.city}</p>
+              </Card>
+            ) : <p className="text-muted">Chưa có thông tin địa điểm.</p>}
+          </section>
+          <section className="space-y-gutter-sm">
+            <h2 className="text-title-lg font-semibold">Chính sách vé</h2>
+            <p className="text-body-md text-muted">Vé điện tử kèm mã QR được gửi qua email và hiển thị trong mục Vé của tôi.</p>
+          </section>
+        </div>
       </div>
-      <Card className="space-y-4 p-5 lg:sticky lg:top-6">
-        <h2 className="text-lg font-bold">Đơn của bạn</h2>
-        {items.map((item) => <div key={item.ticketTypeId} className="flex justify-between gap-2 text-body-md">
-          <span>{item.qty} × {item.name}</span><span>{ticketPrice(item.qty * item.price)}</span>
-        </div>)}
-        <p className="flex justify-between gap-2 border-t border-border pt-3 font-semibold">
-          <span>Tạm tính</span><span>{ticketPrice(subtotal)}</span>
-        </p>
+      <BookingSummary items={items} count={count} limit={tickets.length ? maxPerOrder : 0} total={subtotal}
+        disabled={session.isPending || buy.isPending || buy.isSuccess} onBuy={purchase}>
         {problem && !problem.holdId && <p role="alert" className="text-danger">{problem.message}</p>}
-        <Button className="w-full" disabled={!count || session.isPending || buy.isPending || buy.isSuccess} onClick={purchase}>Mua vé</Button>
-        <p className="text-body-sm text-muted">Vé được giữ 10 phút sau khi chọn.</p>
-      </Card>
+      </BookingSummary>
       <dialog ref={dialog} aria-labelledby="active-hold-title" className="max-w-sm rounded-md bg-surface p-5 text-ink backdrop:bg-ink/50">
         <h2 id="active-hold-title" className="text-lg font-bold">Bạn đang giữ vé cho suất này</h2>
         <div className="mt-4 flex flex-wrap gap-2">
@@ -207,4 +186,62 @@ export function ShowtimePicker({ event, children }: { event: EventDetailData; ch
       </dialog>
     </div>
   );
+}
+
+type Tier = components["schemas"]["TicketTypeAvailability"];
+
+export function TicketTierRow({ ticket, value, max, disabled, onChange }: {
+  ticket: Tier;
+  value: number;
+  max: number;
+  disabled: boolean;
+  onChange: (value: number) => void;
+}) {
+  const soldOut = ticket.remaining === 0;
+  const almostGone = ticket.remaining <= Math.max(5, (ticket.totalQty ?? 0) / 10);
+  return <tr role="row" className={`max-sm:grid max-sm:grid-cols-[minmax(0,1fr)_auto] max-sm:items-center max-sm:gap-y-gutter-sm max-sm:p-gutter-md ${soldOut ? "bg-surface-container-low text-muted" : ""}`}>
+    <th role="rowheader" scope="row" className="max-sm:col-span-2 sm:p-gutter-lg">
+      <div className="flex flex-wrap items-center gap-x-gutter-sm gap-y-gutter-xs">
+        <span>{ticket.name}</span>
+        <Badge variant={soldOut ? "error" : almostGone ? "warning" : "success"}>
+          {soldOut ? "Hết vé" : almostGone ? "Sắp hết" : "Còn vé"}
+        </Badge>
+      </div>
+      {ticket.description && <p className="mt-gutter-xs text-body-sm font-normal text-muted">{ticket.description}</p>}
+    </th>
+    <td role="cell" className="whitespace-nowrap font-semibold tabular-nums sm:px-gutter-sm sm:text-right">{ticketPrice(ticket.price)}</td>
+    <td role="cell" className="sm:w-0 sm:px-gutter-lg">
+      <QuantityStepper name={ticket.name} value={value} max={max}
+        disabled={ticket.saleStatus !== "on_sale" || soldOut || disabled} onChange={onChange} />
+    </td>
+  </tr>;
+}
+
+export function BookingSummary({ items, count, limit, total, disabled, onBuy, children }: {
+  items: ReadonlyArray<{ ticketTypeId: string; name: string; qty: number; price: number }>;
+  count: number;
+  limit: number;
+  total: number;
+  disabled: boolean;
+  onBuy: () => void;
+  children?: ReactNode;
+}) {
+  return <Card variant="elevated" className="space-y-gutter-lg p-gutter-xl lg:sticky lg:top-gutter-xl">
+    <div className="flex items-center justify-between gap-gutter-sm border-b border-border pb-gutter-lg">
+      <h2 className="text-title-lg font-semibold">Đơn của bạn</h2>
+      <p aria-live="polite" className="text-body-sm tabular-nums text-muted">{count} / {limit} vé</p>
+    </div>
+    <div className="space-y-gutter-sm text-body-md tabular-nums">
+      {items.map((item) => <p key={item.ticketTypeId} className="flex justify-between gap-gutter-sm">
+        <span>{item.qty} × {item.name}</span><span>{ticketPrice(item.qty * item.price)}</span>
+      </p>)}
+      <p className="flex justify-between gap-gutter-sm text-muted"><span>Phí dịch vụ</span><span>{ticketPrice(0)}</span></p>
+    </div>
+    <p className="flex justify-between gap-gutter-sm border-t border-border pt-gutter-lg text-title-lg font-semibold tabular-nums">
+      <span>Tổng cộng</span><span>{ticketPrice(total)}</span>
+    </p>
+    {children}
+    <Button className="w-full" disabled={!count || disabled} onClick={onBuy}>Mua vé</Button>
+    <p className="text-center text-body-sm text-muted">Vé được giữ 10 phút sau khi chọn.</p>
+  </Card>;
 }
