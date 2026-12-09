@@ -9,6 +9,7 @@ import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
 import org.springframework.modulith.ApplicationModuleListener;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 import ticketbox.inventory.v1.GetAvailabilitySummaryRequest;
 import ticketbox.inventory.v1.ShowtimeAvailabilitySummary;
 import vn.ticketbox.api.model.PublicEventCard;
@@ -52,6 +53,7 @@ class CatalogInventory {
         events.publishEvent(new CatalogPriceChanged(eventId));
     }
 
+    @Transactional
     void refreshPrices(List<UUID> ids) {
         if (ids.isEmpty()) {
             return;

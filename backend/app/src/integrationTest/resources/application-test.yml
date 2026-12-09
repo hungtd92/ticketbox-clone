@@ -5,5 +5,4 @@ jobrunr:
 spring:
   datasource:
     hikari:
-      # Spring may close cached test contexts after their Testcontainers databases stop.
-      connection-timeout: 3000
+      leak-detection-threshold: ${SPRING_DATASOURCE_HIKARI_LEAK_DETECTION_THRESHOLD:10000}

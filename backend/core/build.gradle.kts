@@ -5,6 +5,7 @@ dependencies {
     add("implementation", "com.google.zxing:core:3.5.3")
     add("implementation", "software.amazon.awssdk:s3:2.31.78")
     add("implementation", libs.spring.modulith.core)
+    add("implementation", "org.springframework.modulith:spring-modulith-events-api:${libs.versions.spring.modulith.get()}")
     add("implementation", "com.meilisearch.sdk:meilisearch-java:0.22.1")
     add("implementation", "com.squareup.okhttp3:okhttp")
     add("testImplementation", "org.springframework.boot:spring-boot-starter-test")

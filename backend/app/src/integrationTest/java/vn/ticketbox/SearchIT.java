@@ -2,6 +2,9 @@ package vn.ticketbox;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.awaitility.Awaitility.await;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.doAnswer;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -36,6 +39,8 @@ import org.springframework.test.annotation.DirtiesContext;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
+import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 import org.testcontainers.DockerClientFactory;
 import org.testcontainers.containers.GenericContainer;
 import org.testcontainers.containers.PostgreSQLContainer;
@@ -44,6 +49,7 @@ import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
 import org.testcontainers.utility.DockerImageName;
 import org.yaml.snakeyaml.Yaml;
+import vn.ticketbox.platform.redis.RedisLeaseLock;
 import vn.ticketbox.platform.security.JwtIssuer;
 
 @Testcontainers
@@ -133,11 +139,20 @@ class SearchIT {
     @Autowired private JdbcTemplate jdbc;
     @Autowired private ObjectMapper json;
     @Autowired private JwtIssuer jwt;
+    @MockitoSpyBean private RedisLeaseLock indexLock;
     @LocalServerPort private int port;
     private final HttpClient client = HttpClient.newHttpClient();
 
     @Test
     void publishesSearchableEventsAndRebuildsWithoutDuplicates() throws Exception {
+        doAnswer(
+                        invocation -> {
+                            assertThat(TransactionSynchronizationManager.isSynchronizationActive())
+                                    .isFalse();
+                            return invocation.callRealMethod();
+                        })
+                .when(indexLock)
+                .run(eq("catalog-search"), any());
         jdbc.update(
                 "INSERT INTO app.organizers (id, name, status) VALUES (?, 'Đồi Gió', 'approved')",
                 ORGANIZER);
@@ -220,33 +235,31 @@ class SearchIT {
 
         assertThat(post(REINDEX, null).statusCode()).isEqualTo(401);
         assertThat(post(REINDEX, buyer).statusCode()).isEqualTo(403);
-        for (int count = 1; count <= 2; count++) {
-            assertThat(post(REINDEX, admin).statusCode()).isEqualTo(202);
-            int expected = count;
-            await().atMost(Duration.ofSeconds(15))
-                    .untilAsserted(
-                            () -> {
-                                assertThat(
-                                                jdbc.queryForObject(
-                                                        """
+        assertThat(post(REINDEX, admin).statusCode()).isEqualTo(202);
+        assertThat(post(REINDEX, admin).statusCode()).isEqualTo(202);
+        await().atMost(Duration.ofSeconds(15))
+                .untilAsserted(
+                        () -> {
+                            assertThat(
+                                            jdbc.queryForObject(
+                                                    """
 SELECT count(*) FROM app.event_publication
 WHERE listener_id LIKE '%SearchIndexer.onSearchReindexRequested%'
   AND completion_date IS NOT NULL
 """,
-                                                        Integer.class))
-                                        .isEqualTo(expected);
-                                assertThat(
-                                                jdbc.queryForObject(
-                                                        """
+                                                    Integer.class))
+                                    .isEqualTo(2);
+                            assertThat(
+                                            jdbc.queryForObject(
+                                                    """
 SELECT count(*) FROM app.audit_logs
 WHERE action = 'reindex' AND target_type = 'search' AND actor_user_id = ?
 """,
-                                                        Integer.class,
-                                                        actor))
-                                        .isEqualTo(expected);
-                                assertSlugs("", "weekend-music", "seeded-music", "month-workshop");
-                            });
-        }
+                                                    Integer.class,
+                                                    actor))
+                                    .isEqualTo(2);
+                            assertSlugs("", "weekend-music", "seeded-music", "month-workshop");
+                        });
 
         assertSlugs("?category=" + encode("Hội thảo"), "month-workshop");
         assertSlugs("?city=" + encode("Đà Lạt"), "weekend-music", "seeded-music");

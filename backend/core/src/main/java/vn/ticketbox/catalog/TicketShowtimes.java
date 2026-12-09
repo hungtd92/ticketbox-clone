@@ -34,6 +34,7 @@ WHERE s.id IN (:showtimes)
 """)
                 .param("showtimes", showtimeIds)
                 .query(Details.class)
+                .list()
                 .stream()
                 .collect(Collectors.toMap(Details::showtimeId, Function.identity()));
     }

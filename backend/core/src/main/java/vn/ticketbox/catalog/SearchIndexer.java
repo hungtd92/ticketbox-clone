@@ -21,18 +21,22 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import java.util.function.Consumer;
+import java.util.function.Supplier;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.namedparam.MapSqlParameterSource;
 import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
-import org.springframework.modulith.ApplicationModuleListener;
+import org.springframework.modulith.events.ApplicationModuleListener;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 import vn.ticketbox.api.model.PublicEventCard;
 import vn.ticketbox.api.model.PublicSaleStatus;
 import vn.ticketbox.api.model.SearchEventPage;
 import vn.ticketbox.platform.id.UuidV7;
+import vn.ticketbox.platform.redis.RedisLeaseLock;
 
 @Service
 public class SearchIndexer {
@@ -46,6 +50,7 @@ public class SearchIndexer {
     private final ApplicationEventPublisher events;
     private final Clock clock;
     private final CatalogInventory catalogInventory;
+    private final RedisLeaseLock indexLock;
 
     SearchIndexer(
             @Value("${ticketbox.search.url}") String url,
@@ -55,7 +60,8 @@ public class SearchIndexer {
             SearchOrganizerNames organizers,
             ApplicationEventPublisher events,
             Clock clock,
-            CatalogInventory catalogInventory) {
+            CatalogInventory catalogInventory,
+            RedisLeaseLock indexLock) {
         this.client = key.isBlank() ? null : new Client(new Config(url, key));
         this.json = json;
         this.jdbc = jdbc;
@@ -63,6 +69,7 @@ public class SearchIndexer {
         this.events = events;
         this.clock = clock;
         this.catalogInventory = catalogInventory;
+        this.indexLock = indexLock;
     }
 
     public boolean configured() {
@@ -127,36 +134,36 @@ public class SearchIndexer {
         events.publishEvent(new SearchReindexRequested(UuidV7.next(), actor, clock.instant()));
     }
 
-    @ApplicationModuleListener
+    @ApplicationModuleListener(propagation = Propagation.NOT_SUPPORTED)
     public void onEventReviewed(EventReviewed event) {
         if (!"approve".equals(event.action())) {
             return;
         }
-        lockIndex();
-        catalogInventory.refreshPrices(List.of(event.targetId()));
-        indexEvent(event.targetId());
+        withIndexLock(
+                renew -> {
+                    catalogInventory.refreshPrices(List.of(event.targetId()));
+                    indexEvent(event.targetId(), renew);
+                });
     }
 
-    @ApplicationModuleListener
+    @ApplicationModuleListener(propagation = Propagation.NOT_SUPPORTED)
     public void onCatalogPriceChanged(CatalogPriceChanged event) {
         if (configured()) {
-            lockIndex();
-            indexEvent(event.eventId());
+            withIndexLock(renew -> indexEvent(event.eventId(), renew));
         }
     }
 
-    private void indexEvent(UUID eventId) {
+    private void indexEvent(UUID eventId, Runnable renew) {
         var documents = documents(eventId, null);
         if (!documents.isEmpty()) {
-            var index = ensureIndex(EVENTS, false);
-            await(index, index.addDocuments(encode(documents), "id"));
+            var index = ensureIndex(EVENTS, false, renew);
+            await(index, renew, () -> index.addDocuments(encode(documents), "id"));
         }
     }
 
-    @ApplicationModuleListener
+    @ApplicationModuleListener(propagation = Propagation.NOT_SUPPORTED)
     public void onSearchReindexRequested(SearchReindexRequested event) {
-        lockIndex();
-        rebuild(ensureIndex(EVENTS, false));
+        withIndexLock(renew -> rebuild(ensureIndex(EVENTS, false, renew), renew));
     }
 
     public boolean healthy() {
@@ -167,47 +174,52 @@ public class SearchIndexer {
         }
     }
 
-    @Transactional
+    @Transactional(propagation = Propagation.NEVER)
     public void initialize(boolean dev) {
-        lockIndex();
-        var index = ensureIndex(EVENTS, true);
-        if (dev) {
-            rebuild(index);
-        }
+        withIndexLock(
+                renew -> {
+                    var index = ensureIndex(EVENTS, true, renew);
+                    if (dev) {
+                        rebuild(index, renew);
+                    }
+                });
     }
 
-    private void rebuild(Index live) {
-        var staging = ensureIndex(REBUILD, true);
-        await(staging, staging.deleteAllDocuments());
+    private void withIndexLock(Consumer<Runnable> work) {
+        if (!configured()) {
+            throw unavailable();
+        }
+        indexLock.run("catalog-search", work);
+    }
+
+    private void rebuild(Index live, Runnable renew) {
+        var staging = ensureIndex(REBUILD, true, renew);
+        await(staging, renew, staging::deleteAllDocuments);
         UUID cursor = null;
         List<SearchDocument> batch;
         do {
             batch = documents(null, cursor);
             if (!batch.isEmpty()) {
                 catalogInventory.refreshPrices(batch.stream().map(SearchDocument::id).toList());
-                batch = documents(null, cursor);
-                await(staging, staging.addDocuments(encode(batch), "id"));
-                cursor = batch.getLast().id();
+                var refreshed = documents(null, cursor);
+                await(staging, renew, () -> staging.addDocuments(encode(refreshed), "id"));
+                batch = refreshed;
+                cursor = refreshed.getLast().id();
             }
         } while (batch.size() == BATCH_SIZE);
         await(
                 live,
-                client.swapIndexes(
-                        new SwapIndexesParams[] {
-                            new SwapIndexesParams().setIndexes(new String[] {EVENTS, REBUILD})
-                        }));
-        await(staging, client.deleteIndex(REBUILD));
+                renew,
+                () ->
+                        client.swapIndexes(
+                                new SwapIndexesParams[] {
+                                    new SwapIndexesParams()
+                                            .setIndexes(new String[] {EVENTS, REBUILD})
+                                }));
+        await(staging, renew, () -> client.deleteIndex(REBUILD));
     }
 
-    private void lockIndex() {
-        if (!configured()) {
-            throw unavailable();
-        }
-        // Keep rebuilds and single-document writes ordered across backend instances.
-        jdbc.getJdbcTemplate().execute("SELECT pg_advisory_xact_lock(741795116)");
-    }
-
-    private Index ensureIndex(String uid, boolean configure) {
+    private Index ensureIndex(String uid, boolean configure, Runnable renew) {
         try {
             client.getIndex(uid);
         } catch (MeilisearchApiException ex) {
@@ -215,7 +227,7 @@ public class SearchIndexer {
                 throw ex;
             }
             var index = client.index(uid);
-            await(index, client.createIndex(uid, "id"));
+            await(index, renew, () -> client.createIndex(uid, "id"));
             configure = true;
         }
         var index = client.index(uid);
@@ -228,14 +240,15 @@ public class SearchIndexer {
                                     })
                             .setFilterableAttributes(
                                     new String[] {"category", "city", "nextShowtimeAt", "minPrice"})
-                            .setSortableAttributes(new String[] {"nextShowtimeAt", "minPrice"});
-            await(index, index.updateSettings(settings));
+                            .setSortableAttributes(new String[] {"nextShowtimeAt"});
+            await(index, renew, () -> index.updateSettings(settings));
         }
         return index;
     }
 
-    private void await(Index index, TaskInfo task) {
-        int uid = task.getTaskUid();
+    private void await(Index index, Runnable renew, Supplier<TaskInfo> submit) {
+        renew.run();
+        int uid = submit.get().getTaskUid();
         index.waitForTask(uid, 15_000, 100);
         if (client.getTask(uid).getStatus() != TaskStatus.SUCCEEDED) {
             throw new MeilisearchException("Meilisearch indexing task failed: " + uid);

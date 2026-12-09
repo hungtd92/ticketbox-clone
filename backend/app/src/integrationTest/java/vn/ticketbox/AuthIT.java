@@ -34,6 +34,7 @@ import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 import org.testcontainers.containers.GenericContainer;
 import org.testcontainers.containers.PostgreSQLContainer;
 import org.testcontainers.junit.jupiter.Container;
@@ -76,6 +77,8 @@ class AuthIT {
     void collectMail() {
         doAnswer(
                         invocation -> {
+                            assertThat(TransactionSynchronizationManager.isSynchronizationActive())
+                                    .isFalse();
                             SimpleMailMessage message = invocation.getArgument(0);
                             String email = message.getTo()[0];
                             String code = message.getText().replaceFirst(".*?([0-9]{6}).*", "$1");

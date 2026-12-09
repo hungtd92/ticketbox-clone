@@ -32,6 +32,21 @@ public class CoverStorage {
     }
 
     public String store(String key, String contentType, byte[] bytes) {
+        try (S3Client client = client()) {
+            client.putObject(
+                    request -> request.bucket(bucket).key(key).contentType(contentType),
+                    RequestBody.fromBytes(bytes));
+        }
+        return endpoint + "/" + bucket + "/" + key;
+    }
+
+    public void delete(String key) {
+        try (S3Client client = client()) {
+            client.deleteObject(request -> request.bucket(bucket).key(key));
+        }
+    }
+
+    private S3Client client() {
         var builder =
                 S3Client.builder()
                         .endpointOverride(URI.create(endpoint))
@@ -44,11 +59,6 @@ public class CoverStorage {
                     StaticCredentialsProvider.create(
                             AwsBasicCredentials.create(accessKey, secretKey)));
         }
-        try (S3Client client = builder.build()) {
-            client.putObject(
-                    request -> request.bucket(bucket).key(key).contentType(contentType),
-                    RequestBody.fromBytes(bytes));
-        }
-        return endpoint + "/" + bucket + "/" + key;
+        return builder.build();
     }
 }

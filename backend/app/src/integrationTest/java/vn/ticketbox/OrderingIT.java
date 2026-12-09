@@ -3,6 +3,7 @@ package vn.ticketbox;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.clearInvocations;
+import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoMoreInteractions;
@@ -37,6 +38,7 @@ import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.regex.Pattern;
 import javax.imageio.ImageIO;
 import org.jobrunr.server.BackgroundJobServer;
@@ -49,10 +51,14 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.web.server.LocalServerPort;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.mail.MailSendException;
+import org.springframework.mail.javamail.JavaMailSender;
+import org.springframework.modulith.events.IncompleteEventPublications;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 import org.springframework.transaction.support.TransactionTemplate;
 import org.springframework.web.util.HtmlUtils;
 import org.testcontainers.containers.GenericContainer;
@@ -76,6 +82,7 @@ import vn.ticketbox.ordering.OrderService;
 import vn.ticketbox.ordering.OrderStatus;
 import vn.ticketbox.platform.crypto.MockPaymentSignature;
 import vn.ticketbox.platform.security.JwtIssuer;
+import vn.ticketbox.ticketing.TicketsIssued;
 
 @Testcontainers
 @ActiveProfiles("test")
@@ -121,6 +128,8 @@ class OrderingIT {
     @MockitoSpyBean private InventoryPort inventory;
     @MockitoSpyBean private OrderDashboardService dashboardOrders;
     @MockitoSpyBean private AuthService auth;
+    @MockitoSpyBean private JavaMailSender mailSender;
+    @Autowired private IncompleteEventPublications publications;
     @Autowired private OrderService orders;
     @Autowired private InventoryJobs expiryJobs;
     @Autowired private BackgroundJobServer jobServer;
@@ -546,6 +555,60 @@ VALUES (?, ?, ?, now() + interval '1 day', now() + interval '25 hours',
                         409);
         assertThat(conflict.path("code").asText()).isEqualTo("hold_active_exists");
         assertThat(conflict.path("holdId").asText()).isEqualTo(id);
+    }
+
+    @Test
+    void ticketEmailRetriesOutsideJdbcTransactionAndDeduplicatesReplays() throws Exception {
+        var failOnce = new AtomicBoolean(true);
+        doAnswer(
+                        invocation -> {
+                            assertThat(TransactionSynchronizationManager.isSynchronizationActive())
+                                    .isFalse();
+                            if (failOnce.getAndSet(false)) {
+                                throw new MailSendException("Simulated SMTP outage");
+                            }
+                            return invocation.callRealMethod();
+                        })
+                .when(mailSender)
+                .send(any(MimeMessage.class));
+
+        UUID order = UUID.fromString(placeOrder(ticket(100_000, 10), 1));
+        deliver(order.toString(), "SUCCEEDED");
+        await(() -> assertThat(failOnce).isFalse());
+        String sentCount = "SELECT count(*) FROM app.sent_notifications WHERE order_id = ?";
+        assertThat(jdbc.queryForObject(sentCount, Integer.class, order)).isZero();
+
+        await(
+                () -> {
+                    publications.resubmitIncompletePublications(
+                            publication ->
+                                    publication.getEvent() instanceof TicketsIssued issued
+                                            && issued.orderId().equals(order));
+                    assertThat(jdbc.queryForObject(sentCount, Integer.class, order)).isOne();
+                });
+
+        var ticketIds =
+                jdbc.queryForList(
+                        "SELECT id FROM app.tickets WHERE order_id = ?", UUID.class, order);
+        var replay = new TicketsIssued(order, buyer, ticketIds);
+        transaction.executeWithoutResult(tx -> events.publishEvent(replay));
+        transaction.executeWithoutResult(tx -> events.publishEvent(replay));
+        await(
+                () ->
+                        assertThat(
+                                        jdbc.queryForObject(
+                                                """
+                                                SELECT count(*) FROM app.event_publication
+                                                WHERE listener_id LIKE '%TicketEmailListener.send%'
+                                                  AND serialized_event LIKE ?
+                                                  AND completion_date IS NOT NULL
+                                                """,
+                                                Integer.class, "%" + order + "%"))
+                                .isEqualTo(3));
+        assertThat(
+                        json.readTree(mailpit("/api/v1/search?query=to%3A" + email(buyer)))
+                                .path("messages"))
+                .hasSize(1);
     }
 
     @Test
@@ -1122,7 +1185,7 @@ WHERE serialized_event LIKE ? AND completion_date IS NOT NULL
     void expirySweepSharesJdbcPoolWithFiftyConcurrentRequests() throws Exception {
         assertThat(jobServer.getServerStatus().getWorkerPoolSize()).isEqualTo(4);
         assertThat(dataSource.getMaximumPoolSize()).isEqualTo(20);
-        assertThat(dataSource.getConnectionTimeout()).isEqualTo(3000);
+        assertThat(dataSource.getConnectionTimeout()).isEqualTo(5000);
 
         String ticket = ticket(100_000, 10);
         String hold = hold(buyer, ticket, 1).path("holdId").asText();

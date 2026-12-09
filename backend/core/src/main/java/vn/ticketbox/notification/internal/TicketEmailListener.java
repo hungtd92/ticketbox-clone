@@ -17,14 +17,13 @@ import org.springframework.core.io.ByteArrayResource;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.mail.javamail.JavaMailSender;
 import org.springframework.mail.javamail.MimeMessageHelper;
-import org.springframework.modulith.ApplicationModuleListener;
+import org.springframework.modulith.events.ApplicationModuleListener;
 import org.springframework.stereotype.Component;
-import org.springframework.transaction.PlatformTransactionManager;
-import org.springframework.transaction.TransactionDefinition;
-import org.springframework.transaction.support.TransactionTemplate;
+import org.springframework.transaction.annotation.Propagation;
 import org.springframework.web.util.HtmlUtils;
 import vn.ticketbox.api.model.MyTicket;
 import vn.ticketbox.auth.AuthService;
+import vn.ticketbox.platform.redis.RedisLeaseLock;
 import vn.ticketbox.ticketing.TicketService;
 import vn.ticketbox.ticketing.TicketsIssued;
 
@@ -37,7 +36,7 @@ class TicketEmailListener {
     private final JavaMailSender mail;
     private final TicketService tickets;
     private final AuthService auth;
-    private final TransactionTemplate outsideTransaction;
+    private final RedisLeaseLock deliveryLock;
     private final String from;
     private final String link;
 
@@ -46,7 +45,7 @@ class TicketEmailListener {
             JavaMailSender mail,
             TicketService tickets,
             AuthService auth,
-            PlatformTransactionManager transactions,
+            RedisLeaseLock deliveryLock,
             @Value("${ticketbox.auth.mail-from}") String from,
             @Value("${ticketbox.qr.tickets-url}") String link) {
         this.db = db;
@@ -55,36 +54,41 @@ class TicketEmailListener {
         this.auth = auth;
         this.from = from;
         this.link = link;
-        outsideTransaction = new TransactionTemplate(transactions);
-        outsideTransaction.setPropagationBehavior(TransactionDefinition.PROPAGATION_NOT_SUPPORTED);
+        this.deliveryLock = deliveryLock;
     }
 
-    @ApplicationModuleListener
+    @ApplicationModuleListener(propagation = Propagation.NOT_SUPPORTED)
     public void send(TicketsIssued event) {
-        db.sql("SELECT pg_advisory_xact_lock(hashtextextended(:key, 0))")
-                .param("key", "notification:tickets:" + event.orderId())
-                .query((row, index) -> true)
-                .single();
-        if (db.sql(
+        deliveryLock.run(
+                "ticket-email:" + event.orderId(),
+                renew -> {
+                    if (alreadySent(event)) {
+                        return;
+                    }
+                    var issued = tickets.issuedTickets(event);
+                    String recipient = auth.emailFor(event.userId()).orElseThrow();
+                    deliver(event, recipient, issued, renew);
+                    db.sql(
+                                    """
+                                    INSERT INTO app.sent_notifications (order_id, type)
+                                    VALUES (:order, 'tickets') ON CONFLICT DO NOTHING
+                                    """)
+                            .param("order", event.orderId())
+                            .update();
+                });
+    }
+
+    private boolean alreadySent(TicketsIssued event) {
+        return db.sql(
                         "SELECT EXISTS (SELECT 1 FROM app.sent_notifications WHERE order_id ="
                                 + " :order AND type = 'tickets')")
                 .param("order", event.orderId())
                 .query(Boolean.class)
-                .single()) {
-            return;
-        }
-        outsideTransaction.executeWithoutResult(
-                tx -> {
-                    var issued = tickets.issuedTickets(event);
-                    String recipient = auth.emailFor(event.userId()).orElseThrow();
-                    deliver(event, recipient, issued);
-                });
-        db.sql("INSERT INTO app.sent_notifications (order_id, type) VALUES (:order, 'tickets')")
-                .param("order", event.orderId())
-                .update();
+                .single();
     }
 
-    private void deliver(TicketsIssued event, String recipient, List<MyTicket> issued) {
+    private void deliver(
+            TicketsIssued event, String recipient, List<MyTicket> issued, Runnable renew) {
         try {
             var message = mail.createMimeMessage();
             var helper = new MimeMessageHelper(message, true, "UTF-8");
@@ -120,6 +124,7 @@ class TicketEmailListener {
                         new ByteArrayResource(png(ticket.getQrPayload())),
                         "image/png");
             }
+            renew.run();
             mail.send(message);
         } catch (MessagingException
                 | WriterException
