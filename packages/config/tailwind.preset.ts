@@ -39,6 +39,30 @@ export const colors = {
   "checkin-bg": darkBackground,
 };
 
+export const checkinColors = {
+  background: darkBackground,
+  bg: darkBackground,
+  surface: "#131A2E",
+  "surface-container-low": "#1A2238",
+  border: { DEFAULT: "#1E293B", strong: "#64748B" },
+  ink: { DEFAULT: "#F3F4F6", 2: "#9FACBF" },
+  muted: "#9FACBF",
+  disabled: { DEFAULT: "#9FACBF", surface: "#232D47" },
+  primary: { DEFAULT: colors.primary.container, container: "#BA0049", soft: "#8A1E3C" },
+  "checkin-target": "#FFB2BD",
+  "checkin-button-ink": "#FFFEFF",
+  "checkin-accepted": "#006D03",
+  "checkin-accepted-ink": "#FDFFF6",
+  "checkin-success": "#6CDF5A",
+  "checkin-used": "#92400E",
+  "checkin-used-ink": "#FF9CAD",
+  "checkin-wrong": "#FEF3C7",
+  "checkin-wrong-ink": "#78350F",
+  "checkin-rejected": "#93000A",
+  "checkin-rejected-ink": "#FFDAD6",
+  "checkin-error": "#FFB4AB",
+};
+
 export default {
   content: [],
   theme: {
@@ -76,6 +100,9 @@ export default {
         "page-margin": "24px",
         "ticket-qr": "160px",
         target: "44px",
+        "checkin-camera": "290px",
+        "checkin-reticle": "190px",
+        "checkin-sync": "52px",
         "search-field": "46px",
       },
       borderRadius: {

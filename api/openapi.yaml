@@ -1369,6 +1369,24 @@ paths:
           content:
             application/problem+json:
               schema: {$ref: '#/components/schemas/Problem'}
+  /api/v1/checkin/showtimes:
+    get:
+      tags: [OrgCheckin]
+      operationId: listCheckinShowtimes
+      summary: List showtimes the caller can check in
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Accessible showtimes
+          content:
+            application/json:
+              schema:
+                type: array
+                items: {$ref: '#/components/schemas/CheckinShowtime'}
+        '401':
+          description: Authentication required.
+
   /api/v1/checkin/showtimes/{id}/manifest:
     get:
       tags: [OrgCheckin]
@@ -1447,6 +1465,14 @@ components:
         minLength: 1
         maxLength: 128
   schemas:
+    CheckinShowtime:
+      type: object
+      required: [showtimeId, eventTitle, startsAt, venueName]
+      properties:
+        showtimeId: {type: string, format: uuid}
+        eventTitle: {type: string}
+        startsAt: {type: string, format: date-time}
+        venueName: {type: string}
     CheckinManifest:
       type: object
       required: [showtimeId, generatedAt, qrKey, tickets]
@@ -1466,12 +1492,13 @@ components:
         publicKey: {type: string, description: Raw Ed25519 public key encoded as unpadded base64url.}
     CheckinManifestTicket:
       type: object
-      required: [ticketId, code, ticketTypeName, status]
+      required: [ticketId, code, ticketTypeName, status, qrVersion]
       properties:
         ticketId: {type: string, format: uuid}
         code: {type: string}
         ticketTypeName: {type: string}
         status: {type: string, enum: [valid, revoked]}
+        qrVersion: {type: integer, format: int32, minimum: 1}
         usedAt: {type: string, format: date-time}
         usedGate: {type: string}
     CheckinScanBatch:

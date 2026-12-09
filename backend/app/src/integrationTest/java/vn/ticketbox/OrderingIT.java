@@ -307,6 +307,42 @@ VALUES (?, ?, ?, now() + interval '1 day', now() + interval '25 hours',
     }
 
     @Test
+    void checkinShowtimesAreScopedToOrganizerMembership() throws Exception {
+        UUID staff = member(organizer, "staff", "staff");
+        UUID other = UUID.randomUUID();
+        UUID event = UUID.randomUUID();
+        jdbc.update(
+                "INSERT INTO app.organizers (id, name, status) VALUES (?, 'Other', 'approved')",
+                other);
+        jdbc.update(
+                """
+                INSERT INTO app.events (id, organizer_id, slug, title, category, description, status)
+                VALUES (?, ?, ?, 'Other event', 'music', '', 'published')
+                """,
+                event,
+                other,
+                event.toString());
+        jdbc.update(
+                """
+                INSERT INTO app.showtimes
+                  (id, event_id, venue_id, starts_at, ends_at, sale_starts_at, sale_ends_at, queue_enabled)
+                SELECT ?, ?, venue_id, starts_at, ends_at, sale_starts_at, sale_ends_at, queue_enabled
+                FROM app.showtimes WHERE id = ?
+                """,
+                UUID.randomUUID(),
+                event,
+                showtime);
+        String path = "/checkin/showtimes";
+        var listed = body(send(staff, "staff", "GET", path, null, null), 200);
+        assertThat(listed).hasSize(1);
+        assertThat(listed.at("/0/showtimeId").asText()).isEqualTo(showtime.toString());
+        assertThat(listed.at("/0/eventTitle").asText()).isEqualTo("Đêm nhạc");
+        assertThat(listed.at("/0/venueName").asText()).isEqualTo("Hội trường");
+        assertThat(listed.at("/0/startsAt").isTextual()).isTrue();
+        assertThat(body(send(buyer, "GET", path, null, null), 200)).isEmpty();
+    }
+
+    @Test
     void purchasedTicketAppearsInScopedManifestAndChecksIn() throws Exception {
         UUID staff = member(organizer, "staff", "staff");
         UUID owner = member(organizer, "owner", "organizer");
@@ -341,6 +377,7 @@ VALUES (?, ?, ?, now() + interval '1 day', now() + interval '25 hours',
         var response = send(staff, "staff", "GET", path, null, null);
         var manifest = body(response, 200);
         var ticket = manifest.at("/tickets/0");
+        assertThat(ticket.path("qrVersion").asInt()).isEqualTo(1);
         assertThat(response.body()).doesNotContain(email(buyer), "\"email\"", "\"name\"");
         assertThat(manifest.at("/qrKey/alg").asText()).isEqualTo("EdDSA");
         assertThat(Base64.getUrlDecoder().decode(manifest.at("/qrKey/publicKey").asText()))
@@ -354,6 +391,14 @@ VALUES (?, ?, ?, now() + interval '1 day', now() + interval '25 hours',
                         .build();
         assertThat(http.send(conditional, HttpResponse.BodyHandlers.ofString()).statusCode())
                 .isEqualTo(304);
+        UUID manifestTicket = UUID.fromString(ticket.path("ticketId").asText());
+        jdbc.update(
+                "UPDATE checkin.tickets SET qr_version = 2 WHERE ticket_id = ?", manifestTicket);
+        var versionChanged = http.send(conditional, HttpResponse.BodyHandlers.ofString());
+        assertThat(body(versionChanged, 200).at("/tickets/0/qrVersion").asInt()).isEqualTo(2);
+        assertThat(versionChanged.headers().firstValue("ETag").orElseThrow()).isNotEqualTo(etag);
+        jdbc.update(
+                "UPDATE checkin.tickets SET qr_version = 1 WHERE ticket_id = ?", manifestTicket);
 
         var qr =
                 body(

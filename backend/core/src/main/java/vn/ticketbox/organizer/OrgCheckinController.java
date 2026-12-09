@@ -7,6 +7,7 @@ import java.time.Instant;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
 import java.util.HexFormat;
+import java.util.List;
 import java.util.Locale;
 import java.util.Set;
 import java.util.UUID;
@@ -27,6 +28,7 @@ import vn.ticketbox.api.model.CheckinScan;
 import vn.ticketbox.api.model.CheckinScanBatch;
 import vn.ticketbox.api.model.CheckinScanResult;
 import vn.ticketbox.api.model.CheckinScanResults;
+import vn.ticketbox.api.model.CheckinShowtime;
 import vn.ticketbox.checkin.api.CheckinPort;
 import vn.ticketbox.organizer.internal.OrgAccessGuard;
 
@@ -39,6 +41,20 @@ class OrgCheckinController implements OrgCheckinApi {
     OrgCheckinController(CheckinPort checkin, OrgAccessGuard access) {
         this.checkin = checkin;
         this.access = access;
+    }
+
+    @Override
+    public ResponseEntity<List<CheckinShowtime>> listCheckinShowtimes() {
+        return ResponseEntity.ok(
+                access.checkinShowtimes(currentUser()).stream()
+                        .map(
+                                showtime ->
+                                        new CheckinShowtime(
+                                                showtime.id(),
+                                                showtime.title(),
+                                                showtime.startsAt(),
+                                                showtime.venueName()))
+                        .toList());
     }
 
     @Override
@@ -60,7 +76,8 @@ class OrgCheckinController implements OrgCheckinApi {
                                                         CheckinManifestTicket.StatusEnum.fromValue(
                                                                 enumValue(
                                                                         ticket.getStatus().name(),
-                                                                        "TICKET_STATUS_")))
+                                                                        "TICKET_STATUS_")),
+                                                        ticket.getQrVersion())
                                                 .usedAt(
                                                         ticket.hasUsedAt()
                                                                 ? offset(ticket.getUsedAt())
@@ -139,12 +156,14 @@ class OrgCheckinController implements OrgCheckinApi {
     }
 
     private void requireAccess(Set<UUID> showtimes) {
-        var user =
-                UUID.fromString(SecurityContextHolder.getContext().getAuthentication().getName());
-        if (!access.canCheckIn(user, showtimes)) {
+        if (!access.canCheckIn(currentUser(), showtimes)) {
             throw new OrganizerException(
                     HttpStatus.NOT_FOUND, "showtime_not_found", "Showtime not found.");
         }
+    }
+
+    private static UUID currentUser() {
+        return UUID.fromString(SecurityContextHolder.getContext().getAuthentication().getName());
     }
 
     private static String enumValue(String name, String prefix) {
