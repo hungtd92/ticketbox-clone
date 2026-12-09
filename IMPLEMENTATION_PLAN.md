@@ -177,10 +177,10 @@
 - [x] Trang kết quả đơn cùng phong cách. Vé của tôi (3.5): thẻ vé ngang, cột QR nền phụ, đường kẻ đứt, Tabs.
 - **Kiểm tra:** so khớp `02-chi-tiet.png`, `04-thanh-toan.png`, `05-ve-cua-toi.png` ở 1280px và 375px; `task e2e` (F1, F2, E5 bấm đúp) pass.
 
-### [ ] M2.11 Khu BTC, Admin, đăng nhập và rà soát
-- [ ] AppShell `org` (menu tối có icon) và `admin` (menu sáng, badge số chờ duyệt lấy từ API danh sách chờ hiện có).
-- [ ] Dashboard suất diễn (3.6) và Admin duyệt sự kiện, duyệt BTC (3.7) theo ảnh. Các trang không có mockup (danh sách và form sự kiện, hạng vé, audit log, đăng nhập OTP) chỉ đổi sang token và component mới, giữ bố cục.
-- [ ] Rà soát toàn bộ `apps/web`: không còn class, màu hay component kiểu cũ; mọi trang chạy ở 375px.
+### [x] M2.11 Khu BTC, Admin, đăng nhập và rà soát
+- [x] AppShell `org` (menu tối có icon) và `admin` (menu sáng, badge số chờ duyệt lấy từ API danh sách chờ hiện có).
+- [x] Dashboard suất diễn (3.6) và Admin duyệt sự kiện, duyệt BTC (3.7) theo ảnh. Các trang không có mockup (danh sách và form sự kiện, hạng vé, audit log, đăng nhập OTP) chỉ đổi sang token và component mới, giữ bố cục.
+- [x] Rà soát toàn bộ `apps/web`: không còn class, màu hay component kiểu cũ; mọi trang chạy ở 375px.
 - **Kiểm tra:** so khớp `06-btc-dashboard.png`, `07-admin.png`; `task test:integration` không đổi; `task e2e` pass; bộ ảnh `task e2e:screens` đầy đủ, người dùng duyệt trước khi đóng Phase 2b.
 
 ---
@@ -253,6 +253,10 @@ Thứ tự: Queue → Inventory → Check-in. Mỗi core lặp lại các bướ
 _(Agent ghi vào đây khi gặp điểm không rõ hoặc cần vượt phạm vi. Mỗi dòng: ngày · milestone · câu hỏi.)_
 
 ## Nhật ký
+
+- 2026-12-09 · Phase 2b · Người dùng duyệt 37 ảnh e2e:screens (M2.8–M2.11). Mã rút gọn ORD-/HLD- lấy 6 ký tự cuối UUIDv7. Đóng M2.11 và CR-002.
+
+- 2026-12-09 · M2.11 · `task lint:fe`, `task test:fe` (74 Vitest), Buf lint, `task lint` và `task test:unit` pass. `task gen` không tạo diff. `task infra:up`, `task seed`, `task dev` (TTL giữ vé 20 giây), `task smoke`, `task e2e` (2/2, F1/F2/E5), `task e2e:screens` (2/2) pass. Đã kiểm tra 18 màn ở 1280px và 375px, không focus và không tràn viewport, lưu 37 ảnh tính cả header đã đăng nhập. Ảnh 06 dùng số liệu dev, mã đơn UUID, có Làm mới và Xem thêm. Ảnh 07 có một mục chờ duyệt mỗi hàng đợi, bìa thay thế và mô tả thật. Giữ M2.11 ở `[~]` chờ người dùng duyệt bộ ảnh để đóng Phase 2b.
 
 - 2026-12-09 · M2.10 · `task lint:fe`, `task test:fe` (71 test), Buf lint, `task lint` và `task test:unit` pass. `task gen` không tạo diff. `task infra:up`, `task seed`, `task dev` (TTL giữ vé 20 giây), `task smoke`, `task e2e` (2/2, F1/F2/E5) và `task e2e:screens` (3/3) pass. Đã đối chiếu tám ảnh M2.10 trong `test-results/screens/` ở 1280px và 375px. Mẫu dev dùng ảnh thay thế, miễn phí dịch vụ và không có số điện thoại. Đồng hồ checkout ở trạng thái danger do TTL kiểm thử. Trang kết quả được chụp khi chờ phản hồi đơn. Vé của tôi hiện QR ký số và vé phát hành thật trong môi trường dev.
 

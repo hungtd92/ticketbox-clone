@@ -28,6 +28,7 @@ it("dùng retryAfterSeconds từ 429 để đếm ngược nút gửi lại", as
   });
   enterEmail("Buyer@vehub.local");
 
+  expect(screen.getByRole("banner")).toBeTruthy();
   const resend = await screen.findByRole("button", { name: "Gửi lại sau 23s" });
   expect((resend as HTMLButtonElement).disabled).toBe(true);
   expect(screen.getByRole("alert").textContent).toBe("Vui lòng chờ trước khi gửi lại mã.");

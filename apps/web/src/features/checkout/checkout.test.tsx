@@ -93,8 +93,9 @@ test.each([[2, "Thông tin & thanh toán"], [3, "Nhận vé"]] as const)("đánh
 });
 
 test("mã giữ chỗ rút gọn và chỉ có cổng thử nghiệm được chọn", () => {
-  render(<><HoldReference holdId="8f29a030-67b5-4522-ad45-9ef39fd98270" /><PaymentMethods /></>);
-  expect(screen.getByText("HLD-8F29A")).toBeTruthy();
+  const holdId = "8f29a030-67b5-7522-ad45-9ef39fd98270";
+  render(<><HoldReference holdId={holdId} /><PaymentMethods /></>);
+  expect(screen.getByText("HLD-D98270").getAttribute("title")).toBe(holdId);
   expect(screen.getByRole<HTMLInputElement>("radio", { name: "Cổng thanh toán thử nghiệm" }).checked).toBe(true);
   expect(screen.getByRole<HTMLInputElement>("radio", { name: /VNPay/ }).disabled).toBe(true);
 });

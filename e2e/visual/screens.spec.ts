@@ -1,6 +1,8 @@
 import { expect, test as base, type Locator, type Page } from "@playwright/test";
 import { eventPath, login, showtimeId } from "../purchase-helpers";
 
+import { ensureReviewQueues, signInForScreens, visualDraft } from "./review-fixtures";
+
 const viewports = [{ width: 1280, height: 800 }, { width: 375, height: 812 }];
 const screenshotStyle = "nextjs-portal { visibility: hidden; }";
 const sessionRefresh = "/api/v1/auth/refresh";
@@ -32,6 +34,7 @@ async function capture(page: Page, name: string, ready: Locator) {
       if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
     });
     await expect(page.locator(":focus")).toHaveCount(0);
+    await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(viewport.width);
     await page.screenshot({
       fullPage: true,
       style: screenshotStyle,
@@ -61,10 +64,11 @@ test("Đăng nhập và các màn mua vé", async ({ observedPage: page, request
 
   await page.goto("/login");
   await capture(page, "dang-nhap", page.getByRole("heading", { name: "Đăng nhập" }));
-  await login(page, request, "buyer@vehub.local", "/");
+  // A fresh buyer keeps repeated captures within the real per-buyer ticket limit.
+  await login(page, request, undefined, "/");
 
   await expect(page.getByRole("link", { name: "Xem chi tiết" })).toBeVisible();
-  const account = header.getByRole("button", { name: "Khách VéHub" });
+  const account = header.getByRole("button", { name: "Tài khoản" });
   await expect(account).toBeVisible();
   await expect(account).toHaveAttribute("aria-expanded", "false");
   await expect(page.locator(":focus")).toHaveCount(0);
@@ -114,18 +118,33 @@ test("Đăng nhập và các màn mua vé", async ({ observedPage: page, request
 
 });
 
-test("Dashboard BTC", async ({ observedPage: page, request }) => {
-  await page.goto("/login");
-  await login(page, request, "organizer@vehub.local", "/");
+test("Khu BTC và khu Admin", async ({ observedPage: page, request }) => {
+  const organizer = await signInForScreens(page, request, "organizer@vehub.local");
+  const draft = await visualDraft(request, organizer);
+  await page.goto("/org/events");
+  await capture(page, "btc-su-kien", page.locator(`main a[href="/org/events/${draft}"]`));
+  await page.goto(`/org/events/${draft}`);
+  await capture(page, "btc-sua-su-kien", page.getByRole("rowheader", { name: "Phổ thông" }));
+  await page.getByRole("button", { name: "+ Thêm suất diễn" }).click();
+  await capture(page, "btc-them-suat-dien", page.getByRole("button", { name: "Lưu suất diễn" }));
+  await page.getByRole("button", { name: "Huỷ", exact: true }).click();
+  await page.getByRole("button", { name: "+ Thêm hạng vé" }).click();
+  await capture(page, "btc-them-hang-ve", page.getByRole("button", { name: "Lưu hạng vé" }));
+  await page.goto("/org/events/new");
+  await capture(page, "btc-tao-su-kien", page.getByRole("button", { name: "Lưu sự kiện" }));
+  await page.goto("/org/showtimes");
+  await capture(page, "btc-chon-suat-dien", page.getByRole("combobox", { name: "Suất diễn" }).and(page.locator(":enabled")));
   await page.goto(`/org/showtimes/${showtimeId}/stats`);
   await capture(page, "btc-dashboard", page.getByRole("heading", { name: "Bán vé theo hạng" }));
-});
+  await page.goto("/org/profile");
+  await capture(page, "btc-ho-so", page.getByText("Đã duyệt", { exact: true }));
 
-test("Admin duyệt sự kiện", async ({ observedPage: page, request }) => {
-  await page.goto("/login");
-  await login(page, request, "admin@vehub.local", "/");
+  const admin = await signInForScreens(page, request, "admin@vehub.local");
+  await ensureReviewQueues(page, request, admin, organizer);
   await page.goto("/admin/events");
-  const detail = page.getByRole("main").getByRole("heading", { level: 2 });
-  const empty = page.getByText("Danh sách chờ duyệt đang trống.");
-  await capture(page, "admin", detail.or(empty).first());
+  await capture(page, "admin", page.getByRole("button", { name: "Duyệt và công khai" }).and(page.locator(":enabled")));
+  await page.goto("/admin/organizers");
+  await capture(page, "admin-duyet-btc", page.getByRole("button", { name: "Duyệt ban tổ chức" }));
+  await page.goto("/admin/audit-logs");
+  await capture(page, "admin-audit-log", page.getByRole("table"));
 });
