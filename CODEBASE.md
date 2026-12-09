@@ -213,7 +213,22 @@ modules/inventory/
       └─ E6_limitExceededIT.java
 ```
 
-`modules/queue` và `modules/checkin` có cùng khuôn: `api/` · `adapter/{inprocess,grpc,web}` · `internal/` · migration theo schema riêng · test đồng thời.
+`modules/queue` theo cùng khuôn core nóng. Cấu trúc check-in hiện tại:
+
+```text
+modules/checkin/
+├─ src/main/java/vn/ticketbox/checkin/
+│  ├─ api/                    # CheckinPort, CheckinException
+│  ├─ adapter/inprocess/      # InProcessCheckinAdapter
+│  └─ internal/               # CheckinService, truy vấn jOOQ
+├─ src/main/resources/db/migration/checkin/
+│  ├─ V1__initialize_schema.sql
+│  └─ V2__checkin.sql
+└─ src/test/                  # Guard tie-break và thời gian quét
+```
+
+Kiểm tra E8, E9, đồng thời và luồng mua vé–check-in nằm trong
+`app/src/integrationTest`.
 
 ```java
 // modules/inventory/api/InventoryPort.java
@@ -250,9 +265,9 @@ core/src/main/java/vn/ticketbox/
 │  └─ PaymentService.java                                # lưu webhook, phát sự kiện
 ├─ ticketing/
 │  ├─ TicketService.java  MyTicketsController.java
-│  └─ internal/  (TicketEntity, QrIssuer, OrderConfirmedListener)
+│  └─ internal/  (TicketCode, OrderConfirmedListener, CheckinRegistrationListener)
 ├─ organizer/
-│  ├─ OrganizerService.java  OrgEventController.java  OrgStatsController.java
+│  ├─ OrganizerService.java  OrgEventController.java  OrgCheckinController.java
 │  └─ internal/  (OrganizerEntity, OrganizerMemberEntity, OrgAccessGuard)
 ├─ admin/
 │  ├─ AdminController.java

@@ -187,10 +187,10 @@
 
 ## Phase 3 — Check-in
 
-### [ ] M3.1 Check-in core
-- [ ] `checkin.proto`, `CheckinPort`; `GET /checkin/showtimes/{id}/manifest`, `POST /checkin/scans` (lượt sớm nhất thắng).
-- [ ] Seed dev: 1 staff thuộc organizer đã seed.
-- **Kiểm tra:** test E8 (2 máy cùng quét 1 vé).
+### [x] M3.1 Check-in core
+- [x] `checkin.proto`, `CheckinPort`; `GET /checkin/showtimes/{id}/manifest`, `POST /checkin/scans` (lượt sớm nhất thắng).
+- [x] Seed dev: 1 staff thuộc organizer đã seed.
+- **Kiểm tra:** `E8_twoDevicesSameTicket_earliestWinsIT` và `E9_tamperedQr_rejectedIT` trên server.
 
 ### [ ] M3.2 PWA check-in
 - [ ] `apps/checkin`: đăng nhập staff, tải manifest + public key vào IndexedDB, quét camera, xác thực chữ ký offline, hàng đợi đồng bộ.
@@ -253,6 +253,10 @@ Thứ tự: Queue → Inventory → Check-in. Mỗi core lặp lại các bướ
 _(Agent ghi vào đây khi gặp điểm không rõ hoặc cần vượt phạm vi. Mỗi dòng: ngày · milestone · câu hỏi.)_
 
 ## Nhật ký
+
+- 2026-12-09 · M3.1 · Tách E8 và E9 phía server thành hai lớp IT riêng theo tên yêu cầu. `task lint` và `task test:integration` (B2, đã duyệt) pass.
+
+- 2026-12-09 · M3.1 · Buf lint và breaking pass. Chạy lại `task gen` không tạo thêm diff. `task lint` và `task test:unit` (B1) pass, gồm 63 test backend/kiến trúc và 76 Vitest. `task infra:up`, `task seed` và `task test:integration` (B2, đã duyệt) pass với 77 test, gồm E8, E9, 50 lượt quét đồng thời, quyền truy cập và mua vé → manifest → quét. `task dev` với TTL giữ vé 20 giây, `task smoke` và `task e2e` (2/2, F1/F2/E5) pass.
 
 - 2026-12-09 · Phase 2b · Người dùng duyệt 37 ảnh e2e:screens (M2.8–M2.11). Mã rút gọn ORD-/HLD- lấy 6 ký tự cuối UUIDv7. Đóng M2.11 và CR-002.
 

@@ -16,6 +16,9 @@ class NoCrossSchemaAccessTest {
                     "(?i)(?<![\\w.])(?:\"inventory\"|inventory)\\s*\\.\\s*\"?[a-z_]"
                             + "|\\b(?:schema|name)\\s*\\(\\s*\"inventory\"");
 
+    private static final Pattern CHECKIN_SQL =
+            Pattern.compile("(?i)\\b(?:from|into|update|join|table)\\s+\"?checkin\"?\\s*\\.");
+
     @Test
     void generatedTablesAreOnlyUsedByInventory() {
         noClasses()
@@ -29,6 +32,15 @@ class NoCrossSchemaAccessTest {
 
     @Test
     void inventorySchemaIsOnlyReferencedByInventorySql() throws IOException {
+        assertSchemaOwnedBy("inventory", INVENTORY_SQL);
+    }
+
+    @Test
+    void checkinSchemaIsOnlyReferencedByCheckinSql() throws IOException {
+        assertSchemaOwnedBy("checkin", CHECKIN_SQL);
+    }
+
+    private static void assertSchemaOwnedBy(String schema, Pattern pattern) throws IOException {
         Path backend = Path.of("..").toAbsolutePath().normalize();
         var violations = new ArrayList<Path>();
         try (var files =
@@ -39,15 +51,17 @@ class NoCrossSchemaAccessTest {
                             var path = backend.relativize(file).toString();
                             return attributes.isRegularFile()
                                     && path.contains("/src/main/")
-                                    && !path.startsWith("modules/inventory/")
+                                    && !path.startsWith("modules/" + schema + "/")
                                     && (path.endsWith(".java") || path.endsWith(".sql"));
                         })) {
             for (var file : files.toList()) {
-                if (INVENTORY_SQL.matcher(Files.readString(file)).find()) {
+                if (pattern.matcher(Files.readString(file)).find()) {
                     violations.add(backend.relativize(file));
                 }
             }
         }
-        assertTrue(violations.isEmpty(), () -> "Cross-schema inventory references: " + violations);
+        assertTrue(
+                violations.isEmpty(),
+                () -> "Cross-schema " + schema + " references: " + violations);
     }
 }

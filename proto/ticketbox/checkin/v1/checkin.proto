@@ -2,13 +2,101 @@ syntax = "proto3";
 
 package ticketbox.checkin.v1;
 
+import "google/protobuf/timestamp.proto";
+
 option java_multiple_files = true;
 option java_package = "ticketbox.checkin.v1";
 
 service CheckinService {
+  rpc RegisterTickets(RegisterTicketsRequest) returns (RegisterTicketsResponse);
+  rpc GetManifest(GetManifestRequest) returns (GetManifestResponse);
+  rpc SubmitScans(SubmitScansRequest) returns (SubmitScansResponse);
   rpc Ping(PingRequest) returns (PingResponse);
 }
 
 message PingRequest {}
 
 message PingResponse {}
+
+message RegisterTicketsRequest {
+  string request_id = 1;
+  repeated RegisteredTicket tickets = 2;
+}
+
+message RegisteredTicket {
+  string ticket_id = 1;
+  string showtime_id = 2;
+  string code = 3;
+  string ticket_type_name = 4;
+  int32 qr_version = 5;
+}
+
+message RegisterTicketsResponse {}
+
+message GetManifestRequest {
+  string showtime_id = 1;
+}
+
+message GetManifestResponse {
+  string showtime_id = 1;
+  google.protobuf.Timestamp generated_at = 2;
+  QrKey qr_key = 3;
+  repeated ManifestTicket tickets = 4;
+}
+
+message QrKey {
+  string kid = 1;
+  string alg = 2;
+  string public_key = 3;
+}
+
+enum TicketStatus {
+  TICKET_STATUS_UNSPECIFIED = 0;
+  TICKET_STATUS_VALID = 1;
+  TICKET_STATUS_REVOKED = 2;
+}
+
+message ManifestTicket {
+  string ticket_id = 1;
+  string code = 2;
+  string ticket_type_name = 3;
+  TicketStatus status = 4;
+  google.protobuf.Timestamp used_at = 5;
+  optional string used_gate = 6;
+}
+
+message SubmitScansRequest {
+  string request_id = 1;
+  string device_id = 2;
+  string gate = 3;
+  repeated Scan scans = 4;
+}
+
+message Scan {
+  string scan_id = 1;
+  string showtime_id = 2;
+  string qr = 3;
+  google.protobuf.Timestamp scanned_at = 4;
+}
+
+enum ScanOutcome {
+  SCAN_OUTCOME_UNSPECIFIED = 0;
+  SCAN_OUTCOME_ACCEPTED = 1;
+  SCAN_OUTCOME_ALREADY_USED = 2;
+  SCAN_OUTCOME_WRONG_SHOWTIME = 3;
+  SCAN_OUTCOME_INVALID_SIGNATURE = 4;
+  SCAN_OUTCOME_UNKNOWN_TICKET = 5;
+  SCAN_OUTCOME_REVOKED = 6;
+}
+
+message ScanResult {
+  string scan_id = 1;
+  optional string ticket_id = 2;
+  ScanOutcome outcome = 3;
+  google.protobuf.Timestamp first_scanned_at = 4;
+  optional string first_gate = 5;
+}
+
+message SubmitScansResponse {
+  repeated ScanResult results = 1;
+}
