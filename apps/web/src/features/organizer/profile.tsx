@@ -22,8 +22,8 @@ export function ProfilePage() {
   });
   return (
     <div className="grid max-w-xl gap-4">
-      <h1 className="text-headline-md font-bold">Hồ sơ BTC</h1>
-      <Card className="grid gap-4 p-5">
+      <h1 className="text-headline-lg-mobile font-bold md:text-headline-lg">Hồ sơ BTC</h1>
+      <Card className="grid min-w-0 gap-gutter-lg rounded-xl p-gutter-lg md:p-gutter-xl">
         {profile.isPending ? <p role="status">Đang tải hồ sơ…</p>
           : profile.isError ? <p role="alert">{profile.error.message}</p>
           : profile.data ? (

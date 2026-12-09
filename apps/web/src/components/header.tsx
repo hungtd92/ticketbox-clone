@@ -13,13 +13,13 @@ const navigationLink = "inline-flex min-h-target items-center rounded-md px-gutt
 const headerRow = "mx-auto flex max-w-page items-center gap-gutter-md px-gutter-lg py-gutter-md lg:px-section";
 const headerStyle = "border-b border-border bg-surface";
 
-function Logo() {
+export function Logo({ singleColor = false }: { singleColor?: boolean } = {}) {
   return (
     <Link href="/" aria-label="VéHub" className="inline-flex min-h-target shrink-0 items-center gap-gutter-sm rounded-md text-headline-sm font-bold focus-visible:outline-primary">
       <span className="grid size-9 place-items-center rounded-md bg-primary text-surface">
         <Icon name="confirmation_number" className="text-headline-sm" />
       </span>
-      <span>Vé<span className="text-primary">Hub</span></span>
+      <span>Vé<span className={singleColor ? undefined : "text-primary"}>Hub</span></span>
     </Link>
   );
 }

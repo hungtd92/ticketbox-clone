@@ -56,7 +56,7 @@ function ShowtimeForm({ showtime, busy, save, cancel }: {
       <label className="inline-flex min-h-target items-center gap-2">
         <input name="queue" type="checkbox" defaultChecked={showtime?.queueEnabled} /> Bật phòng chờ
       </label>
-      <div className="flex gap-2">
+      <div className="flex flex-wrap gap-2">
         <Button type="submit" disabled={busy}>{busy ? "Đang lưu…" : "Lưu suất diễn"}</Button>
         <Button variant="secondary" onClick={cancel} disabled={busy}>Huỷ</Button>
       </div>
@@ -90,16 +90,16 @@ export function Showtimes({ eventId, editable, status }: { eventId: string; edit
     setEditing(id);
   }
   return (
-    <Card className="grid gap-4 p-5">
+    <Card className="grid min-w-0 gap-gutter-lg rounded-xl p-gutter-lg md:p-gutter-xl">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <h2 className="font-bold">Suất diễn</h2>
+        <h2 className="text-headline-sm font-semibold">Suất diễn</h2>
         {editable && <Button variant="secondary" disabled={busy} onClick={() => edit("new")}>+ Thêm suất diễn</Button>}
       </div>
       {list.isPending ? <p role="status">Đang tải suất diễn…</p>
         : list.isError ? <p role="alert">{list.error.message}</p>
         : list.data.length === 0 ? <p>Chưa có suất diễn.</p>
         : <ul className="divide-y divide-border">
-          {list.data.map((showtime) => <li key={showtime.id} className="grid gap-3 py-3">
+          {list.data.map((showtime) => <li key={showtime.id} className="grid min-w-0 gap-3 py-3">
             <div className="grid gap-1">
               <p className="font-semibold">{showtime.venue.name}</p>
               <p>{showtime.venue.address}, {showtime.venue.city}</p>
@@ -110,7 +110,7 @@ export function Showtimes({ eventId, editable, status }: { eventId: string; edit
               </dl>
               <p className="text-body-sm text-muted">{showtime.queueEnabled ? "Đã bật phòng chờ" : "Đã tắt phòng chờ"}</p>
             </div>
-            {editable && <div className="flex gap-2">
+            {editable && <div className="flex flex-wrap gap-2">
               <Button variant="secondary" disabled={busy} onClick={() => edit(showtime.id)}>Sửa</Button>
               <Button variant="danger-outline" disabled={busy} onClick={() => {
                 if (window.confirm("Xoá suất diễn này?")) {

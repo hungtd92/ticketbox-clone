@@ -1,4 +1,5 @@
 import { Card } from "@ticketbox/ui/card";
+import { shortId } from "../../lib/short-id";
 
 export function PaymentMethods() {
   return <Card className="rounded-xl p-gutter-xl lg:p-8">
@@ -19,6 +20,6 @@ export function PaymentMethods() {
 
 export function HoldReference({ holdId }: { holdId: string }) {
   return <p className="text-body-sm text-muted">
-    Mã giữ chỗ: <span className="font-mono text-mono-sm tabular-nums">HLD-{holdId.slice(0, 5).toUpperCase()}</span>. Bấm Thanh toán nhiều lần cũng chỉ tạo một đơn.
+    Mã giữ chỗ: <span title={holdId} className="font-mono text-mono-sm tabular-nums">{shortId("HLD", holdId)}</span>. Bấm Thanh toán nhiều lần cũng chỉ tạo một đơn.
   </p>;
 }

@@ -4,7 +4,7 @@ import { useMutation } from "@tanstack/react-query";
 import { Button } from "@ticketbox/ui/button";
 import { Card } from "@ticketbox/ui/card";
 import { Field } from "@ticketbox/ui/field";
-import Link from "next/link";
+import { Logo } from "../../../components/header";
 import { useRouter } from "next/navigation";
 import { useEffect, useState, type FormEvent } from "react";
 import { requestOtp, useSignIn } from "../../../lib/auth";
@@ -78,42 +78,44 @@ export default function LoginPage() {
   }
 
   return (
-    <main className="mx-auto w-full max-w-md px-6 py-12">
-      <Card className="p-6">
-        <Link href="/" className="inline-flex min-h-target items-center text-headline-md font-bold text-ink">
-          Vé<span className="text-primary">Hub</span>
-        </Link>
-        <h1 className="mb-5 text-headline-md font-bold">Đăng nhập</h1>
-        <form className="grid gap-4" onSubmit={submit}>
-          {recipient ? (
-            <>
-              <p className="break-words text-ink-2">Nhập mã 6 số đã gửi đến <strong>{recipient}</strong>.</p>
-              <Field label="Mã xác thực" name="code" type="text" inputMode="numeric" autoComplete="one-time-code"
-                pattern="[0-9]{6}" maxLength={6} required value={code} className="tabular-nums"
-                onChange={(event) => setCode(event.target.value.replace(/[^0-9]/g, ""))} />
-            </>
-          ) : (
-            <Field label="Email" name="email" type="email" autoComplete="email" required
-              value={email} onChange={(event) => { setEmail(event.target.value); setError(""); }} />
-          )}
-          {error && <p role="alert" className="text-danger">{error}</p>}
-          <Button type="submit" disabled={busy || (!recipient && remaining > 0)}>
-            {recipient ? "Xác nhận" : remaining > 0 ? `Gửi mã sau ${remaining}s` : "Gửi mã"}
-          </Button>
-          {recipient && (
-            <div className="flex flex-wrap gap-2">
-              <Button variant="secondary" className="tabular-nums" disabled={busy || remaining > 0} onClick={sendCode}>
-                {remaining > 0 ? `Gửi lại sau ${remaining}s` : "Gửi lại"}
-              </Button>
-              <Button variant="secondary" disabled={busy} onClick={() => {
-                setRecipient("");
-                setCode("");
-                setError("");
-              }}>Đổi email</Button>
-            </div>
-          )}
-        </form>
-      </Card>
-    </main>
+    <>
+      <header className="border-b border-border bg-surface">
+        <div className="mx-auto max-w-page px-gutter-lg py-gutter-sm lg:px-section"><Logo /></div>
+      </header>
+      <main className="mx-auto w-full max-w-md px-gutter-lg py-section">
+        <Card className="rounded-xl p-gutter-xl">
+          <h1 className="mb-5 text-headline-md font-bold">Đăng nhập</h1>
+          <form className="grid gap-4" onSubmit={submit}>
+            {recipient ? (
+              <>
+                <p className="break-words text-ink-2">Nhập mã 6 số đã gửi đến <strong>{recipient}</strong>.</p>
+                <Field label="Mã xác thực" name="code" type="text" inputMode="numeric" autoComplete="one-time-code"
+                  pattern="[0-9]{6}" maxLength={6} required value={code} className="font-mono tabular-nums"
+                  onChange={(event) => setCode(event.target.value.replace(/[^0-9]/g, ""))} />
+              </>
+            ) : (
+              <Field label="Email" name="email" type="email" autoComplete="email" required
+                value={email} onChange={(event) => { setEmail(event.target.value); setError(""); }} />
+            )}
+            {error && <p role="alert" className="text-danger">{error}</p>}
+            <Button type="submit" disabled={busy || (!recipient && remaining > 0)}>
+              {recipient ? "Xác nhận" : remaining > 0 ? `Gửi mã sau ${remaining}s` : "Gửi mã"}
+            </Button>
+            {recipient && (
+              <div className="flex flex-wrap gap-2">
+                <Button variant="secondary" className="tabular-nums" disabled={busy || remaining > 0} onClick={sendCode}>
+                  {remaining > 0 ? `Gửi lại sau ${remaining}s` : "Gửi lại"}
+                </Button>
+                <Button variant="secondary" disabled={busy} onClick={() => {
+                  setRecipient("");
+                  setCode("");
+                  setError("");
+                }}>Đổi email</Button>
+              </div>
+            )}
+          </form>
+        </Card>
+      </main>
+    </>
   );
 }

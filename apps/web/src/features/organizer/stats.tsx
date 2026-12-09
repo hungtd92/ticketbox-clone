@@ -4,10 +4,12 @@ import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
 import { Badge } from "@ticketbox/ui/badge";
 import { Button } from "@ticketbox/ui/button";
 import { Card } from "@ticketbox/ui/card";
+import { Field } from "@ticketbox/ui/field";
 import { ProgressBar } from "@ticketbox/ui/progress-bar";
 import { Stat } from "@ticketbox/ui/stat";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import { shortId } from "../../lib/short-id";
 import type { OrganizerApi } from "./api";
 import { useOrganizer } from "./shell";
 
@@ -40,7 +42,7 @@ const statusColor = {
 };
 
 export function StatsKpis({ kpis }: { kpis: Stats["kpis"] }) {
-  return <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+  return <div className="grid grid-cols-2 gap-gutter-lg xl:grid-cols-4">
     <Stat label="Doanh thu" value={money(kpis.revenue)} note={<>
       Đơn đã thanh toán
       {kpis.refundRequiredCount > 0 && <span className="block text-warning">
@@ -55,12 +57,12 @@ export function StatsKpis({ kpis }: { kpis: Stats["kpis"] }) {
 }
 
 const tableStyle = "w-full min-w-max text-left text-body-md tabular-nums [&_td]:p-3 [&_th]:p-3 [&_tr]:border-b [&_tr]:border-border [&_tbody_tr:last-child]:border-b-0";
-const headingStyle = "text-body-sm uppercase text-muted";
+const headingStyle = "text-label-sm uppercase text-muted";
 
 export function TierTable({ tiers, locked }: { tiers: Stats["tiers"]; locked: boolean }) {
-  return <Card id="ticket-tiers" className="space-y-3 p-4 md:p-5">
+  return <Card id="ticket-tiers" className="space-y-gutter-lg rounded-xl p-gutter-lg md:p-gutter-xl">
     <div className="flex flex-wrap items-center justify-between gap-2">
-      <h2 className="text-lg font-semibold">Bán vé theo hạng</h2>
+      <h2 className="text-headline-sm font-semibold">Bán vé theo hạng</h2>
       {locked && <Badge variant="warning">Đã tới giờ mở bán · Không giảm số lượng dưới số đã bán + đang giữ, không đổi giá</Badge>}
     </div>
     {tiers.length === 0 ? <p className="text-muted">Chưa có hạng vé.</p> :
@@ -74,14 +76,14 @@ export function TierTable({ tiers, locked }: { tiers: Stats["tiers"]; locked: bo
             <th scope="row">{tier.name}</th><td>{money(tier.price)}</td>
             <td>{number.format(tier.total)}</td><td>{number.format(tier.sold)}</td>
             <td>{number.format(tier.held)}</td><td>{number.format(tier.remaining)}</td>
-            <td><ProgressBar label={`Tiến độ ${tier.name}`} value={tier.progressPct} /></td>
+            <td className="min-w-32"><ProgressBar label={`Tiến độ ${tier.name}`} value={tier.progressPct} /></td>
           </tr>)}</tbody>
         </table>
       </div>}
   </Card>;
 }
 
-function BuyersTable({ buyers }: { buyers: Stats["recentBuyers"] }) {
+export function BuyersTable({ buyers }: { buyers: Stats["recentBuyers"] }) {
   return buyers.length === 0 ? <p className="text-muted">Chưa có đơn.</p> :
     <div className="overflow-x-auto" tabIndex={0} role="region" aria-label="Người mua gần đây">
       <table className={tableStyle}>
@@ -90,7 +92,9 @@ function BuyersTable({ buyers }: { buyers: Stats["recentBuyers"] }) {
             <th key={label} scope="col">{label}</th>)}
         </tr></thead>
         <tbody>{buyers.map(order => <tr key={order.orderId}>
-          <td className="whitespace-nowrap">{order.orderId}</td>
+          <td title={order.orderId} className="whitespace-nowrap font-mono text-mono-sm">
+            {shortId("ORD", order.orderId)}
+          </td>
           <td>{order.buyerNameMasked} · {order.buyerEmailMasked}</td>
           <td>{order.itemsSummary}</td><td>{money(order.total)}</td>
           <td className={statusColor[order.status]}>{orderStatus[order.status]}</td>
@@ -123,19 +127,19 @@ export function ShowtimeDashboard({ id }: { id?: string }) {
   const overview = pages[0];
   const groups = options.data?.filter(event => event.showtimes.length > 0) ?? [];
   const hasSelection = groups.some(event => event.showtimes.some(showtime => showtime.id === id));
-  return <div className="mx-auto max-w-screen-xl space-y-5">
+  return <div className="mx-auto max-w-page space-y-gutter-xl">
     <header className="flex flex-wrap items-end justify-between gap-4">
-      <div>
-        <h1 className="text-2xl font-bold">{overview?.showtime.eventTitle ?? "Dashboard suất diễn"}</h1>
-        {overview && <p className="text-body-md text-muted">Trạng thái{" "}
+      <div className="min-w-0">
+        <h1 className="break-words text-headline-lg-mobile font-bold md:text-headline-lg">{overview?.showtime.eventTitle ?? "Dashboard suất diễn"}</h1>
+        {overview && <p className="text-body-md text-muted">Trạng thái:{" "}
           <strong className={overview.showtime.saleStatus === "on_sale" ? "text-success" : "text-ink"}>
             {saleStatus[overview.showtime.saleStatus]}
           </strong>
         </p>}
       </div>
-      <div className="flex flex-wrap items-end gap-2">
-        <label className="grid max-w-full gap-1 text-label-sm text-muted">Suất diễn
-          <select className="min-h-target max-w-full rounded-md border border-border-strong bg-surface px-3 text-body-md text-ink"
+      <div className="flex min-w-0 max-w-full flex-wrap items-end gap-gutter-md">
+        <div className="min-w-0 max-w-full">
+          <Field as="select" label="Suất diễn" hideLabel className="max-w-full border-border text-body-sm"
             value={id ?? ""} disabled={options.isPending || options.isError || !groups.length}
             onChange={event => router.push(`/org/showtimes/${event.target.value}/stats${window.location.hash}`)}>
             <option value="" disabled>Chọn suất diễn</option>
@@ -143,8 +147,8 @@ export function ShowtimeDashboard({ id }: { id?: string }) {
             {groups.map(event => <optgroup key={event.id} label={event.title}>
               {event.showtimes.map(showtime => <option key={showtime.id} value={showtime.id}>{date(showtime.startsAt)}</option>)}
             </optgroup>)}
-          </select>
-        </label>
+          </Field>
+        </div>
         {id && <Button variant="secondary" disabled={stats.isFetching} onClick={() => void stats.refetch()}>Làm mới</Button>}
         <Button asChild><Link href="/org/events/new">+ Tạo sự kiện</Link></Button>
       </div>
@@ -157,9 +161,9 @@ export function ShowtimeDashboard({ id }: { id?: string }) {
     {overview && <>
       <StatsKpis kpis={overview.kpis} />
       <TierTable tiers={overview.tiers} locked={overview.showtime.ticketTypesLocked} />
-      <Card id="recent-buyers" className="space-y-3 p-4 md:p-5">
+      <Card id="recent-buyers" className="space-y-gutter-lg rounded-xl p-gutter-lg md:p-gutter-xl">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <h2 className="text-lg font-semibold">Người mua gần đây</h2>
+          <h2 className="text-headline-sm font-semibold">Người mua gần đây</h2>
           <Button variant="secondary" disabled>Xuất CSV · V3</Button>
         </div>
         <BuyersTable buyers={pages.flatMap(page => page.recentBuyers)} />

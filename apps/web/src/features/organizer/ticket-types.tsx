@@ -3,6 +3,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Badge } from "@ticketbox/ui/badge";
 import { Button } from "@ticketbox/ui/button";
+import { Card } from "@ticketbox/ui/card";
 import { Field } from "@ticketbox/ui/field";
 import { useState, type FormEvent } from "react";
 import { eventTime, ticketPrice } from "../catalog/model";
@@ -64,7 +65,7 @@ export function TicketTypes({ showtime, status }: { showtime: Showtime; status: 
 
   const item = editing?.item;
   return (
-    <section className="grid gap-3 rounded-lg border border-border p-4">
+    <Card role="region" aria-label="Hạng vé" className="grid min-w-0 gap-gutter-md p-gutter-lg">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h3 className="font-semibold">Hạng vé</h3>
         {draft && <Button variant="secondary" disabled={busy} onClick={() => edit()}>+ Thêm hạng vé</Button>}
@@ -86,7 +87,7 @@ export function TicketTypes({ showtime, status }: { showtime: Showtime; status: 
               <td className="p-2">{type.soldQty}</td><td className="p-2">{type.heldQty}</td>
               <td className="whitespace-nowrap p-2">{eventTime(type.saleStartsAt)}<br />{eventTime(type.saleEndsAt)}</td>
               <td className="p-2">{type.maxPerOrder}</td>
-              <td className="p-2"><div className="flex gap-2">
+              <td className="p-2"><div className="flex flex-wrap gap-2">
                 <Button variant="secondary" disabled={busy || (!draft && !published)} onClick={() => edit(type)}>{published ? "Tăng tổng" : "Sửa"}</Button>
                 <Button variant="danger-outline" disabled={busy || !draft} title={published ? lockedReason : undefined} onClick={() => {
                   if (window.confirm(`Xoá hạng vé ${type.name}?`)) {
@@ -112,12 +113,12 @@ export function TicketTypes({ showtime, status }: { showtime: Showtime; status: 
           <Field name="saleEndsAt" type="datetime-local" label="Đóng bán" required
             defaultValue={localInput(item?.saleEndsAt ?? showtime.saleEndsAt)} disabled={published} />
         </div>
-        <div className="flex gap-2">
+        <div className="flex flex-wrap gap-2">
           <Button type="submit" disabled={busy}>Lưu hạng vé</Button>
           <Button variant="secondary" disabled={busy} onClick={() => setEditing(undefined)}>Huỷ</Button>
         </div>
       </form>}
       {(save.error || remove.error) && <p role="alert" className="text-danger">{(save.error || remove.error)?.message}</p>}
-    </section>
+    </Card>
   );
 }

@@ -1,10 +1,9 @@
 "use client";
 
 import { useQuery } from "@tanstack/react-query";
-import { Badge } from "@ticketbox/ui/badge";
 import Link from "next/link";
-import { usePathname } from "next/navigation";
 import { createContext, useContext, type ReactNode } from "react";
+import { AppShell } from "../../components/app-shell";
 import { useSession } from "../../lib/auth";
 import { adminApi } from "./api";
 
@@ -24,8 +23,7 @@ export function useQueues() {
   return { events, organizers };
 }
 
-function AppShell({ children }: { children: ReactNode }) {
-  const path = usePathname();
+function AdminNavigation({ children }: { children: ReactNode }) {
   const { events, organizers } = useQueues();
   const menu = [
     { label: "Duyệt ban tổ chức", href: "/admin/organizers", count: organizers.data?.length },
@@ -34,27 +32,7 @@ function AppShell({ children }: { children: ReactNode }) {
     { label: "Audit log", href: "/admin/audit-logs" },
   ];
 
-  return (
-    <div className="min-h-screen bg-bg md:grid md:grid-cols-[14rem_minmax(0,1fr)]">
-      <aside className="border-b border-border bg-surface p-4 md:border-b-0 md:border-r">
-        <Link href="/" className="inline-flex min-h-target items-center px-2 text-headline-md font-bold">
-          Vé<span className="text-primary">Hub</span><span className="ml-2 text-label-sm font-medium">Admin</span>
-        </Link>
-        <nav aria-label="Quản trị" className="mt-3 flex flex-wrap gap-1 md:grid">
-          {menu.map(({ href, label, count }) => {
-            const style = "flex min-h-target items-center justify-between gap-2 rounded-md px-3 text-body-md";
-            return href ? (
-              <Link key={href} href={href} aria-current={path === href ? "page" : undefined}
-                className={`${style} ${path === href ? "bg-primary-soft font-semibold text-primary-ink" : "hover:bg-surface-container-low"}`}>
-                {label}{count !== undefined && <Badge variant="numeric">{count}</Badge>}
-              </Link>
-            ) : <span key={label} aria-disabled="true" className={`${style} text-disabled`}>{label}</span>;
-          })}
-        </nav>
-      </aside>
-      <main className="min-w-0 p-4 md:p-7">{children}</main>
-    </div>
-  );
+  return <AppShell variant="admin" menu={menu}>{children}</AppShell>;
 }
 
 export function AdminShell({ children }: { children: ReactNode }) {
@@ -69,7 +47,7 @@ export function AdminShell({ children }: { children: ReactNode }) {
 
   return (
     <AdminSession.Provider value={{ id: session.data.user.id, token: session.data.accessToken }}>
-      <AppShell>{children}</AppShell>
+      <AdminNavigation>{children}</AdminNavigation>
     </AdminSession.Provider>
   );
 }

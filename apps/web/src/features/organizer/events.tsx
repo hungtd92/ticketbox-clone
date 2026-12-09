@@ -64,7 +64,7 @@ export function EventsPage() {
   return (
     <div className="grid gap-5">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <h1 className="text-headline-md font-bold">Sự kiện của tôi</h1>
+        <h1 className="text-headline-lg-mobile font-bold md:text-headline-lg">Sự kiện của tôi</h1>
         {profile.data?.status === "approved" && <Button asChild><Link href="/org/events/new">+ Tạo sự kiện</Link></Button>}
       </div>
       {profile.isError && <p role="alert">{profile.error.message}</p>}
@@ -105,8 +105,8 @@ export function NewEventPage() {
 
   return (
     <div className="grid max-w-2xl gap-4">
-      <h1 className="text-headline-md font-bold">Tạo sự kiện</h1>
-      <Card className="p-5">
+      <h1 className="text-headline-lg-mobile font-bold md:text-headline-lg">Tạo sự kiện</h1>
+      <Card className="min-w-0 rounded-xl p-gutter-lg md:p-gutter-xl">
         {profile.isPending ? <p role="status">Đang tải hồ sơ…</p>
           : profile.isError ? <p role="alert">{profile.error.message}</p>
           : profile.data?.status === "approved" ? <EventForm save={create.mutate} busy={create.isPending} error={create.error} />
@@ -146,7 +146,7 @@ export function EventPage({ id }: { id: string }) {
     <div className="grid max-w-4xl gap-5">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h1 className="break-words text-headline-md font-bold">{event.title}</h1>
+          <h1 className="break-words text-headline-lg-mobile font-bold md:text-headline-lg">{event.title}</h1>
           {event.reviewNote ? <Badge variant="error">Bị từ chối · Nháp</Badge> : <EventStatus status={event.status} />}
         </div>
         {editable && <div className="flex flex-wrap gap-2">
@@ -162,12 +162,12 @@ export function EventPage({ id }: { id: string }) {
         <p className="whitespace-pre-wrap break-words">{event.reviewNote}</p>
       </Card>}
       {(remove.error || submit.error) && <p role="alert" className="text-danger">{(remove.error || submit.error)?.message}</p>}
-      <Card className="p-5">
+      <Card className="min-w-0 rounded-xl p-gutter-lg md:p-gutter-xl">
         {editable ? <EventForm event={event} save={save.mutate} busy={busy} error={save.error} />
-          : <><p className="font-semibold">{event.category}</p><p className="whitespace-pre-wrap">{event.description}</p></>}
+          : <><p className="font-semibold">{event.category}</p><p className="whitespace-pre-wrap break-words">{event.description}</p></>}
       </Card>
       <Card className="grid gap-3 p-5">
-        <h2 className="font-bold">Ảnh bìa</h2>
+        <h2 className="text-headline-sm font-semibold">Ảnh bìa</h2>
         <div className="max-w-sm"><Cover event={event} /></div>
         {editable && <form className="grid gap-3" onSubmit={(submission) => {
           submission.preventDefault();
