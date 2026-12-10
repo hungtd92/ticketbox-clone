@@ -73,4 +73,9 @@ public class InventoryException extends BusinessException {
         return new InventoryException(
                 HttpStatus.NOT_FOUND, "ticket_type_not_found", "Ticket type not found.");
     }
+
+    public static InventoryException queueTokenInvalid() {
+        return new InventoryException(
+                HttpStatus.FORBIDDEN, "queue_token_invalid", "Vé vào phòng chờ không hợp lệ.");
+    }
 }

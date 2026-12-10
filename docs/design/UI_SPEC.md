@@ -110,10 +110,10 @@ Thông báo lỗi từ API (RFC 9457) hiển thị qua `lib/problem.ts` → chu�
 - `SiteHeader minimal`: logo + "[Tên sự kiện] · [suất]".
 - Thẻ trung tâm (max-width 720px): badge "Phòng chờ", tiêu đề "Bạn đang trong hàng đợi", mô tả "Giữ trang này mở... Tải lại trang không làm mất chỗ".
 - 3 ô `Stat`: Vị trí của bạn, Người phía trước, Chờ ước tính. `ProgressBar` + dòng "Cập nhật mỗi 3 giây".
-- Poll `GET /queue/{queueId}` mỗi 3 giây. Khi nhận `queueToken` → lưu token, chuyển sang bước chọn vé (về trang chi tiết ở chế độ đã vào cửa, hoặc thẳng `POST /holds` nếu đã chọn sẵn).
+- Vào hàng qua `POST /api/v1/showtimes/{showtimeId}/queue/join`, sau đó poll `GET /api/v1/queue/{queueId}` mỗi 3 giây. Khi nhận `queueToken` → lưu token, chuyển sang bước chọn vé (về trang chi tiết ở chế độ đã vào cửa, hoặc thẳng `POST /holds` nếu đã chọn sẵn).
 - 2 thẻ thông tin: "Khi đến lượt" (10 phút để hoàn tất), "Giới hạn mua".
 - Nút "Mô phỏng: đến lượt" trên mockup **chỉ có ở môi trường dev** (`NODE_ENV !== 'production'`).
-- Lỗi `queue_token_invalid` ở bước sau → quay lại trang này (SPEC E7).
+- Lỗi `403 queue_token_invalid` ở bước sau → quay lại trang này (SPEC E7).
 
 ### 3.4 Giữ chỗ & thanh toán — `(buyer)/checkout/[holdId]/page.tsx` · M2.6
 

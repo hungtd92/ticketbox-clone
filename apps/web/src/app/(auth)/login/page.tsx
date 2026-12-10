@@ -10,7 +10,7 @@ import { useEffect, useState, type FormEvent } from "react";
 import { requestOtp, useSignIn } from "../../../lib/auth";
 import { ApiProblem } from "../../../lib/problem";
 
-const buyerReturnPaths = /^(?:\/me\/tickets|\/events\/[a-z0-9-]+|\/checkout\/[a-f0-9-]+|\/orders\/[a-f0-9-]+\/result)$/i;
+const buyerReturnPaths = /^(?:\/me\/tickets|\/events\/[a-z0-9-]+|\/(?:checkout|queue)\/[a-f0-9-]+|\/orders\/[a-f0-9-]+\/result)$/i;
 
 export default function LoginPage() {
   const router = useRouter();

@@ -1,5 +1,5 @@
 import { expect, test as base, type Locator, type Page } from "@playwright/test";
-import { eventPath, login, showtimeId } from "../purchase-helpers";
+import { eventPath, login, queuedShowtimeId, showtimeId } from "../purchase-helpers";
 
 import { ensureReviewQueues, signInForScreens, visualDraft } from "./review-fixtures";
 
@@ -147,4 +147,11 @@ test("Khu BTC và khu Admin", async ({ observedPage: page, request }) => {
   await capture(page, "admin-duyet-btc", page.getByRole("button", { name: "Duyệt ban tổ chức" }));
   await page.goto("/admin/audit-logs");
   await capture(page, "admin-audit-log", page.getByRole("table"));
+});
+
+test("Phòng chờ", async ({ observedPage: page, request }) => {
+  const path = `/queue/${queuedShowtimeId}`;
+  await page.goto(`/login?next=${encodeURIComponent(path)}`);
+  await login(page, request, undefined, path);
+  await capture(page, "phong-cho", page.getByRole("heading", { name: "Bạn đang trong hàng đợi" }));
 });

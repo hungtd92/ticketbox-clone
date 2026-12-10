@@ -22,6 +22,7 @@ import org.springframework.security.oauth2.jwt.Jwt;
 
 public final class JwtIssuer {
     public static final int EXPIRES_IN = 900;
+    static final String QUEUE_AUDIENCE = "inventory";
 
     private static final Base64.Encoder ENCODE = Base64.getUrlEncoder().withoutPadding();
     private static final Base64.Decoder DECODE = Base64.getUrlDecoder();
@@ -86,6 +87,30 @@ public final class JwtIssuer {
         }
     }
 
+    public String issueQueueToken(UUID userId, UUID showtimeId, UUID queueId, Instant admittedAt) {
+        try {
+            String header = encodeJson(Map.of("alg", "EdDSA", "kid", kid, "typ", "queue+jwt"));
+            String payload =
+                    encodeJson(
+                            Map.of(
+                                    "sub", userId.toString(),
+                                    "sid", showtimeId.toString(),
+                                    "qid", queueId.toString(),
+                                    "jti", queueId.toString(),
+                                    "aud", List.of(QUEUE_AUDIENCE),
+                                    "iat", admittedAt.getEpochSecond(),
+                                    "exp", admittedAt.plusSeconds(600).getEpochSecond()));
+            String input = header + "." + payload;
+            return input + "." + ENCODE.encodeToString(sign(input));
+        } catch (IOException | GeneralSecurityException e) {
+            throw new IllegalStateException("Cannot sign queue token", e);
+        }
+    }
+
+    Clock clock() {
+        return clock;
+    }
+
     Jwt decode(String token) {
         try {
             String[] parts = token.split("\\.", -1);
@@ -99,6 +124,7 @@ public final class JwtIssuer {
                     json.readValue(DECODE.decode(parts[1]), new TypeReference<>() {});
             if (!"EdDSA".equals(header.get("alg"))
                     || !kid.equals(header.get("kid"))
+                    || "queue+jwt".equals(header.get("typ"))
                     || !issuer.equals(claims.get("iss"))
                     || !List.of(audience).equals(claims.get("aud"))
                     || !(claims.get("role") instanceof String role)

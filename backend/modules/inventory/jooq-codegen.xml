@@ -7,7 +7,7 @@
             <properties>
                 <property>
                     <key>scripts</key>
-                    <value>src/main/resources/db/migration/inventory/V[2357]__*.sql</value>
+                    <value>src/main/resources/db/migration/inventory/V[23579]__*.sql</value>
                 </property>
                 <property>
                     <key>sort</key>

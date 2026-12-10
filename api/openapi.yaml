@@ -134,6 +134,64 @@ paths:
           content:
             application/problem+json:
               schema: {$ref: '#/components/schemas/Problem'}
+  /api/v1/showtimes/{showtimeId}/queue/join:
+    post:
+      tags: [Queue]
+      operationId: joinQueue
+      security: [{bearerAuth: []}]
+      parameters:
+        - name: showtimeId
+          in: path
+          required: true
+          schema: {type: string, format: uuid}
+        - $ref: '#/components/parameters/IdempotencyKey'
+      responses:
+        '200':
+          description: Queue entry
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/QueueJoinResult'}
+        '401':
+          description: Authentication required
+        '409':
+          description: queue_not_open
+          content:
+            application/problem+json:
+              schema: {$ref: '#/components/schemas/Problem'}
+  /api/v1/queue/{queueId}:
+    get:
+      tags: [Queue]
+      operationId: getQueueStatus
+      security: [{bearerAuth: []}]
+      parameters:
+        - $ref: '#/components/parameters/QueueId'
+      responses:
+        '200':
+          description: Queue status
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/QueueStatus'}
+        '401':
+          description: Authentication required
+        '404':
+          description: Entry does not exist or belongs to another buyer
+  /api/v1/dev/queue/{queueId}/admit:
+    post:
+      tags: [DevQueue]
+      operationId: admitDevQueue
+      description: Available only in the dev profile.
+      x-dev-only: true
+      security: [{bearerAuth: []}]
+      parameters:
+        - $ref: '#/components/parameters/QueueId'
+        - $ref: '#/components/parameters/IdempotencyKey'
+      responses:
+        '204':
+          description: Entry admitted or already admitted
+        '401':
+          description: Authentication required
+        '404':
+          description: Entry does not exist or belongs to another buyer
   /api/v1/holds:
     post:
       tags: [Inventory]
@@ -141,6 +199,9 @@ paths:
       security: [{bearerAuth: []}]
       parameters:
         - $ref: '#/components/parameters/IdempotencyKey'
+        - name: X-Queue-Token
+          in: header
+          schema: {type: string}
       requestBody:
         required: true
         content:
@@ -159,6 +220,11 @@ paths:
               schema: {$ref: '#/components/schemas/Problem'}
         '401':
           description: Authentication required
+        '403':
+          description: queue_token_invalid
+          content:
+            application/problem+json:
+              schema: {$ref: '#/components/schemas/Problem'}
         '409':
           description: sold_out, sale_not_open, hold_active_exists or idempotency_conflict
           content:
@@ -1449,6 +1515,11 @@ components:
       scheme: bearer
       bearerFormat: JWT
   parameters:
+    QueueId:
+      name: queueId
+      in: path
+      required: true
+      schema: {type: string, format: uuid}
     ResourceId:
       name: id
       in: path
@@ -1465,6 +1536,28 @@ components:
         minLength: 1
         maxLength: 128
   schemas:
+    QueueState:
+      type: string
+      enum: [waiting, admitted, expired]
+    QueueJoinResult:
+      type: object
+      required: [queueId, state, position, ahead, etaSeconds]
+      properties:
+        queueId: {type: string, format: uuid}
+        state: {$ref: '#/components/schemas/QueueState'}
+        position: {type: integer, format: int64, minimum: 0}
+        ahead: {type: integer, format: int64, minimum: 0}
+        etaSeconds: {type: integer, format: int64, minimum: 0}
+    QueueStatus:
+      type: object
+      required: [state, position, ahead, etaSeconds]
+      properties:
+        state: {$ref: '#/components/schemas/QueueState'}
+        position: {type: integer, format: int64, minimum: 0}
+        ahead: {type: integer, format: int64, minimum: 0}
+        etaSeconds: {type: integer, format: int64, minimum: 0}
+        queueToken: {type: string}
+        tokenExpiresAt: {type: string, format: date-time}
     CheckinShowtime:
       type: object
       required: [showtimeId, eventTitle, startsAt, venueName]

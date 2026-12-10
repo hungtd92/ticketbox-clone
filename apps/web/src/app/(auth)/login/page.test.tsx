@@ -51,6 +51,7 @@ it("hiển thị khoá OTP và chặn gửi mã trong thời gian server trả v
 
 it.each([
   ["/events/dem-nhac-song?showtime=1", "/events/dem-nhac-song?showtime=1"],
+  ["/queue/019b76da-a800-7000-8000-000000000046", "/queue/019b76da-a800-7000-8000-000000000046"],
   ["//example.com/events/dem-nhac-song", "/"],
 ])("chỉ quay lại đường dẫn người mua hợp lệ %s", async (next, target) => {
   window.history.replaceState(null, "", `/login?next=${encodeURIComponent(next)}`);

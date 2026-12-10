@@ -213,7 +213,7 @@ modules/inventory/
       └─ E6_limitExceededIT.java
 ```
 
-`modules/queue` theo cùng khuôn core nóng. Cấu trúc check-in hiện tại:
+`modules/queue` theo cùng khuôn core nóng với `api/QueuePort`, adapter in-process/web và `internal/QueueService`, `QueueAdmitScheduler`. Trạng thái phòng chờ nằm trong Redis, dùng các script `scripts/redis/queue_*.lua`. Cấu trúc check-in hiện tại:
 
 ```text
 modules/checkin/

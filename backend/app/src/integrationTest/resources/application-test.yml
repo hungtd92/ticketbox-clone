@@ -6,3 +6,6 @@ spring:
   datasource:
     hikari:
       leak-detection-threshold: ${SPRING_DATASOURCE_HIKARI_LEAK_DETECTION_THRESHOLD:10000}
+
+ticketbox:
+  queue-admit-scheduler-enabled: false

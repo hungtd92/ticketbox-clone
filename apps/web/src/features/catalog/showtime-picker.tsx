@@ -1,12 +1,13 @@
 "use client";
 
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { Badge } from "@ticketbox/ui/badge";
 import { Button } from "@ticketbox/ui/button";
 import { QuantityStepper } from "@ticketbox/ui/quantity-stepper";
 import { useSession } from "../../lib/auth";
+import { queueEntry } from "../queue/storage";
 import { ApiProblem } from "../../lib/problem";
 import { api } from "../../lib/api";
 import { Card } from "@ticketbox/ui/card";
@@ -17,6 +18,7 @@ import { eventTime, showtimeDate, showtimeClock, ticketPrice, type EventDetailDa
 export function ShowtimePicker({ event }: { event: EventDetailData }) {
   const router = useRouter();
   const session = useSession();
+  const showtimeFromQueue = useSearchParams().get("showtime");
   const [quantities, setQuantities] = useState<Record<string, number>>({});
   const [problem, setProblem] = useState<ApiProblem>();
   const pending = useRef(false);
@@ -25,7 +27,7 @@ export function ShowtimePicker({ event }: { event: EventDetailData }) {
     if (problem?.holdId && !dialog.current?.open) dialog.current?.showModal();
   }, [problem]);
   const [selectedId, setSelectedId] = useState<string>();
-  const selected = event.showtimes.find((showtime) => showtime.id === selectedId)
+  const selected = event.showtimes.find((showtime) => showtime.id === (selectedId ?? showtimeFromQueue))
     ?? event.showtimes.find((showtime) => showtime.saleStatus !== "sale_ended")
     ?? event.showtimes[0];
   const inventory = useQuery({
@@ -55,11 +57,10 @@ export function ShowtimePicker({ event }: { event: EventDetailData }) {
   const count = items.reduce((sum, item) => sum + item.qty, 0);
   const subtotal = items.reduce((sum, item) => sum + item.qty * item.price, 0);
   const buy = useMutation({
-    mutationFn: async (key: string) => {
-      // TODO(M4.1): Route queue-enabled showtimes through the waiting room.
+    mutationFn: async ({ key, queueToken }: { key: string; queueToken?: string }) => {
       const { data, error } = await api.POST("/api/v1/holds", {
         headers: { Authorization: `Bearer ${session.data!.accessToken}` },
-        params: { header: { "Idempotency-Key": key } },
+        params: { header: { "Idempotency-Key": key, "X-Queue-Token": queueToken } },
         body: { showtimeId: selected!.id, items: items.map(({ ticketTypeId, qty }) => ({ ticketTypeId, qty })) },
       });
       if (!data) throw new ApiProblem(error);
@@ -68,6 +69,13 @@ export function ShowtimePicker({ event }: { event: EventDetailData }) {
     onSuccess: (hold) => router.push(`/checkout/${hold.holdId}`),
     onError: (error) => {
       pending.current = false;
+      if (error instanceof ApiProblem && error.code === "queue_token_invalid" && selected && session.data) {
+        const entry = queueEntry(session.data.user.id, selected.id);
+        entry.setAdmission();
+        entry.setId();
+        enterQueue();
+        return;
+      }
       setProblem(error instanceof ApiProblem ? error : new ApiProblem());
       void inventory.refetch();
     },
@@ -87,15 +95,30 @@ export function ShowtimePicker({ event }: { event: EventDetailData }) {
       void inventory.refetch();
     },
   });
+  function enterQueue() {
+    const entry = queueEntry(session.data!.user.id, selected!.id);
+    entry.setSelection({
+      key: crypto.randomUUID(),
+      items: items.map(({ ticketTypeId, qty }) => ({ ticketTypeId, qty })),
+    });
+    router.push(`/queue/${selected!.id}`);
+  }
+
   function purchase() {
-    if (pending.current || !count || session.isPending) return;
+    if (pending.current || !selected || (!count && !selected.queueEnabled) || session.isPending) return;
     if (!session.data) {
       router.push(`/login?next=${encodeURIComponent(window.location.pathname + window.location.search)}`);
       return;
     }
+    const queueToken = selected.queueEnabled ? queueEntry(session.data.user.id, selected.id).token() : undefined;
+    if (selected.queueEnabled && !queueToken) {
+      enterQueue();
+      return;
+    }
+    if (!count) return;
     pending.current = true;
     setProblem(undefined);
-    buy.mutate(crypto.randomUUID());
+    buy.mutate({ key: crypto.randomUUID(), queueToken });
   }
   const venue = selected?.venue ?? event.venue;
 
@@ -173,6 +196,7 @@ export function ShowtimePicker({ event }: { event: EventDetailData }) {
         </div>
       </div>
       <BookingSummary items={items} count={count} limit={tickets.length ? maxPerOrder : 0} total={subtotal}
+        allowEmpty={selected?.queueEnabled && selected.id !== showtimeFromQueue}
         disabled={session.isPending || buy.isPending || buy.isSuccess} onBuy={purchase}>
         {problem && !problem.holdId && <p role="alert" className="text-danger">{problem.message}</p>}
       </BookingSummary>
@@ -217,13 +241,14 @@ export function TicketTierRow({ ticket, value, max, disabled, onChange }: {
   </tr>;
 }
 
-export function BookingSummary({ items, count, limit, total, disabled, onBuy, children }: {
+export function BookingSummary({ items, count, limit, total, disabled, onBuy, children, allowEmpty }: {
   items: ReadonlyArray<{ ticketTypeId: string; name: string; qty: number; price: number }>;
   count: number;
   limit: number;
   total: number;
   disabled: boolean;
   onBuy: () => void;
+  allowEmpty?: boolean;
   children?: ReactNode;
 }) {
   return <Card variant="elevated" className="space-y-gutter-lg p-gutter-xl lg:sticky lg:top-gutter-xl">
@@ -241,7 +266,7 @@ export function BookingSummary({ items, count, limit, total, disabled, onBuy, ch
       <span>Tổng cộng</span><span>{ticketPrice(total)}</span>
     </p>
     {children}
-    <Button className="w-full" disabled={!count || disabled} onClick={onBuy}>Mua vé</Button>
+    <Button className="w-full" disabled={(!count && !allowEmpty) || disabled} onClick={onBuy}>Mua vé</Button>
     <p className="text-center text-body-sm text-muted">Vé được giữ 10 phút sau khi chọn.</p>
   </Card>;
 }

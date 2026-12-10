@@ -67,7 +67,14 @@ public class TicketTypeService {
                             lockRequest(db, "ticket-types", showtime.toString());
                             db.insertInto(BOOKABLE_SHOWTIMES)
                                     .set(BOOKABLE_SHOWTIMES.SHOWTIME_ID, showtime)
-                                    .onConflictDoNothing()
+                                    .set(
+                                            BOOKABLE_SHOWTIMES.QUEUE_REQUIRED,
+                                            request.getQueueRequired())
+                                    .onConflict(BOOKABLE_SHOWTIMES.SHOWTIME_ID)
+                                    .doUpdate()
+                                    .set(
+                                            BOOKABLE_SHOWTIMES.QUEUE_REQUIRED,
+                                            request.getQueueRequired())
                                     .execute();
                         });
         return SetShowtimesBookableResponse.getDefaultInstance();

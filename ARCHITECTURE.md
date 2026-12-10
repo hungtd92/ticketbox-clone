@@ -112,7 +112,7 @@ ticketbox-clone/
 
 | Core | Vì sao nóng | Port (proto service) | HTTP cho client sau khi tách |
 |---|---|---|---|
-| Queue | Hàng chục nghìn request/giây lúc mở bán, chủ yếu là poll vị trí | `QueueService`: `Join`, `GetPosition`, `ValidateToken` | Gin: `/queue/join`, `/queue/{id}` |
+| Queue | Hàng chục nghìn request/giây lúc mở bán, chủ yếu là poll vị trí | `QueueService`: `Join`, `GetStatus`, `ConfigureShowtime` | Gin: `/showtimes/{showtimeId}/queue/join`, `/queue/{queueId}` |
 | Inventory | Mọi lượt giữ chỗ tranh nhau cùng vài dòng `ticket_types` | `InventoryService`: `Hold`, `Release`, `Confirm`, `GetAvailability` | Gin: `/holds`, `/showtimes/{id}/availability` |
 | Check-in | Hàng nghìn máy quét đồng bộ cùng lúc khi mở cửa | `CheckinService`: `GetManifest`, `SubmitScans` | Gin: `/checkin/...` |
 
@@ -131,9 +131,10 @@ ticketbox-clone/
 ## 5. Luồng mua vé (kỹ thuật)
 
 1. Trang sự kiện phục vụ từ cache/ISR.
-2. `queue/join` → Redis `ZADD` vào sorted set theo thời điểm tới; Turnstile + Bucket4j.
+2. `POST /api/v1/showtimes/{showtimeId}/queue/join` → Redis `ZADD` với số thứ tự từ `INCR`. Turnstile và Bucket4j được bổ sung ở M4.2.
 3. Scheduler của Queue mỗi giây cho N người đầu hàng vào cửa (cấu hình được, ví dụ 200/giây), cấp `queueToken` (JWT, hạn 10 phút).
 4. `POST /holds` (kèm token) → `InventoryPort.hold(HoldRequest)`:
+   - Với suất yêu cầu phòng chờ, Inventory xác thực `queueToken` không trạng thái qua JWKS, kể cả khi tách sang Go ở Phase 6. Token thiếu hoặc không hợp lệ trả `403 queue_token_invalid`.
    - Chạy `hold.lua`: kiểm tra và trừ tồn kho atomic trên Redis.
    - jOOQ chạy câu guard ở mục 6.3. Không có dòng nào bị ảnh hưởng → hoàn lại Redis, ném `SoldOutException`.
    - Tạo hold TTL mặc định 10 phút. Sau commit, hẹn JobRunr job `releaseExpiredHold` đúng `expiresAt`.
@@ -159,7 +160,7 @@ Quy ước: khoá chính UUIDv7; tiền là `bigint` (VND); thời gian là `tim
 | Schema | Bảng | Thuộc subproject |
 |---|---|---|
 | `inventory` | `ticket_types`, `seats` (V2), `holds` | `modules/inventory` |
-| `queue` | `queue_admissions` (log vào cửa), `queue_settings` | `modules/queue` |
+| Redis (`queue:{showtimeId}:...`) | Cấu hình suất, hàng chờ, lượt vào cửa | `modules/queue` |
 | `checkin` | `checkins`, `manifests` | `modules/checkin` |
 | `app` | phần còn lại | `core` |
 
@@ -210,7 +211,7 @@ RETURNING id;  -- 0 dòng trả về = hết vé
 | GET | `/events?city=&category=&from=&q=` | Danh sách / tìm kiếm | Cache 30–60 giây |
 | GET | `/events/{slug}` | Chi tiết sự kiện + suất diễn | ISR |
 | GET | `/showtimes/{id}/availability` | Số vé còn theo hạng | Đọc từ Redis, cache 1–2 giây |
-| POST | `/showtimes/{id}/queue/join` | Vào phòng chờ | Trả `queueId` + vị trí |
+| POST | `/showtimes/{showtimeId}/queue/join` | Vào phòng chờ | Trả `queueId` + vị trí |
 | GET | `/queue/{queueId}` | Poll vị trí | Đến lượt thì trả `queueToken` |
 | POST | `/holds` | Giữ chỗ `{showtimeId, items:[{ticketTypeId, qty}]}` | Trả `holdId`, `expiresAt` |
 | DELETE | `/holds/{id}` | Huỷ giữ chỗ | Nhả ngay |
