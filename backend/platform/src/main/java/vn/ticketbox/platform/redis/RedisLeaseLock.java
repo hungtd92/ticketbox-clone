@@ -24,6 +24,14 @@ public class RedisLeaseLock {
         this.redis = redis;
     }
 
+    public void tryRun(String resource, Consumer<Runnable> action) {
+        String key = "ticketbox:io-lease:" + resource;
+        String token = UUID.randomUUID().toString();
+        if (Boolean.TRUE.equals(redis.opsForValue().setIfAbsent(key, token, LEASE))) {
+            runWithLease(key, token, resource, action);
+        }
+    }
+
     public void run(String resource, Consumer<Runnable> action) {
         String key = "ticketbox:io-lease:" + resource;
         String token = UUID.randomUUID().toString();
@@ -40,6 +48,11 @@ public class RedisLeaseLock {
             }
         }
 
+        runWithLease(key, token, resource, action);
+    }
+
+    private void runWithLease(
+            String key, String token, String resource, Consumer<Runnable> action) {
         try {
             action.accept(
                     () -> {

@@ -33,12 +33,16 @@ public class HoldController implements InventoryApi {
     }
 
     @Override
-    public ResponseEntity<HoldResult> createHold(String idempotencyKey, CreateHoldRequest body) {
+    public ResponseEntity<HoldResult> createHold(
+            String idempotencyKey, CreateHoldRequest body, String queueToken) {
         var request =
                 HoldRequest.newBuilder()
                         .setRequestId(idempotencyKey)
                         .setUserId(subject())
                         .setShowtimeId(body.getShowtimeId().toString());
+        if (queueToken != null) {
+            request.setQueueToken(queueToken);
+        }
         for (var item : body.getItems()) {
             if (item == null) {
                 throw InventoryException.invalidRequest();

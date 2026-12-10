@@ -1,3 +1,4 @@
+import { Suspense } from "react";
 import { Button } from "@ticketbox/ui/button";
 import { Icon } from "@ticketbox/ui/icon";
 import Link from "next/link";
@@ -42,7 +43,7 @@ export default async function EventPage({ params }: { params: Promise<{ slug: st
         </div>
       </header>
       <EventCover url={event.coverUrl} className="h-[200px] rounded-xl md:h-[320px]" />
-      <ShowtimePicker event={event} />
+      <Suspense><ShowtimePicker event={event} /></Suspense>
     </div>
   );
 }

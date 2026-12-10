@@ -6,9 +6,57 @@ option java_multiple_files = true;
 option java_package = "ticketbox.queue.v1";
 
 service QueueService {
+  rpc Join(JoinRequest) returns (JoinResponse);
+  rpc GetStatus(GetStatusRequest) returns (GetStatusResponse);
+  rpc ConfigureShowtime(ConfigureShowtimeRequest) returns (ConfigureShowtimeResponse);
   rpc Ping(PingRequest) returns (PingResponse);
 }
 
 message PingRequest {}
 
 message PingResponse {}
+
+enum QueueState {
+  QUEUE_STATE_UNSPECIFIED = 0;
+  QUEUE_STATE_WAITING = 1;
+  QUEUE_STATE_ADMITTED = 2;
+  QUEUE_STATE_EXPIRED = 3;
+}
+
+message JoinRequest {
+  string showtime_id = 1;
+  string user_id = 2;
+  string request_id = 3;
+}
+
+message JoinResponse {
+  string queue_id = 1;
+  QueueState state = 2;
+  int64 position = 3;
+  int64 ahead = 4;
+  int64 eta_seconds = 5;
+}
+
+message GetStatusRequest {
+  string queue_id = 1;
+  string user_id = 2;
+}
+
+message GetStatusResponse {
+  QueueState state = 1;
+  int64 position = 2;
+  int64 ahead = 3;
+  int64 eta_seconds = 4;
+  optional string queue_token = 5;
+  optional int64 token_expires_at_epoch_seconds = 6;
+}
+
+message ConfigureShowtimeRequest {
+  string showtime_id = 1;
+  string request_id = 2;
+  bool queue_enabled = 3;
+  int64 sale_starts_at_epoch_millis = 4;
+  int64 sale_ends_at_epoch_millis = 5;
+}
+
+message ConfigureShowtimeResponse {}

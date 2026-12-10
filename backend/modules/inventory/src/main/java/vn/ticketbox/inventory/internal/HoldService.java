@@ -55,6 +55,7 @@ import vn.ticketbox.inventory.api.SoldOutException;
 import vn.ticketbox.inventory.internal.jooq.tables.records.HoldsRecord;
 import vn.ticketbox.inventory.internal.jooq.tables.records.TicketTypesRecord;
 import vn.ticketbox.platform.id.UuidV7;
+import vn.ticketbox.platform.security.QueueTokenVerifier;
 
 @Service
 public class HoldService {
@@ -73,6 +74,7 @@ public class HoldService {
     private final ObjectMapper json;
     private final Duration ttl;
     private final Clock clock;
+    private final ObjectProvider<QueueTokenVerifier> queueTokens;
     private final ObjectProvider<JobScheduler> scheduler;
     private final TaskExecutor expiryExecutor;
     private final ApplicationEventPublisher events;
@@ -84,6 +86,7 @@ public class HoldService {
             ObjectMapper json,
             @Qualifier("inventoryClock") Clock clock,
             ObjectProvider<JobScheduler> scheduler,
+            ObjectProvider<QueueTokenVerifier> queueTokens,
             @Qualifier("applicationTaskExecutor") TaskExecutor expiryExecutor,
             ApplicationEventPublisher events,
             InventoryMetrics metrics,
@@ -97,6 +100,7 @@ public class HoldService {
         this.ttl = ttl;
         this.clock = clock;
         this.scheduler = scheduler;
+        this.queueTokens = queueTokens;
         this.expiryExecutor = expiryExecutor;
         this.events = events;
         this.metrics = metrics;
@@ -126,6 +130,23 @@ public class HoldService {
                     configuration -> {
                         var tx = configuration.dsl();
                         lockRequest(tx, "hold", requestId);
+                        Boolean queueRequired =
+                                late
+                                        ? null
+                                        : tx.select(BOOKABLE_SHOWTIMES.QUEUE_REQUIRED)
+                                                .from(BOOKABLE_SHOWTIMES)
+                                                .where(BOOKABLE_SHOWTIMES.SHOWTIME_ID.eq(showtime))
+                                                .fetchOne(BOOKABLE_SHOWTIMES.QUEUE_REQUIRED);
+                        if (Boolean.TRUE.equals(queueRequired)) {
+                            var verifier = queueTokens.getIfAvailable();
+                            if (verifier == null
+                                    || !verifier.isValid(
+                                            request.getQueueToken(),
+                                            buyer.toString(),
+                                            showtime.toString())) {
+                                throw InventoryException.queueTokenInvalid();
+                            }
+                        }
                         var replay =
                                 tx.selectFrom(HOLDS)
                                         .where(HOLDS.REQUEST_ID.eq(requestId))
@@ -140,10 +161,7 @@ public class HoldService {
                             return response(replay.getId(), replay.getExpiresAt(), lines);
                         }
 
-                        if (!late
-                                && !tx.fetchExists(
-                                        BOOKABLE_SHOWTIMES,
-                                        BOOKABLE_SHOWTIMES.SHOWTIME_ID.eq(showtime))) {
+                        if (!late && queueRequired == null) {
                             throw InventoryException.saleNotOpen();
                         }
                         var types =

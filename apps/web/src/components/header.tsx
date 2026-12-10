@@ -6,7 +6,8 @@ import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useId, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { CategoryChips, CityOptions } from "../features/catalog/catalog-filters";
-import { searchHref } from "../features/catalog/model";
+import { eventTime, searchHref } from "../features/catalog/model";
+import { useShowtimeEvent } from "../features/checkout/queries";
 import { useSession, useSignOut } from "../lib/auth";
 
 const navigationLink = "inline-flex min-h-target items-center rounded-md px-gutter-md font-medium text-ink hover:bg-surface-container-low focus-visible:outline-primary";
@@ -137,8 +138,16 @@ export function PurchaseSteps({ step }: { step: 2 | 3 }) {
 
 type SiteHeaderProps = { variant: "minimal"; showtime: ReactNode } | { variant?: "default" | "compact" };
 
+function QueueHeader({ showtimeId }: { showtimeId: string }) {
+  const event = useShowtimeEvent(showtimeId);
+  const showtime = event.data?.showtimes.find((item) => item.id === showtimeId);
+  return <SiteHeader variant="minimal" showtime={showtime ? `${event.data!.title} · ${eventTime(showtime.startsAt)}` : "Phòng chờ"} />;
+}
+
 export function SiteHeader(props: SiteHeaderProps = {}) {
   const pathname = usePathname();
+  const queueShowtime = /^\/queue\/([^/]+)$/.exec(pathname)?.[1];
+  if (queueShowtime && props.variant !== "minimal") return <QueueHeader showtimeId={queueShowtime} />;
   const isCheckout = pathname.startsWith("/checkout/");
   const isResult = /^\/orders\/[^/]+\/result$/.test(pathname);
   if (props.variant === "minimal" || isCheckout || isResult) {

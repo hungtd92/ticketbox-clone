@@ -1,4 +1,6 @@
 const messages: Record<string, string> = {
+  queue_not_open: "Phòng chờ hiện đóng.",
+  queue_token_invalid: "Vé vào phòng chờ không hợp lệ.",
   sold_out: "Hạng vé bạn chọn đã hết. Vui lòng chọn lại.",
   limit_exceeded: "Số vé vượt quá giới hạn cho phép.",
   sale_not_open: "Hạng vé này hiện ngoài giờ mở bán.",

@@ -133,7 +133,7 @@ tasks:
       - '{{.PNPM}} run test'
 
   e2e:
-    desc: Chạy Playwright với môi trường dev đã seed, khởi động bằng TICKETBOX_HOLD_TTL=20s task dev
+    desc: Chạy Playwright với môi trường dev đã seed, khởi động bằng TICKETBOX_HOLD_TTL=20s TICKETBOX_QUEUE_ADMIT_SCHEDULER_ENABLED=false task dev
     cmds:
       - '{{.PNPM}} exec playwright test --config=e2e/playwright.config.ts'
 

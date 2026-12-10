@@ -71,18 +71,21 @@ public class EventService {
 
     private final ApplicationEventPublisher events;
     private final vn.ticketbox.inventory.api.InventoryPort inventoryPort;
+    private final vn.ticketbox.queue.api.QueuePort queuePort;
 
     EventService(
             NamedParameterJdbcTemplate jdbc,
             CoverStorage covers,
             PlatformTransactionManager transactions,
             ApplicationEventPublisher events,
-            vn.ticketbox.inventory.api.InventoryPort inventoryPort) {
+            vn.ticketbox.inventory.api.InventoryPort inventoryPort,
+            vn.ticketbox.queue.api.QueuePort queuePort) {
         this.jdbc = jdbc;
         this.covers = covers;
         this.coverWrite = new TransactionTemplate(transactions);
         this.events = events;
         this.inventoryPort = inventoryPort;
+        this.queuePort = queuePort;
     }
 
     public record DashboardShowtime(
@@ -144,33 +147,42 @@ WHERE s.id = :id AND e.organizer_id IN (:organizers)
     @org.springframework.context.event.EventListener(
             org.springframework.boot.context.event.ApplicationReadyEvent.class)
     public void enableExistingPublishedShowtimes() {
-        var ids =
-                jdbc.getJdbcTemplate()
-                        .query(
-                                """
-SELECT s.id FROM app.showtimes s JOIN app.events e ON e.id = s.event_id
-WHERE e.status = 'published'
-""",
-                                (row, index) -> row.getObject(1, UUID.class).toString());
-        if (!ids.isEmpty()) {
-            inventoryPort.setShowtimesBookable(
-                    ticketbox.inventory.v1.SetShowtimesBookableRequest.newBuilder()
-                            .addAllShowtimeId(ids)
-                            .build());
-        }
+        jdbc.getJdbcTemplate()
+                .query(
+                        SHOWTIMES
+                                + """
+                                  WHERE EXISTS (SELECT 1 FROM app.events e WHERE e.id = s.event_id
+                                      AND e.status = 'published')
+                                  """,
+                        SHOWTIME)
+                .forEach(this::configurePublishedShowtime);
     }
 
     @org.springframework.modulith.ApplicationModuleListener
     public void enablePublishedShowtimes(EventReviewed review) {
         if ("approve".equals(review.action())) {
-            inventoryPort.setShowtimesBookable(
-                    ticketbox.inventory.v1.SetShowtimesBookableRequest.newBuilder()
-                            .addAllShowtimeId(
-                                    eventShowtimes(review.targetId()).stream()
-                                            .map(showtime -> showtime.getId().toString())
-                                            .toList())
-                            .build());
+            eventShowtimes(review.targetId()).forEach(this::configurePublishedShowtime);
         }
+    }
+
+    private void configurePublishedShowtime(OrgShowtime showtime) {
+        String id = showtime.getId().toString();
+        boolean enabled = Boolean.TRUE.equals(showtime.getQueueEnabled());
+        inventoryPort.setShowtimesBookable(
+                ticketbox.inventory.v1.SetShowtimesBookableRequest.newBuilder()
+                        .addShowtimeId(id)
+                        .setQueueRequired(enabled)
+                        .build());
+        queuePort.configureShowtime(
+                ticketbox.queue.v1.ConfigureShowtimeRequest.newBuilder()
+                        .setShowtimeId(id)
+                        .setRequestId("published:" + id)
+                        .setQueueEnabled(enabled)
+                        .setSaleStartsAtEpochMillis(
+                                showtime.getSaleStartsAt().toInstant().toEpochMilli())
+                        .setSaleEndsAtEpochMillis(
+                                showtime.getSaleEndsAt().toInstant().toEpochMilli())
+                        .build());
     }
 
     public record ReviewItem(UUID id, String title, UUID organizerId, OffsetDateTime submittedAt) {}

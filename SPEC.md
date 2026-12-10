@@ -103,7 +103,7 @@ Các concept kỹ thuật cần luyện:
 | E4 | Webhook "thành công" đến **sau** khi hold đã hết hạn | Nếu vé còn: cấp lại hold và xác nhận. Nếu hết vé: order chuyển `refund_required`, ghi log cho Admin. Không oversell |
 | E5 | Client bấm "Giữ chỗ" / "Thanh toán" hai lần (double click, retry mạng) | Cùng `Idempotency-Key` trả cùng kết quả, không tạo hold/order thứ hai |
 | E6 | Vượt giới hạn vé mỗi đơn hoặc mỗi người | Trả `limit_exceeded`, hiển thị giới hạn ngay trên UI **trước** khi chọn |
-| E7 | `queueToken` hết hạn, bị giả, hoặc dùng cho suất khác | Trả `401 queue_token_invalid`, đưa Buyer về phòng chờ |
+| E7 | `queueToken` hết hạn, bị giả, hoặc dùng cho suất khác | Trả `403 queue_token_invalid`, đưa Buyer về phòng chờ |
 | E8 | Một vé được quét ở hai máy khi cả hai offline | Sau khi đồng bộ: lượt quét có `scanned_at` sớm nhất thắng, lượt còn lại ghi log `duplicate` |
 | E9 | QR bị chỉnh sửa hoặc làm giả | Chữ ký Ed25519 sai → **Không hợp lệ** |
 | E10 | Organizer sửa hạng vé khi đang mở bán | Chặn giảm `total_qty` dưới số đã bán + đang giữ; chặn đổi giá |
@@ -158,3 +158,4 @@ Nếu một task có vẻ cần tới mục ngoài phạm vi: **dừng lại, gh
 ## 8. Lịch sử thay đổi
 
 - CR-001 · 2026-12-04 · Bỏ Google OAuth khỏi MVP (chuyển V2); sắp lại Phase 1: M1.4 trước M1.3, hạng vé chuyển sang M2.1.
+- CR-003 · 2026-12-10 · E7 trả 403 thay 401; API hàng đợi: POST /showtimes/{id}/queue/join, GET /queue/{queueId}; RPC Join/GetStatus/ConfigureShowtime, bỏ ValidateToken (xác thực token không trạng thái qua JWKS).

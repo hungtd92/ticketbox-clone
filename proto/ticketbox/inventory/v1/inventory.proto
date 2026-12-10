@@ -43,6 +43,7 @@ message HoldRequest {
   string showtime_id = 3;
   repeated HoldItem items = 4;
   HoldPurpose purpose = 5;
+  optional string queue_token = 6;
 }
 
 message HoldResponse {
@@ -170,6 +171,7 @@ message GetAvailabilitySummaryResponse {
 
 message SetShowtimesBookableRequest {
   repeated string showtime_id = 1;
+  bool queue_required = 2;
 }
 
 message SetShowtimesBookableResponse {}

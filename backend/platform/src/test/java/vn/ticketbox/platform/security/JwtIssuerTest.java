@@ -55,6 +55,22 @@ class JwtIssuerTest {
         assertThatThrownBy(() -> expired.decode(token)).isInstanceOf(BadJwtException.class);
     }
 
+    @Test
+    void accessAndQueueTokensAreBoundToTheirOwnVerificationContext() throws Exception {
+        var issuer = issuer();
+        var verifier = new QueueTokenVerifier(issuer, new ObjectMapper());
+        var user = UUID.randomUUID();
+        var showtime = UUID.randomUUID();
+        var queue = UUID.randomUUID();
+        String token = issuer.issueQueueToken(user, showtime, queue, NOW);
+        assertThat(verifier.isValid(token, user.toString(), showtime.toString())).isTrue();
+        assertThat(
+                        verifier.isValid(
+                                issuer.issue(user, "buyer"), user.toString(), showtime.toString()))
+                .isFalse();
+        assertThatThrownBy(() -> issuer.decode(token)).isInstanceOf(BadJwtException.class);
+    }
+
     private JwtIssuer issuer() throws Exception {
         var pair = KeyPairGenerator.getInstance("Ed25519").generateKeyPair();
         return new JwtIssuer(

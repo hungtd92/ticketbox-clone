@@ -201,10 +201,10 @@
 
 ## Phase 4 — Chịu tải
 
-### [ ] M4.1 Queue core
-- [ ] `queue.proto`, `QueuePort`; `queue/join`, `GET /queue/{id}`; `queue_admit.lua`; scheduler cấp `queueToken`.
-- [ ] Inventory từ chối khi thiếu/sai token (E7).
-- [ ] UI phòng chờ theo UI_SPEC 3.3 bản CR-002 và ảnh `03-phong-cho.png`.
+### [x] M4.1 Queue core
+- [x] `queue.proto`, `QueuePort`; `POST /showtimes/{showtimeId}/queue/join`, `GET /queue/{queueId}`; `queue_admit.lua`; scheduler cấp `queueToken`.
+- [x] Inventory từ chối khi thiếu/sai token (E7).
+- [x] UI phòng chờ theo UI_SPEC 3.3 bản CR-002 và ảnh `03-phong-cho.png`.
 - **Kiểm tra:** test E7; demo 1.000 người dùng ảo vào hàng đợi.
 
 ### [ ] M4.2 Chống bot + rate limit
@@ -253,6 +253,10 @@ Thứ tự: Queue → Inventory → Check-in. Mỗi core lặp lại các bướ
 _(Agent ghi vào đây khi gặp điểm không rõ hoặc cần vượt phạm vi. Mỗi dòng: ngày · milestone · câu hỏi.)_
 
 ## Nhật ký
+
+- 2026-12-10 · M4.1 · Buf lint, `buf breaking` với `origin/main`, `task lint:fe`, `task test:fe`, `task lint` và `task test:unit` pass. `task gen` chạy lại không đổi contract sinh. `task infra:up`, `task seed` và `task test:integration` (86/86, đã duyệt) pass, gồm E7, 1.000 lượt join và scheduler song song. `task dev` chạy với TTL giữ vé 20 giây và tạm tắt cấp lượt tự động cho F3. `task smoke`, `task e2e` (4/4) và `task e2e:screens` (4/4) pass, đã kiểm tra ảnh `phong-cho-1280.png` và `phong-cho-375.png`.
+
+- 2026-12-10 · M4.1 · CR-003 theo xác nhận của người dùng
 
 - 2026-12-09 · fix · Tách SMTP (OTP và vé), MinIO (ảnh bìa) và Meilisearch (khởi tạo, cập nhật, rebuild) khỏi transaction JDBC. Giữ phát lại at-least-once và dấu gửi email; lease Redis tuần tự hóa gửi theo đơn và ghi chỉ mục. Kiểm tra lại trạng thái bản nháp trong transaction ngắn sau upload. Rà toàn bộ stream JDBC/jOOQ, không còn stream giữ kết quả JDBC mở. `task lint`, `task test:unit`, `task test:integration` (82/82, đã duyệt) và `task e2e` (3/3, đã duyệt) pass.
 

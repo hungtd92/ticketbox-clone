@@ -67,3 +67,6 @@ export async function completePayment(page: Page) {
   await result;
   await expect(page).toHaveURL(/\/me\/tickets\?paid=1/);
 }
+
+export const queuedShowtimeId = "019b76da-a800-7000-8000-000000000046";
+export const queuedEventPath = `/events/kich-noi-san-khau?showtime=${queuedShowtimeId}`;
