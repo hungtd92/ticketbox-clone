@@ -1,4 +1,7 @@
 jobrunr:
+  jobs:
+    metrics:
+      enabled: false
   background-job-server:
     enabled: false
 
@@ -9,3 +12,7 @@ spring:
 
 ticketbox:
   queue-admit-scheduler-enabled: false
+
+management:
+  server:
+    port: 0

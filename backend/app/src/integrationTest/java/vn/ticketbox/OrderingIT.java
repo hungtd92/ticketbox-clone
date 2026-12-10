@@ -47,9 +47,12 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.autoconfigure.actuate.observability.AutoConfigureObservability;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.test.web.server.LocalManagementPort;
 import org.springframework.boot.test.web.server.LocalServerPort;
 import org.springframework.context.ApplicationEventPublisher;
+import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.mail.MailSendException;
 import org.springframework.mail.javamail.JavaMailSender;
@@ -70,6 +73,8 @@ import ticketbox.inventory.v1.CreateTicketTypeRequest;
 import ticketbox.inventory.v1.GetAvailabilityRequest;
 import ticketbox.inventory.v1.SetShowtimesBookableRequest;
 import ticketbox.inventory.v1.TicketTypeSettings;
+import ticketbox.queue.v1.ConfigureShowtimeRequest;
+import ticketbox.queue.v1.JoinRequest;
 import vn.ticketbox.auth.AuthService;
 import vn.ticketbox.inventory.api.InventoryEvents.HoldReleased;
 import vn.ticketbox.inventory.api.InventoryEvents.ReleaseReason;
@@ -81,10 +86,14 @@ import vn.ticketbox.ordering.OrderEvents.OrderConfirmed;
 import vn.ticketbox.ordering.OrderService;
 import vn.ticketbox.ordering.OrderStatus;
 import vn.ticketbox.platform.crypto.MockPaymentSignature;
+import vn.ticketbox.platform.observability.MetricNames;
 import vn.ticketbox.platform.security.JwtIssuer;
+import vn.ticketbox.queue.api.QueuePort;
+import vn.ticketbox.queue.internal.QueueAdmitScheduler;
 import vn.ticketbox.ticketing.TicketsIssued;
 
 @Testcontainers
+@AutoConfigureObservability
 @ActiveProfiles("test")
 @SpringBootTest(
         webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT,
@@ -142,6 +151,10 @@ class OrderingIT {
     @Autowired private ApplicationEventPublisher events;
     @Autowired private TransactionTemplate transaction;
     @LocalServerPort private int port;
+    @LocalManagementPort private int managementPort;
+    @Autowired private QueuePort queue;
+    @Autowired private QueueAdmitScheduler admissions;
+    @Autowired private StringRedisTemplate redis;
 
     private final HttpClient http = HttpClient.newHttpClient();
     private final UUID buyer = UUID.randomUUID();
@@ -353,6 +366,266 @@ FROM app.showtimes WHERE id = ?
         assertThat(listed.at("/0/venueName").asText()).isEqualTo("Hội trường");
         assertThat(listed.at("/0/startsAt").isTextual()).isTrue();
         assertThat(body(send(buyer, "GET", path, null, null), 200)).isEmpty();
+    }
+
+    @Test
+    void AC13_prometheusReflectsPurchaseAndCheckinWithoutPrivateLabels() throws Exception {
+        String type = ticket(100_000, 10);
+        UUID staff = member(organizer, "staff", "staff");
+        Instant now = Instant.now();
+        queue.configureShowtime(
+                ConfigureShowtimeRequest.newBuilder()
+                        .setShowtimeId(showtime.toString())
+                        .setRequestId(key())
+                        .setQueueEnabled(true)
+                        .setSaleStartsAtEpochMillis(now.minusSeconds(5).toEpochMilli())
+                        .setSaleEndsAtEpochMillis(now.plusSeconds(3600).toEpochMilli())
+                        .build());
+        var stale =
+                queue.join(
+                        JoinRequest.newBuilder()
+                                .setShowtimeId(showtime.toString())
+                                .setUserId(UUID.randomUUID().toString())
+                                .setRequestId(key())
+                                .build());
+        queue.join(
+                JoinRequest.newBuilder()
+                        .setShowtimeId(showtime.toString())
+                        .setUserId(buyer.toString())
+                        .setRequestId(key())
+                        .build());
+        redis.opsForHash()
+                .put(
+                        "queue:{" + showtime + "}:entry:" + stale.getQueueId(),
+                        "lastSeen",
+                        Long.toString(now.minusSeconds(70).toEpochMilli()));
+        String showtimeTag = "showtime=\"" + showtime + "\"";
+        String typeTag = "ticket_type=\"" + type + "\"";
+        org.awaitility.Awaitility.await()
+                .atMost(Duration.ofSeconds(20))
+                .untilAsserted(
+                        () -> {
+                            String metrics = scrape();
+                            assertThat(sample(metrics, MetricNames.QUEUE_WAITING, showtimeTag))
+                                    .isEqualTo(2);
+                            assertThat(
+                                            sample(
+                                                    metrics,
+                                                    MetricNames.SHOWTIME_INFO,
+                                                    showtimeTag,
+                                                    "event_title=\"Đêm nhạc\""))
+                                    .isEqualTo(1);
+                        });
+        admissions.admit();
+
+        String before = scrape();
+        String order = placeOrder(type, 10);
+        var failed =
+                send(
+                        UUID.randomUUID(),
+                        "POST",
+                        "/holds",
+                        key(),
+                        """
+                        {"showtimeId":"%s","items":[{"ticketTypeId":"%s","qty":1}]}
+                        """
+                                .formatted(showtime, type));
+        problem(failed, 409, "sold_out");
+        byte[] webhookBody = paymentBody(key(), order, 1_000_000L, "SUCCEEDED");
+        long epoch = Instant.now().getEpochSecond();
+        assertThat(webhook(webhookBody, epoch, false).statusCode()).isEqualTo(401);
+        assertThat(webhook(webhookBody, epoch, true).statusCode()).isEqualTo(200);
+        assertThat(webhook(webhookBody, epoch, true).statusCode()).isEqualTo(200);
+        awaitConfirmation(order);
+        await(
+                () ->
+                        assertThat(
+                                        body(
+                                                        send(
+                                                                staff,
+                                                                "staff",
+                                                                "GET",
+                                                                "/checkin/showtimes/"
+                                                                        + showtime
+                                                                        + "/manifest",
+                                                                null,
+                                                                null),
+                                                        200)
+                                                .path("tickets"))
+                                .hasSize(10));
+        String ticketId =
+                jdbc.queryForObject(
+                                "SELECT id FROM app.tickets WHERE order_id = ? LIMIT 1",
+                                UUID.class,
+                                UUID.fromString(order))
+                        .toString();
+        String qr =
+                body(send(buyer, "GET", "/me/tickets/" + ticketId, null, null), 200)
+                        .path("qrPayload")
+                        .asText();
+        var scan =
+                Map.of(
+                        "scanId",
+                        UUID.randomUUID(),
+                        "showtimeId",
+                        showtime,
+                        "qr",
+                        qr,
+                        "scannedAt",
+                        Instant.now().toString());
+        var batch = Map.of("deviceId", "test-device", "gate", "North", "scans", List.of(scan));
+        assertThat(
+                        body(
+                                        send(
+                                                staff,
+                                                "staff",
+                                                "POST",
+                                                "/checkin/scans",
+                                                key(),
+                                                json.writeValueAsString(batch)),
+                                        200)
+                                .at("/results/0/outcome")
+                                .asText())
+                .isEqualTo("accepted");
+
+        org.awaitility.Awaitility.await()
+                .atMost(Duration.ofSeconds(20))
+                .untilAsserted(
+                        () -> {
+                            String output = scrape();
+                            assertThat(sample(output, MetricNames.QUEUE_WAITING, showtimeTag))
+                                    .isZero();
+                            assertThat(sample(output, MetricNames.QUEUE_ADMITTED, showtimeTag))
+                                    .isEqualTo(1);
+                            assertThat(sample(output, MetricNames.QUEUE_DROPPED, showtimeTag))
+                                    .isEqualTo(1);
+                            assertThat(
+                                            sample(
+                                                    output,
+                                                    MetricNames.INVENTORY_AVAILABLE,
+                                                    showtimeTag,
+                                                    typeTag))
+                                    .isZero();
+                            assertThat(
+                                            sample(
+                                                    output,
+                                                    MetricNames.TICKET_TYPE_INFO,
+                                                    showtimeTag,
+                                                    typeTag,
+                                                    "name=\"Standard\""))
+                                    .isEqualTo(1);
+                            assertIncrease(
+                                    before, output, MetricNames.HOLDS, "outcome=\"created\"");
+                            assertIncrease(
+                                    before, output, MetricNames.HOLDS, "outcome=\"sold_out\"");
+                            assertIncrease(
+                                    before,
+                                    output,
+                                    MetricNames.HOLDS_RELEASED,
+                                    "reason=\"confirmed\"");
+                            assertIncrease(
+                                    before, output, MetricNames.ORDERS, "status=\"pending\"");
+                            assertIncrease(before, output, MetricNames.ORDERS, "status=\"paid\"");
+                            assertIncrease(
+                                    before, output, MetricNames.WEBHOOKS, "result=\"processed\"");
+                            assertIncrease(
+                                    before, output, MetricNames.WEBHOOKS, "result=\"duplicate\"");
+                            assertIncrease(
+                                    before,
+                                    output,
+                                    MetricNames.WEBHOOKS,
+                                    "result=\"invalid_signature\"");
+                            assertIncrease(
+                                    before, output, MetricNames.SCANS, "outcome=\"accepted\"");
+                            assertIncrease(
+                                    before, output, MetricNames.PROBLEM, "code=\"sold_out\"");
+                            assertPrivateLabels(output);
+                        });
+        var app =
+                http.send(
+                        HttpRequest.newBuilder(
+                                        URI.create(
+                                                "http://127.0.0.1:"
+                                                        + port
+                                                        + "/actuator/prometheus"))
+                                .GET()
+                                .build(),
+                        HttpResponse.BodyHandlers.ofString());
+        assertThat(app.statusCode()).isNotEqualTo(200);
+        assertThat(app.body()).doesNotContain(MetricNames.HOLDS);
+    }
+
+    private String scrape() throws Exception {
+        var response =
+                http.send(
+                        HttpRequest.newBuilder(
+                                        URI.create(
+                                                "http://127.0.0.1:"
+                                                        + managementPort
+                                                        + "/actuator/prometheus"))
+                                .GET()
+                                .build(),
+                        HttpResponse.BodyHandlers.ofString());
+        assertThat(response.statusCode()).as("GET /actuator/prometheus").isEqualTo(200);
+        return response.body();
+    }
+
+    private static double sample(String output, String metric, String... labels) {
+        return output.lines()
+                .filter(line -> line.startsWith(metric + "{"))
+                .filter(line -> java.util.Arrays.stream(labels).allMatch(line::contains))
+                .mapToDouble(
+                        line ->
+                                Double.parseDouble(
+                                        line.substring(line.lastIndexOf('}') + 1).trim()))
+                .findFirst()
+                .orElse(Double.NaN);
+    }
+
+    private static void assertIncrease(String before, String after, String name, String label) {
+        double old = sample(before, name, label);
+        assertThat(sample(after, name, label)).isEqualTo(Double.isNaN(old) ? 1 : old + 1);
+    }
+
+    private static void assertPrivateLabels(String output) {
+        var labels = Pattern.compile("([a-zA-Z_][a-zA-Z_0-9]*)=\"((?:\\\\.|[^\"\\\\])*)\"");
+        var uuid = Pattern.compile("(?i)[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}");
+        var pii =
+                Pattern.compile(
+                        "[^\\s@]+@[^\\s@]+|(?:\\d{1,3}\\.){3}\\d{1,3}|::[0-9a-f]+|(?:[0-9a-f]{1,4}:){7}[0-9a-f]{1,4}");
+        var forbidden =
+                java.util.Set.of(
+                        "userid",
+                        "email",
+                        "ip",
+                        "orderid",
+                        "holdid",
+                        "queueid",
+                        "scanid",
+                        "ticketid",
+                        "token");
+        output.lines()
+                .filter(line -> !line.startsWith("#"))
+                .forEach(
+                        line -> {
+                            var match = labels.matcher(line);
+                            while (match.find()) {
+                                String name = match.group(1);
+                                String value = match.group(2);
+                                assertThat(forbidden)
+                                        .doesNotContain(
+                                                name.replace("_", "")
+                                                        .toLowerCase(java.util.Locale.ROOT));
+                                assertThat(pii.matcher(value).find())
+                                        .as("PII in label %s", name)
+                                        .isFalse();
+                                if (!name.equals("showtime") && !name.equals("ticket_type")) {
+                                    assertThat(uuid.matcher(value).find())
+                                            .as("UUID in label %s", name)
+                                            .isFalse();
+                                }
+                            }
+                        });
     }
 
     @Test

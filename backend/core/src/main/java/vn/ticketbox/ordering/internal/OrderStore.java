@@ -1,5 +1,6 @@
 package vn.ticketbox.ordering.internal;
 
+import io.micrometer.core.instrument.MeterRegistry;
 import java.time.OffsetDateTime;
 import java.util.List;
 import java.util.Map;
@@ -7,6 +8,8 @@ import java.util.Optional;
 import java.util.UUID;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Repository;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 import vn.ticketbox.ordering.OrderDashboardService.Position;
 import vn.ticketbox.ordering.OrderDashboardService.RecentOrder;
 import vn.ticketbox.ordering.OrderDashboardService.Totals;
@@ -14,6 +17,7 @@ import vn.ticketbox.ordering.OrderEvents.ConfirmedItem;
 import vn.ticketbox.ordering.OrderStatus;
 import vn.ticketbox.ordering.PaymentEvents.PaymentSucceeded;
 import vn.ticketbox.platform.id.UuidV7;
+import vn.ticketbox.platform.observability.MetricNames;
 
 @Repository
 public class OrderStore {
@@ -32,8 +36,11 @@ public class OrderStore {
 
     private final JdbcClient db;
 
-    OrderStore(JdbcClient db) {
+    private final MeterRegistry metrics;
+
+    OrderStore(JdbcClient db, MeterRegistry metrics) {
         this.db = db;
+        this.metrics = metrics;
     }
 
     public record PaymentOrder(UUID holdId, UUID userId, UUID showtimeId) {}
@@ -97,7 +104,8 @@ ORDER BY p.created_at DESC, p.id DESC
     }
 
     public boolean markPaid(PaymentSucceeded event) {
-        return db.sql(
+        int changed =
+                db.sql(
                                 """
                                 UPDATE app.orders SET status = 'paid', payment_id = :payment,
                                     paid_at = :paid, updated_at = now()
@@ -106,8 +114,9 @@ ORDER BY p.created_at DESC, p.id DESC
                         .param("id", event.orderId())
                         .param("payment", event.paymentId())
                         .param("paid", event.occurredAt().atOffset(java.time.ZoneOffset.UTC))
-                        .update()
-                == 1;
+                        .update();
+        countAfterCommit(OrderStatus.paid, changed);
+        return changed == 1;
     }
 
     public void recordFailure(UUID orderId, UUID paymentId) {
@@ -150,7 +159,8 @@ WHERE id = :id AND payment_id = :payment AND status = 'paid'
     }
 
     public boolean refundRequired(UUID orderId, UUID paymentId) {
-        return db.sql(
+        int changed =
+                db.sql(
                                 """
 UPDATE app.orders SET status = 'refund_required', updated_at = now()
 WHERE id = :id AND payment_id = :payment AND status = 'paid'
@@ -158,8 +168,9 @@ WHERE id = :id AND payment_id = :payment AND status = 'paid'
 """)
                         .param("id", orderId)
                         .param("payment", paymentId)
-                        .update()
-                == 1;
+                        .update();
+        countAfterCommit(OrderStatus.refund_required, changed);
+        return changed == 1;
     }
 
     public void lock(String scope, UUID id) {
@@ -283,6 +294,7 @@ VALUES (:id, :order, :type, :name, :qty, :price)
                     .update();
         }
         bindKey(userId, key, order.id());
+        countAfterCommit(OrderStatus.pending, 1);
     }
 
     public void bindKey(UUID userId, String key, UUID orderId) {
@@ -296,14 +308,24 @@ VALUES (:id, :order, :type, :name, :qty, :price)
     }
 
     public int transition(UUID orderId, OrderStatus source, OrderStatus target) {
-        return db.sql(
-                        """
-                        UPDATE app.orders SET status = :target, updated_at = now(),
-                            paid_at = CASE WHEN :target = 'paid' THEN now() ELSE paid_at END
-                        WHERE id = :id AND status = :source
-                        """)
-                .params(Map.of("id", orderId, "source", source.name(), "target", target.name()))
-                .update();
+        int changed =
+                db.sql(
+                                """
+UPDATE app.orders SET status = :target, updated_at = now(),
+    paid_at = CASE WHEN :target = 'paid' THEN now() ELSE paid_at END
+WHERE id = :id AND status = :source
+""")
+                        .params(
+                                Map.of(
+                                        "id",
+                                        orderId,
+                                        "source",
+                                        source.name(),
+                                        "target",
+                                        target.name()))
+                        .update();
+        countAfterCommit(target, changed);
+        return changed;
     }
 
     public boolean wasReleased(UUID holdId) {
@@ -334,5 +356,18 @@ ON CONFLICT DO NOTHING
                     .param("hold", holdId)
                     .update();
         }
+        countAfterCommit(target, changed);
+    }
+
+    private void countAfterCommit(OrderStatus status, int changed) {
+        if (changed == 0) return;
+        TransactionSynchronizationManager.registerSynchronization(
+                new TransactionSynchronization() {
+                    @Override
+                    public void afterCommit() {
+                        metrics.counter(MetricNames.ORDERS, "status", status.name())
+                                .increment(changed);
+                    }
+                });
     }
 }

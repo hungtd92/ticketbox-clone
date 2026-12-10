@@ -20,6 +20,7 @@ class PaymentService {
 
     enum Result {
         ACCEPTED,
+        DUPLICATE,
         MISMATCH,
         UNKNOWN_ORDER
     }
@@ -54,7 +55,7 @@ class PaymentService {
                             .param("txn", webhook.getTxnId())
                             .query(Boolean.class)
                             .single();
-            return duplicate ? Result.ACCEPTED : Result.UNKNOWN_ORDER;
+            return duplicate ? Result.DUPLICATE : Result.UNKNOWN_ORDER;
         }
         boolean mismatch = total.get().longValue() != webhook.getAmount();
         String status = mismatch ? "mismatch" : webhook.getStatus().name();
@@ -74,7 +75,7 @@ ON CONFLICT (provider_txn_id) DO NOTHING
                         .param("occurred", webhook.getOccurredAt())
                         .update();
         if (inserted == 0) {
-            return Result.ACCEPTED;
+            return Result.DUPLICATE;
         }
         LOG.info("Payment {} {} {}", webhook.getOrderId(), webhook.getTxnId(), status);
         if (mismatch) {

@@ -18,9 +18,12 @@ final class RedisRateLimiter {
     private final RedisConnectionFactory redis;
     private final Counter failOpen;
 
-    RedisRateLimiter(RedisConnectionFactory redis, Counter failOpen) {
+    private final Counter ticketboxFailOpen;
+
+    RedisRateLimiter(RedisConnectionFactory redis, Counter failOpen, Counter ticketboxFailOpen) {
         this.redis = redis;
         this.failOpen = failOpen;
+        this.ticketboxFailOpen = ticketboxFailOpen;
     }
 
     @SuppressWarnings("unchecked")
@@ -44,6 +47,7 @@ final class RedisRateLimiter {
                     : 1 + TimeUnit.NANOSECONDS.toSeconds(probe.getNanosToWaitForRefill() - 1);
         } catch (DataAccessException | RedisException exception) {
             failOpen.increment();
+            ticketboxFailOpen.increment();
             LOG.warn("Redis rate limiter unavailable");
             return 0;
         }

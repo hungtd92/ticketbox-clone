@@ -99,6 +99,7 @@ class SecurityConfig {
                                         .requestMatchers(
                                                 "/healthz",
                                                 "/actuator/health",
+                                                "/actuator/prometheus",
                                                 "/.well-known/jwks.json",
                                                 "/api/v1/auth/otp/request",
                                                 "/api/v1/auth/otp/verify",

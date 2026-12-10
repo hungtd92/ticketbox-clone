@@ -5,6 +5,7 @@ local settings = redis.call('HMGET', config, 'enabled', 'starts', 'ends')
 if settings[1] ~= 'true' or now < tonumber(settings[2]) - 900000 or now > tonumber(settings[3]) then
     return {}
 end
+local dropped = 0
 local previous = redis.call('GET', mapping)
 if previous then
     local entry = prefix .. 'entry:' .. previous
@@ -17,7 +18,7 @@ if previous then
     if state[1] == 'admitted' and now < tonumber(state[3]) + 600000 then
         return {previous, 'admitted', 0}
     end
-    redis.call('ZREM', waiting, previous)
+    dropped = redis.call('ZREM', waiting, previous)
     if state[1] then redis.call('HSET', entry, 'state', 'expired') end
 end
 local ttl = math.max(1, tonumber(settings[3]) - now + 86400000)
@@ -29,4 +30,4 @@ redis.call('PEXPIRE', sequence, ttl)
 redis.call('PEXPIRE', waiting, ttl)
 redis.call('SET', mapping, id, 'PX', ttl)
 redis.call('SET', 'queue:lookup:' .. id, showtime, 'PX', ttl)
-return {id, 'waiting', redis.call('ZRANK', waiting, id) + 1}
+return {id, 'waiting', redis.call('ZRANK', waiting, id) + 1, dropped}

@@ -3,6 +3,7 @@ version: '3'
 dotenv: ['.env']
 
 vars:
+  OBS_COMPOSE: docker compose -f infra/docker-compose.observability.yml
   COMPOSE: docker compose -f infra/docker-compose.yml
   GRADLE: ./backend/gradlew --project-dir backend
   PNPM: corepack pnpm
@@ -24,13 +25,14 @@ tasks:
     cmds:
       - '{{.GRADLE}} resolveDependencies'
       - '{{.PNPM}} install'
+      - bash scripts/dev/otel-agent.sh
 
   smoke:
     desc: Kiểm tra health contract, Actuator và rewrite của web và check-in local
     cmds:
       - curl --fail --silent --show-error --max-time 10 http://127.0.0.1:8081/health
       - curl --fail --silent --show-error --max-time 10 http://127.0.0.1:8080/healthz
-      - curl --fail --silent --show-error --max-time 10 http://127.0.0.1:8080/actuator/health
+      - curl --fail --silent --show-error --max-time 10 "http://$(bash scripts/dev/management-address.sh):8090/actuator/health"
       - curl --fail --silent --show-error --max-time 10 http://127.0.0.1:3000/api/healthz
       - curl --fail --silent --show-error --max-time 30 --output /dev/null http://127.0.0.1:3000/
       - curl --fail --silent --show-error --max-time 10 http://127.0.0.1:3001/api/healthz
@@ -50,6 +52,39 @@ tasks:
     desc: Xem trạng thái các container local
     cmds:
       - '{{.COMPOSE}} --profile "*" ps'
+
+  obs:up:
+    desc: Khởi động hạ tầng observability và đợi readiness
+    preconditions:
+      - sh: 'test -n "$GRAFANA_ADMIN_PASSWORD"'
+        msg: Hãy đặt GRAFANA_ADMIN_PASSWORD trong môi trường.
+    cmds:
+      - |
+          config_digest=$(shasum -a 256 infra/observability/collector.yml) || exit 1
+          TICKETBOX_COLLECTOR_CONFIG_SHA256="${config_digest%% *}" {{.OBS_COMPOSE}} up --build -d --wait --wait-timeout 120
+
+  obs:down:
+    desc: Dừng hạ tầng observability và giữ dữ liệu
+    cmds:
+      - '{{.OBS_COMPOSE}} down'
+
+  obs:smoke:
+    desc: Kiểm tra Prometheus target và readiness của Grafana, Tempo, Loki
+    cmds:
+      - curl --fail --silent --show-error --max-time 10 http://127.0.0.1:3030/api/health
+      - curl --fail --silent --show-error --max-time 10 --output /dev/null http://127.0.0.1:3030/api/dashboards/uid/ticketbox
+      - curl --fail --silent --show-error --max-time 10 http://127.0.0.1:3200/ready
+      - curl --fail --silent --show-error --max-time 10 http://127.0.0.1:3100/ready
+      - |
+          for attempt in 1 2 3 4 5 6; do
+            if curl --fail --silent --show-error --max-time 5 http://127.0.0.1:9090/api/v1/targets |
+              node -e 'const data = JSON.parse(require("node:fs").readFileSync(0, "utf8")); process.exit(data.data?.activeTargets?.some(t => t.labels.job === "ticketbox-backend" && t.health === "up") ? 0 : 1)'; then
+              exit 0
+            fi
+            sleep 5
+          done
+          echo "Prometheus target ticketbox-backend is down" >&2
+          exit 1
 
   dev:
     desc: Khởi động hạ tầng local, backend Spring Boot và Next.js
@@ -79,6 +114,22 @@ tasks:
           export QR_SIGNING_KEY_PATH="${QR_SIGNING_KEY_PATH:-{{.ROOT_DIR}}/.cache/auth/qr-private.pem}"
           export OTP_HMAC_SECRET="${OTP_HMAC_SECRET:-$(cat '{{.ROOT_DIR}}/.cache/auth/otp-hmac.key')}"
           export MOCK_PAYMENT_SECRET="${MOCK_PAYMENT_SECRET:-$(cat '{{.ROOT_DIR}}/.cache/auth/mock-payment-hmac.key')}"
+          TICKETBOX_MANAGEMENT_ADDRESS=$(bash scripts/dev/management-address.sh) || exit 1
+          export TICKETBOX_MANAGEMENT_ADDRESS
+          if [ "${TICKETBOX_OTEL_ENABLED:-false}" = true ]; then
+            export TICKETBOX_OTEL_AGENT_PATH="{{.ROOT_DIR}}/.cache/otel/opentelemetry-javaagent.jar"
+            if [ ! -f "$TICKETBOX_OTEL_AGENT_PATH" ]; then
+              echo "Run task deps to install the OpenTelemetry Java agent." >&2
+              exit 1
+            fi
+            export OTEL_SERVICE_NAME=ticketbox-backend
+            export OTEL_TRACES_EXPORTER=otlp OTEL_LOGS_EXPORTER=otlp OTEL_METRICS_EXPORTER=none
+            export OTEL_EXPORTER_OTLP_PROTOCOL=http/protobuf
+            export OTEL_EXPORTER_OTLP_ENDPOINT="${OTEL_EXPORTER_OTLP_ENDPOINT:-http://127.0.0.1:4318}"
+            export OTEL_INSTRUMENTATION_LOGBACK_APPENDER_ENABLED=true
+            export OTEL_INSTRUMENTATION_LOGBACK_MDC_ENABLED=true
+            export OTEL_INSTRUMENTATION_METHODS_INCLUDE="${OTEL_INSTRUMENTATION_METHODS_INCLUDE:+${OTEL_INSTRUMENTATION_METHODS_INCLUDE};}vn.ticketbox.inventory.internal.InventoryJobs[reconcile,sweepExpiredHolds]"
+          fi
           {{.GRADLE}} :app:bootRun --args=--spring.profiles.active=dev
 
   dev:mock-payment:
@@ -151,6 +202,7 @@ tasks:
     desc: Kiểm tra cấu hình Compose, định dạng Java và lint frontend
     cmds:
       - '{{.COMPOSE}} --profile "*" config --quiet'
+      - 'GRAFANA_ADMIN_PASSWORD=lint-only {{.OBS_COMPOSE}} config --quiet'
       - '{{.GRADLE}} spotlessCheck'
       - task: lint:fe
       - '{{.PNPM}} exec buf lint'

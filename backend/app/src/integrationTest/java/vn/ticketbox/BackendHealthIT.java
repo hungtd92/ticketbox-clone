@@ -9,6 +9,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.web.client.TestRestTemplate;
+import org.springframework.boot.test.web.server.LocalManagementPort;
 import org.springframework.core.env.Environment;
 import org.springframework.http.HttpMethod;
 import org.springframework.http.HttpStatus;
@@ -46,13 +47,16 @@ class BackendHealthIT {
                 () -> "redis://%s:%d".formatted(REDIS.getHost(), REDIS.getMappedPort(6379)));
     }
 
+    @LocalManagementPort private int managementPort;
     @Autowired private TestRestTemplate http;
     @Autowired private JdbcTemplate jdbc;
     @Autowired private Environment environment;
 
     @Test
     void actuatorReportsHealthyPostgresAndRedis() {
-        var health = http.getForEntity("/actuator/health", JsonNode.class);
+        var health =
+                http.getForEntity(
+                        "http://127.0.0.1:" + managementPort + "/actuator/health", JsonNode.class);
 
         assertThat(health.getStatusCode()).isEqualTo(HttpStatus.OK);
         assertThat(health.getBody()).isNotNull();

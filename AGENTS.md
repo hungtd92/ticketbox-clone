@@ -33,6 +33,9 @@ task test:integration   # test dùng Testcontainers (cần Docker)
 task test               # = test:unit + test:integration
 task infra:up           # docker compose up -d (postgres, redis, mailpit, minio, ...)
 task infra:down         # docker compose down
+task obs:up             # khởi động Collector, Prometheus, Loki, Tempo, Grafana
+task obs:down           # dừng stack observability, giữ dữ liệu
+task obs:smoke          # kiểm tra Prometheus target và readiness của Grafana, Tempo, Loki
 task dev                # infra:up + backend + web
 task seed               # seed dữ liệu mẫu (cần Postgres)
 task load               # chạy k6 (Phase 4)

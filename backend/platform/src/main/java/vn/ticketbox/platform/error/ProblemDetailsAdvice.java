@@ -1,5 +1,6 @@
 package vn.ticketbox.platform.error;
 
+import io.micrometer.core.instrument.MeterRegistry;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.ConstraintViolationException;
 import java.net.URI;
@@ -14,9 +15,20 @@ import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.context.request.WebRequest;
 import org.springframework.web.multipart.MaxUploadSizeExceededException;
 import org.springframework.web.servlet.mvc.method.annotation.ResponseEntityExceptionHandler;
+import vn.ticketbox.platform.observability.MetricNames;
 
 @RestControllerAdvice
 public class ProblemDetailsAdvice extends ResponseEntityExceptionHandler {
+    private final MeterRegistry metrics;
+
+    public ProblemDetailsAdvice(MeterRegistry metrics) {
+        this.metrics = metrics;
+    }
+
+    private void count(String code) {
+        metrics.counter(MetricNames.PROBLEM, "code", code).increment();
+    }
+
     @ExceptionHandler(BusinessException.class)
     ResponseEntity<ProblemDetail> handleBusinessException(
             BusinessException exception, HttpServletRequest request) {
@@ -25,6 +37,7 @@ public class ProblemDetailsAdvice extends ResponseEntityExceptionHandler {
         problem.setInstance(URI.create(request.getRequestURI()));
         exception.properties().forEach(problem::setProperty);
         problem.setProperty("code", exception.code());
+        count(exception.code());
         var response =
                 ResponseEntity.status(exception.status())
                         .contentType(MediaType.APPLICATION_PROBLEM_JSON);
@@ -44,6 +57,7 @@ public class ProblemDetailsAdvice extends ResponseEntityExceptionHandler {
                         HttpStatus.BAD_REQUEST, "Invalid request parameters.");
         problem.setInstance(URI.create(request.getRequestURI()));
         problem.setProperty("code", "http_400");
+        count("http_400");
         return ResponseEntity.badRequest()
                 .contentType(MediaType.APPLICATION_PROBLEM_JSON)
                 .body(problem);
@@ -59,6 +73,7 @@ public class ProblemDetailsAdvice extends ResponseEntityExceptionHandler {
                 ProblemDetail.forStatusAndDetail(
                         HttpStatus.BAD_REQUEST, "The uploaded file exceeds the permitted size.");
         problem.setProperty("code", "upload_invalid");
+        count("upload_invalid");
         return ResponseEntity.badRequest()
                 .contentType(MediaType.APPLICATION_PROBLEM_JSON)
                 .body(problem);
@@ -69,6 +84,7 @@ public class ProblemDetailsAdvice extends ResponseEntityExceptionHandler {
             Object body, HttpHeaders headers, HttpStatusCode status, WebRequest request) {
         if (body instanceof ProblemDetail problem) {
             problem.setProperty("code", "http_" + status.value());
+            count("http_" + status.value());
         }
         return super.createResponseEntity(body, headers, status, request);
     }

@@ -17,7 +17,9 @@ import org.springframework.web.bind.annotation.RestController;
 class ProblemDetailsAdviceTest {
     private final MockMvc mvc =
             MockMvcBuilders.standaloneSetup(new FailingController())
-                    .setControllerAdvice(new ProblemDetailsAdvice())
+                    .setControllerAdvice(
+                            new ProblemDetailsAdvice(
+                                    new io.micrometer.core.instrument.simple.SimpleMeterRegistry()))
                     .build();
 
     @Test

@@ -1,0 +1,88 @@
+extensions:
+  health_check:
+    endpoint: 127.0.0.1:13133
+
+receivers:
+  otlp:
+    protocols:
+      grpc:
+        endpoint: 0.0.0.0:4317
+      http:
+        endpoint: 0.0.0.0:4318
+
+processors:
+  batch: {}
+  transform/background-traces:
+    error_mode: ignore
+    trace_statements:
+      - context: span
+        statements:
+          - set(name, "queue.admit") where name == "QueueAdmitScheduler.scheduled"
+          - set(name, "queue.refresh_waiting") where name == "QueueService.refreshWaiting"
+          - set(name, "inventory.reconcile") where name == "InventoryJobs.reconcile"
+          - set(name, "inventory.sweep_expired_holds") where name == "InventoryJobs.sweepExpiredHolds"
+          - set(name, "inventory.refresh_availability") where name == "InventoryJobs.refreshAvailabilityMetrics"
+          - set(name, "catalog.refresh_showtimes") where name == "ShowtimeMetrics.refresh"
+          - >-
+            set(attributes["ticketbox.background_root"], true)
+            where parent_span_id == SpanID(0x0000000000000000)
+            and kind != SPAN_KIND_SERVER
+            and (
+              IsMatch(name, "^(queue[.](admit|refresh_waiting)|inventory[.](reconcile|sweep_expired_holds|refresh_availability)|catalog[.]refresh_showtimes)$")
+              or (
+                kind == SPAN_KIND_CLIENT and (
+                  IsMatch(name, "(?i)^SELECT[[:space:]]+app[.]jobrunr_")
+                  or (attributes["db.query.text"] != nil and IsMatch(attributes["db.query.text"], "(?is)^[[:space:]]*SELECT[[:space:]].*[[:space:]]FROM[[:space:]]+\"?app\"?[[:space:]]*[.][[:space:]]*\"?jobrunr_"))
+                  or (attributes["db.statement"] != nil and IsMatch(attributes["db.statement"], "(?is)^[[:space:]]*SELECT[[:space:]].*[[:space:]]FROM[[:space:]]+\"?app\"?[[:space:]]*[.][[:space:]]*\"?jobrunr_"))
+                )
+              )
+            )
+  tail_sampling/background-traces:
+    decision_wait: 30s
+    num_traces: 50000
+    decision_cache:
+      sampled_cache_size: 50000
+      non_sampled_cache_size: 50000
+    policies:
+      - name: keep-errors
+        type: status_code
+        status_code: {status_codes: [ERROR]}
+      - name: keep-server-traces
+        type: ottl_condition
+        ottl_condition:
+          error_mode: ignore
+          span: ['kind == SPAN_KIND_SERVER']
+      - name: keep-other-traces
+        type: and
+        and:
+          # AND keeps the inverted decision from vetoing the other keep policies.
+          and_sub_policy:
+            - name: no-background-root
+              type: boolean_attribute
+              boolean_attribute: {key: ticketbox.background_root, value: true, invert_match: true}
+  transform/level:
+    error_mode: ignore
+    log_statements:
+      - context: log
+        statements:
+          - set(attributes["level"], "ERROR") where severity_number >= SEVERITY_NUMBER_ERROR
+
+exporters:
+  otlp/tempo:
+    endpoint: tempo:4317
+    tls:
+      insecure: true
+  otlphttp/loki:
+    endpoint: http://loki:3100/otlp
+
+service:
+  extensions: [health_check]
+  pipelines:
+    traces:
+      receivers: [otlp]
+      processors: [transform/background-traces, tail_sampling/background-traces, batch]
+      exporters: [otlp/tempo]
+    logs:
+      receivers: [otlp]
+      processors: [transform/level, batch]
+      exporters: [otlphttp/loki]

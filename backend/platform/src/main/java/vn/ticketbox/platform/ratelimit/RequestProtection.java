@@ -1,6 +1,7 @@
 package vn.ticketbox.platform.ratelimit;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
+import io.micrometer.core.instrument.MeterRegistry;
 import jakarta.servlet.Filter;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
@@ -14,6 +15,7 @@ import org.springframework.http.ProblemDetail;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationToken;
 import org.springframework.web.util.UrlPathHelper;
+import vn.ticketbox.platform.observability.MetricNames;
 import vn.ticketbox.platform.ratelimit.RateLimitProperties.Rule;
 
 public final class RequestProtection {
@@ -38,12 +40,14 @@ public final class RequestProtection {
     private final RedisRateLimiter limiter;
     private final TurnstileVerifier turnstile;
     private final ObjectMapper json;
+    private final MeterRegistry metrics;
 
     RequestProtection(
             RateLimitProperties properties,
             RedisRateLimiter limiter,
             TurnstileVerifier turnstile,
-            ObjectMapper json) {
+            ObjectMapper json,
+            MeterRegistry metrics) {
         Duration minute = Duration.ofMinutes(1);
         Duration tenMinutes = Duration.ofMinutes(10);
         otpRequest = new Rule("otp-request:ip", properties.otpRequestIp(), tenMinutes);
@@ -59,6 +63,7 @@ public final class RequestProtection {
         this.limiter = limiter;
         this.turnstile = turnstile;
         this.json = json;
+        this.metrics = metrics;
     }
 
     public Filter beforeAuthentication() {
@@ -124,6 +129,7 @@ public final class RequestProtection {
             throws IOException {
         long seconds = limiter.retryAfter(rule, identity);
         if (seconds == 0) return true;
+        metrics.counter(MetricNames.RATE_LIMIT, "rule", rule.name()).increment();
         write(response, HttpStatus.TOO_MANY_REQUESTS, "rate_limited", seconds);
         return false;
     }
