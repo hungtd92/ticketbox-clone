@@ -29,10 +29,16 @@ export async function openScanner(browser: Browser, request: APIRequestContext) 
     await expect.poll(() => page.evaluate(() => Boolean(navigator.serviceWorker.controller))).toBe(true);
     await login(page, request, "staff@vehub.local", "/showtimes");
     await page.locator(`input[name="showtime"][value="${showtimeId}"]`).check();
+    // Let the scanner finish its initial online sync before interrupting the network.
+    const initialSync = page.waitForResponse((response) =>
+      new URL(response.url()).pathname === `/api/v1/checkin/showtimes/${showtimeId}/manifest`
+        && Boolean(response.request().headers()["if-none-match"])
+        && (response.status() === 304 || response.ok()));
     await page.getByRole("button", { name: "Tải manifest và quét vé" }).click();
     await expect(page).toHaveURL(`/scan/${showtimeId}`);
     await expect(page.getByRole("button", { name: "Nhập mã thủ công" })).toBeVisible();
     await expect.poll(() => page.evaluate(async () => Boolean(await caches.match(location.href)))).toBe(true);
+    await (await initialSync).finished();
     await context.setOffline(true);
     await page.reload();
     await expect(page.getByText("Ngoại tuyến", { exact: true })).toBeVisible();

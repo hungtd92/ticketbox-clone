@@ -133,14 +133,14 @@ tasks:
       - '{{.PNPM}} run test'
 
   e2e:
-    desc: Chạy Playwright với môi trường dev đã seed, khởi động bằng TICKETBOX_HOLD_TTL=20s TICKETBOX_QUEUE_ADMIT_SCHEDULER_ENABLED=false task dev
+    desc: Chạy Playwright với môi trường dev đã seed (xem lệnh khởi động trong ADR-009)
     cmds:
-      - '{{.PNPM}} exec playwright test --config=e2e/playwright.config.ts'
+      - 'NEXT_PUBLIC_TURNSTILE_MODE=fake {{.PNPM}} exec playwright test --config=e2e/playwright.config.ts'
 
   e2e:screens:
     desc: Chụp web ở 1280×800 và 375×812, check-in ở 390×844, lưu trong test-results/screens/
     cmds:
-      - '{{.PNPM}} exec playwright test --config=e2e/visual/playwright.config.ts'
+      - 'NEXT_PUBLIC_TURNSTILE_MODE=fake {{.PNPM}} exec playwright test --config=e2e/visual/playwright.config.ts'
 
   test:integration:
     desc: Chạy integration test backend với Testcontainers

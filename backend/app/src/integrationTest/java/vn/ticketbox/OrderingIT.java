@@ -90,6 +90,10 @@ import vn.ticketbox.ticketing.TicketsIssued;
         webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT,
         properties = {
             "ticketbox.hold-ttl=8s",
+            // Exercise idempotent retries and expiry polling through the ordering service.
+            "ticketbox.ratelimit.orders-user=1000",
+            "ticketbox.ratelimit.holds-user=1000",
+            "ticketbox.ratelimit.default-ip=10000",
             "ticketbox.hold-sweep-interval=5s",
             "jobrunr.background-job-server.enabled=true",
             "jobrunr.background-job-server.poll-interval-in-seconds=5",
@@ -325,19 +329,19 @@ VALUES (?, ?, ?, now() + interval '1 day', now() + interval '25 hours',
                 other);
         jdbc.update(
                 """
-                INSERT INTO app.events (id, organizer_id, slug, title, category, description, status)
-                VALUES (?, ?, ?, 'Other event', 'music', '', 'published')
-                """,
+INSERT INTO app.events (id, organizer_id, slug, title, category, description, status)
+VALUES (?, ?, ?, 'Other event', 'music', '', 'published')
+""",
                 event,
                 other,
                 event.toString());
         jdbc.update(
                 """
-                INSERT INTO app.showtimes
-                  (id, event_id, venue_id, starts_at, ends_at, sale_starts_at, sale_ends_at, queue_enabled)
-                SELECT ?, ?, venue_id, starts_at, ends_at, sale_starts_at, sale_ends_at, queue_enabled
-                FROM app.showtimes WHERE id = ?
-                """,
+INSERT INTO app.showtimes
+  (id, event_id, venue_id, starts_at, ends_at, sale_starts_at, sale_ends_at, queue_enabled)
+SELECT ?, ?, venue_id, starts_at, ends_at, sale_starts_at, sale_ends_at, queue_enabled
+FROM app.showtimes WHERE id = ?
+""",
                 UUID.randomUUID(),
                 event,
                 showtime);
@@ -1211,11 +1215,11 @@ WHERE serialized_event LIKE ? AND completion_date IS NOT NULL
                                         () ->
                                                 jdbc.queryForObject(
                                                         """
-                                                        SELECT EXISTS (
-                                                          SELECT 1 FROM pg_stat_activity
-                                                          WHERE pg_backend_pid() = ANY(pg_blocking_pids(pid))
-                                                        )
-                                                        """,
+SELECT EXISTS (
+  SELECT 1 FROM pg_stat_activity
+  WHERE pg_backend_pid() = ANY(pg_blocking_pids(pid))
+)
+""",
                                                         Boolean.class));
                         var ready = new CountDownLatch(50);
                         var start = new CountDownLatch(1);
@@ -1492,6 +1496,7 @@ WHERE serialized_event LIKE ? AND completion_date IS NOT NULL
         if (user != null) {
             request.header("Authorization", "Bearer " + tokens.issue(user, role));
         }
+        if (path.equals("/auth/otp/request")) request.header("X-Turnstile-Token", "dev-pass");
         if (key != null) {
             request.header("Idempotency-Key", key);
         }

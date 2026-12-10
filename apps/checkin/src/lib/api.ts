@@ -1,27 +1,12 @@
 import { createApiClient, type components } from "@ticketbox/api-client";
 
+import { ApiProblem } from "./problem";
+export { ApiProblem } from "./problem";
+
 type Session = components["schemas"]["AuthSession"];
-type Problem = components["schemas"]["Problem"] & { retryAfterSeconds?: number };
 
 export const api = createApiClient("");
 export const command = () => ({ header: { "Idempotency-Key": crypto.randomUUID() } });
-
-export class ApiProblem extends Error {
-  readonly code?: string;
-  readonly retryAfterSeconds?: number;
-
-  constructor(problem?: Problem) {
-    const messages: Record<string, string> = {
-      otp_invalid: "Mã xác thực không đúng.",
-      otp_expired: "Mã đã hết hạn. Vui lòng gửi lại mã.",
-      otp_cooldown: "Vui lòng chờ trước khi gửi lại mã.",
-      otp_locked: "Bạn đã nhập sai quá nhiều lần.",
-    };
-    super(messages[problem?.code ?? ""] ?? "Có lỗi xảy ra. Vui lòng thử lại.");
-    this.code = problem?.code;
-    this.retryAfterSeconds = problem?.retryAfterSeconds;
-  }
-}
 
 let session: Session | null = null;
 let refreshing: Promise<Session | null> | undefined;

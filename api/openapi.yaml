@@ -48,6 +48,8 @@ paths:
           application/json:
             schema: {$ref: '#/components/schemas/CreateOrderRequest'}
       responses:
+        '429':
+          $ref: '#/components/responses/RateLimited'
         '201':
           description: Order created or replayed
           content:
@@ -78,6 +80,8 @@ paths:
       parameters:
         - $ref: '#/components/parameters/ResourceId'
       responses:
+        '429':
+          $ref: '#/components/responses/RateLimited'
         '200':
           description: Order owned by the authenticated buyer
           content:
@@ -103,6 +107,8 @@ paths:
             enum: [upcoming, past]
             default: upcoming
       responses:
+        '429':
+          $ref: '#/components/responses/RateLimited'
         '200':
           description: Tickets owned by the authenticated buyer
           content:
@@ -122,6 +128,8 @@ paths:
       parameters:
         - $ref: '#/components/parameters/ResourceId'
       responses:
+        '429':
+          $ref: '#/components/responses/RateLimited'
         '200':
           description: Ticket owned by the authenticated buyer
           content:
@@ -140,12 +148,17 @@ paths:
       operationId: joinQueue
       security: [{bearerAuth: []}]
       parameters:
+        - $ref: '#/components/parameters/TurnstileToken'
         - name: showtimeId
           in: path
           required: true
           schema: {type: string, format: uuid}
         - $ref: '#/components/parameters/IdempotencyKey'
       responses:
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        '403':
+          $ref: '#/components/responses/CaptchaFailed'
         '200':
           description: Queue entry
           content:
@@ -166,6 +179,8 @@ paths:
       parameters:
         - $ref: '#/components/parameters/QueueId'
       responses:
+        '429':
+          $ref: '#/components/responses/RateLimited'
         '200':
           description: Queue status
           content:
@@ -186,6 +201,8 @@ paths:
         - $ref: '#/components/parameters/QueueId'
         - $ref: '#/components/parameters/IdempotencyKey'
       responses:
+        '429':
+          $ref: '#/components/responses/RateLimited'
         '204':
           description: Entry admitted or already admitted
         '401':
@@ -208,6 +225,8 @@ paths:
           application/json:
             schema: {$ref: '#/components/schemas/CreateHoldRequest'}
       responses:
+        '429':
+          $ref: '#/components/responses/RateLimited'
         '201':
           description: Hold created or replayed
           content:
@@ -238,6 +257,8 @@ paths:
       parameters:
         - $ref: '#/components/parameters/ResourceId'
       responses:
+        '429':
+          $ref: '#/components/responses/RateLimited'
         '200':
           description: Hold owned by the authenticated buyer
           headers:
@@ -260,6 +281,8 @@ paths:
       parameters:
         - $ref: '#/components/parameters/ResourceId'
       responses:
+        '429':
+          $ref: '#/components/responses/RateLimited'
         '204':
           description: Hold released
         '401':
@@ -277,6 +300,8 @@ paths:
       parameters:
         - $ref: '#/components/parameters/ResourceId'
       responses:
+        '429':
+          $ref: '#/components/responses/RateLimited'
         '200':
           description: Published event for the showtime
           content:
@@ -292,6 +317,8 @@ paths:
       parameters:
         - $ref: '#/components/parameters/ResourceId'
       responses:
+        '429':
+          $ref: '#/components/responses/RateLimited'
         '200':
           description: Ticket availability for this showtime
           headers:
@@ -311,6 +338,8 @@ paths:
           in: query
           schema: {type: string, maxLength: 128}
       responses:
+        '429':
+          $ref: '#/components/responses/RateLimited'
         '200':
           description: Dashboard and up to ten recent orders, newest first.
           content:
@@ -334,6 +363,8 @@ paths:
       parameters:
         - $ref: '#/components/parameters/ResourceId'
       responses:
+        '429':
+          $ref: '#/components/responses/RateLimited'
         '200':
           description: Ticket type operation completed.
           content:
@@ -369,6 +400,8 @@ paths:
           application/json:
             schema: {$ref: '#/components/schemas/CreateTicketTypeRequest'}
       responses:
+        '429':
+          $ref: '#/components/responses/RateLimited'
         '201':
           description: Ticket type operation completed.
           content:
@@ -402,6 +435,8 @@ paths:
           application/json:
             schema: {$ref: '#/components/schemas/TicketTypeSettings'}
       responses:
+        '429':
+          $ref: '#/components/responses/RateLimited'
         '200':
           description: Ticket type operation completed.
           content:
@@ -429,6 +464,8 @@ paths:
       parameters:
         - $ref: '#/components/parameters/ResourceId'
       responses:
+        '429':
+          $ref: '#/components/responses/RateLimited'
         '204':
           description: Ticket type operation completed.
         '404':
@@ -474,6 +511,8 @@ paths:
           in: query
           schema: {type: integer, minimum: 1, maximum: 48, default: 12}
       responses:
+        '429':
+          $ref: '#/components/responses/RateLimited'
         '200':
           description: Matching published events and total hits.
           content:
@@ -514,6 +553,8 @@ paths:
           in: query
           schema: {type: integer, minimum: 1, maximum: 48, default: 12}
       responses:
+        '429':
+          $ref: '#/components/responses/RateLimited'
         '200':
           description: Public catalog data.
           headers:
@@ -535,6 +576,8 @@ paths:
       operationId: getFeaturedEvent
       security: []
       responses:
+        '429':
+          $ref: '#/components/responses/RateLimited'
         '200':
           description: Public catalog data.
           headers:
@@ -561,6 +604,8 @@ paths:
           required: true
           schema: {type: string}
       responses:
+        '429':
+          $ref: '#/components/responses/RateLimited'
         '200':
           description: Public catalog data.
           headers:
@@ -595,6 +640,7 @@ paths:
       tags: [Api]
       operationId: requestOtp
       parameters:
+        - $ref: '#/components/parameters/TurnstileToken'
         - $ref: '#/components/parameters/IdempotencyKey'
       requestBody:
         required: true
@@ -603,6 +649,8 @@ paths:
             schema:
               $ref: '#/components/schemas/OtpRequest'
       responses:
+        '403':
+          $ref: '#/components/responses/CaptchaFailed'
         '202':
           description: OTP request accepted.
           content:
@@ -610,7 +658,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/OtpAccepted'
         '429':
-          description: OTP resend cooldown (otp_cooldown) or email lock (otp_locked).
+          description: OTP resend cooldown (otp_cooldown), email lock (otp_locked), or rate_limited.
           headers:
             Retry-After:
               description: Seconds until another attempt is allowed.
@@ -657,7 +705,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/Problem'
         '429':
-          description: Email locked (otp_locked).
+          description: Email locked (otp_locked) or rate_limited.
           headers:
             Retry-After:
               description: Seconds until another attempt is allowed.
@@ -685,6 +733,8 @@ paths:
           schema:
             type: string
       responses:
+        '429':
+          $ref: '#/components/responses/RateLimited'
         '200':
           description: Session refreshed.
           headers:
@@ -718,6 +768,8 @@ paths:
           schema:
             type: string
       responses:
+        '429':
+          $ref: '#/components/responses/RateLimited'
         '204':
           description: Session signed out and refresh cookie cleared.
           headers:
@@ -737,6 +789,8 @@ paths:
       security:
         - bearerAuth: []
       responses:
+        '429':
+          $ref: '#/components/responses/RateLimited'
         '200':
           description: Signed-in user.
           content:
@@ -775,6 +829,8 @@ paths:
             schema:
               $ref: '#/components/schemas/OrganizerInput'
       responses:
+        '429':
+          $ref: '#/components/responses/RateLimited'
         '201':
           description: Success.
           content:
@@ -800,6 +856,8 @@ paths:
       security:
         - bearerAuth: []
       responses:
+        '429':
+          $ref: '#/components/responses/RateLimited'
         '200':
           description: Success.
           content:
@@ -825,6 +883,8 @@ paths:
       security:
         - bearerAuth: []
       responses:
+        '429':
+          $ref: '#/components/responses/RateLimited'
         '200':
           description: Success.
           content:
@@ -853,6 +913,8 @@ paths:
             schema:
               $ref: '#/components/schemas/OrgEventInput'
       responses:
+        '429':
+          $ref: '#/components/responses/RateLimited'
         '201':
           description: Success.
           content:
@@ -886,6 +948,8 @@ paths:
       parameters:
         - $ref: '#/components/parameters/ResourceId'
       responses:
+        '429':
+          $ref: '#/components/responses/RateLimited'
         '200':
           description: Success.
           content:
@@ -918,6 +982,8 @@ paths:
             schema:
               $ref: '#/components/schemas/OrgEventPatch'
       responses:
+        '429':
+          $ref: '#/components/responses/RateLimited'
         '200':
           description: Success.
           content:
@@ -956,6 +1022,8 @@ paths:
       parameters:
         - $ref: '#/components/parameters/ResourceId'
       responses:
+        '429':
+          $ref: '#/components/responses/RateLimited'
         '204':
           description: Success.
         '400':
@@ -992,6 +1060,8 @@ paths:
         - $ref: '#/components/parameters/ResourceId'
         - $ref: '#/components/parameters/IdempotencyKey'
       responses:
+        '429':
+          $ref: '#/components/responses/RateLimited'
         '200':
           description: Success.
           content:
@@ -1031,6 +1101,8 @@ paths:
       parameters:
         - $ref: '#/components/parameters/ResourceId'
       responses:
+        '429':
+          $ref: '#/components/responses/RateLimited'
         '200':
           description: Success.
           content:
@@ -1066,6 +1138,8 @@ paths:
             schema:
               $ref: '#/components/schemas/OrgShowtimeInput'
       responses:
+        '429':
+          $ref: '#/components/responses/RateLimited'
         '201':
           description: Success.
           content:
@@ -1111,6 +1185,8 @@ paths:
             schema:
               $ref: '#/components/schemas/OrgShowtimePatch'
       responses:
+        '429':
+          $ref: '#/components/responses/RateLimited'
         '200':
           description: Success.
           content:
@@ -1149,6 +1225,8 @@ paths:
       parameters:
         - $ref: '#/components/parameters/ResourceId'
       responses:
+        '429':
+          $ref: '#/components/responses/RateLimited'
         '204':
           description: Success.
         '400':
@@ -1197,6 +1275,8 @@ paths:
                   format: binary
                   description: JPEG, PNG or WebP, at most 5 MiB.
       responses:
+        '429':
+          $ref: '#/components/responses/RateLimited'
         '200':
           description: Success.
           content:
@@ -1237,6 +1317,8 @@ paths:
           in: query
           schema: {type: string, enum: [pending], default: pending}
       responses:
+        '429':
+          $ref: '#/components/responses/RateLimited'
         '200':
           description: Review data.
           content:
@@ -1256,6 +1338,8 @@ paths:
         - $ref: '#/components/parameters/ResourceId'
         - $ref: '#/components/parameters/IdempotencyKey'
       responses:
+        '429':
+          $ref: '#/components/responses/RateLimited'
         '204':
           description: Review completed.
         '403':
@@ -1281,6 +1365,8 @@ paths:
           application/json:
             schema: {$ref: '#/components/schemas/ReviewRejection'}
       responses:
+        '429':
+          $ref: '#/components/responses/RateLimited'
         '204':
           description: Review completed.
         '403':
@@ -1308,6 +1394,8 @@ paths:
           in: query
           schema: {type: string, enum: [review], default: review}
       responses:
+        '429':
+          $ref: '#/components/responses/RateLimited'
         '200':
           description: Review data.
           content:
@@ -1326,6 +1414,8 @@ paths:
       parameters:
         - $ref: '#/components/parameters/ResourceId'
       responses:
+        '429':
+          $ref: '#/components/responses/RateLimited'
         '200':
           description: Review data.
           content:
@@ -1350,6 +1440,8 @@ paths:
         - $ref: '#/components/parameters/ResourceId'
         - $ref: '#/components/parameters/IdempotencyKey'
       responses:
+        '429':
+          $ref: '#/components/responses/RateLimited'
         '204':
           description: Review completed.
         '403':
@@ -1375,6 +1467,8 @@ paths:
           application/json:
             schema: {$ref: '#/components/schemas/ReviewRejection'}
       responses:
+        '429':
+          $ref: '#/components/responses/RateLimited'
         '204':
           description: Review completed.
         '403':
@@ -1400,6 +1494,8 @@ paths:
       parameters:
         - $ref: '#/components/parameters/IdempotencyKey'
       responses:
+        '429':
+          $ref: '#/components/responses/RateLimited'
         '202':
           description: Reindex accepted.
         '401':
@@ -1425,6 +1521,8 @@ paths:
           in: query
           schema: {type: integer, minimum: 1, maximum: 100, default: 25}
       responses:
+        '429':
+          $ref: '#/components/responses/RateLimited'
         '200':
           description: Audit entries, newest first.
           content:
@@ -1443,6 +1541,8 @@ paths:
       security:
         - bearerAuth: []
       responses:
+        '429':
+          $ref: '#/components/responses/RateLimited'
         '200':
           description: Accessible showtimes
           content:
@@ -1464,6 +1564,8 @@ paths:
           in: header
           schema: {type: string}
       responses:
+        '429':
+          $ref: '#/components/responses/RateLimited'
         '200':
           description: Check-in manifest.
           headers:
@@ -1493,6 +1595,8 @@ paths:
           application/json:
             schema: {$ref: '#/components/schemas/CheckinScanBatch'}
       responses:
+        '429':
+          $ref: '#/components/responses/RateLimited'
         '200':
           description: Results in request order.
           content:
@@ -1514,7 +1618,27 @@ components:
       type: http
       scheme: bearer
       bearerFormat: JWT
+  responses:
+    CaptchaFailed:
+      description: captcha_failed
+      content:
+        application/problem+json:
+          schema: {$ref: '#/components/schemas/Problem'}
+    RateLimited:
+      description: rate_limited
+      headers:
+        Retry-After:
+          description: Seconds until another attempt is allowed.
+          schema: {type: integer, minimum: 1}
+      content:
+        application/problem+json:
+          schema: {$ref: '#/components/schemas/RetryProblem'}
   parameters:
+    TurnstileToken:
+      name: X-Turnstile-Token
+      in: header
+      required: true
+      schema: {type: string}
     QueueId:
       name: queueId
       in: path

@@ -16,6 +16,7 @@ import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.LinkedBlockingQueue;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicInteger;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -47,6 +48,7 @@ import org.testcontainers.utility.DockerImageName;
 class AuthIT {
     private static final String AUTH = "/api/v1/auth";
     private static final String ME = "/api/v1/me";
+    private static final AtomicInteger CLIENTS = new AtomicInteger();
 
     @Container
     private static final PostgreSQLContainer<?> POSTGRES = new PostgreSQLContainer<>("postgres:16");
@@ -71,6 +73,7 @@ class AuthIT {
     @Autowired private StringRedisTemplate redis;
     @MockitoBean private JavaMailSender sender;
 
+    private final String clientIp = "192.0.2." + CLIENTS.incrementAndGet();
     private final Map<String, LinkedBlockingQueue<String>> mail = new ConcurrentHashMap<>();
 
     @BeforeEach
@@ -292,6 +295,8 @@ class AuthIT {
 
     private ResponseEntity<JsonNode> post(String path, Object body, String cookie) {
         var headers = new HttpHeaders();
+        headers.set("X-Forwarded-For", clientIp);
+        if (path.equals("/otp/request")) headers.set("X-Turnstile-Token", "dev-pass");
         headers.set("Idempotency-Key", UUID.randomUUID().toString());
         if (body != null) {
             headers.setContentType(MediaType.APPLICATION_JSON);

@@ -23,7 +23,7 @@ import vn.ticketbox.queue.api.QueuePort;
         properties = {"ticketbox.queue-admit-rate=50", "MOCK_PAYMENT_SECRET=test-payment-secret"})
 abstract class QueueIntegrationFixture {
     private static final PostgreSQLContainer<?> POSTGRES = new PostgreSQLContainer<>("postgres:16");
-    private static final GenericContainer<?> REDIS =
+    static final GenericContainer<?> REDIS =
             new GenericContainer<>("redis:7").withExposedPorts(6379);
 
     static {

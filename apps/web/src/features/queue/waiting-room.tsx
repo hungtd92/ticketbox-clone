@@ -9,6 +9,7 @@ import { Button } from "@ticketbox/ui/button";
 import { Card } from "@ticketbox/ui/card";
 import { Icon } from "@ticketbox/ui/icon";
 import { ProgressBar } from "@ticketbox/ui/progress-bar";
+import { Turnstile } from "@ticketbox/ui/turnstile";
 import { Stat } from "@ticketbox/ui/stat";
 import { eventTime } from "../catalog/model";
 import { authorization, useBuyerSession, useShowtimeEvent } from "../checkout/queries";
@@ -27,45 +28,55 @@ export function WaitingRoom({ showtimeId }: { showtimeId: string }) {
   const session = useBuyerSession(`/queue/${showtimeId}`);
   const user = session.data?.user.id;
   const token = session.data?.accessToken;
-  const [attempt, setAttempt] = useState(0);
+  const [turnstile, setTurnstile] = useState("");
+  const [challenge, setChallenge] = useState(0);
   const event = useShowtimeEvent(showtimeId);
   const showtime = event.data?.showtimes.find((item) => item.id === showtimeId);
   const initial = useRef({ id: "", position: 0 });
   const handled = useRef<string | undefined>(undefined);
-  const join = useQuery({
-    queryKey: ["queue-join", user, showtimeId, attempt],
-    enabled: Boolean(user && token),
-    retry: false,
-    refetchOnWindowFocus: false,
-    queryFn: async ({ signal }) => {
-      const entry = queueEntry(user!, showtimeId);
-      const saved = entry.id();
-      if (saved) return saved;
+  const queueId = user && typeof window !== "undefined" ? queueEntry(user, showtimeId).id() : undefined;
+  const join = useMutation({
+    mutationFn: async (captcha: string) => {
       const { data, error } = await api.POST("/api/v1/showtimes/{showtimeId}/queue/join", {
-        headers: authorization(token!), signal,
-        params: { path: { showtimeId }, header: { "Idempotency-Key": crypto.randomUUID() } },
+        headers: authorization(token!),
+        params: { path: { showtimeId }, header: { "Idempotency-Key": crypto.randomUUID(), "X-Turnstile-Token": captcha } },
       });
       if (!data) throw new ApiProblem(error);
-      entry.setId(data.queueId);
       return data.queueId;
     },
+    onSuccess: (id) => queueEntry(user!, showtimeId).setId(id),
+    onSettled: () => {
+      setTurnstile("");
+      setChallenge((value) => value + 1);
+    },
   });
-  const queueId = join.isFetchedAfterMount ? join.data : undefined;
-  const status = useQuery<{ status: components["schemas"]["QueueStatus"]; start: number }>({
+  const lastStatus = useRef<{ id: string; status: components["schemas"]["QueueStatus"] }>(undefined);
+  const status = useQuery<{ status?: components["schemas"]["QueueStatus"]; start: number; retryAfterMs?: number }>({
     queryKey: ["queue-status", user, queueId],
     enabled: Boolean(queueId && token),
     retry: false,
-    refetchInterval: (query) => query.state.data?.status.state === "admitted" ? false : 3000,
+    refetchInterval: (query) => query.state.data?.status?.state === "admitted" ? false : query.state.data?.retryAfterMs ?? 3000,
+    refetchOnWindowFocus: false,
+    refetchOnReconnect: false,
     refetchIntervalInBackground: true,
     queryFn: async ({ signal }) => {
       const { data, error, response } = await api.GET("/api/v1/queue/{queueId}", {
         headers: authorization(token!), signal, params: { path: { queueId: queueId! } },
       });
+      if (response.status === 429) {
+        const seconds = Number(response.headers.get("Retry-After"));
+        return {
+          status: lastStatus.current?.id === queueId ? lastStatus.current?.status : undefined,
+          start: initial.current.position,
+          retryAfterMs: Number.isFinite(seconds) && seconds > 0 ? seconds * 1000 : 3000,
+        };
+      }
       if (response.status === 404) return { status: { state: "expired" as const, position: 0, ahead: 0, etaSeconds: 0 }, start: 0 };
       if (!data) throw new ApiProblem(error);
       if (initial.current.id !== queueId || initial.current.position === 0) {
         initial.current = { id: queueId!, position: data.position };
       }
+      lastStatus.current = { id: queueId!, status: data };
       return { status: data, start: initial.current.position };
     },
   });
@@ -82,7 +93,7 @@ export function WaitingRoom({ showtimeId }: { showtimeId: string }) {
     const entry = queueEntry(user!, showtimeId);
     entry.setId();
     entry.setAdmission();
-    setAttempt((value) => value + 1);
+    setChallenge((value) => value + 1);
   }
   const hold = useMutation({
     mutationFn: async (queueToken: string) => {
@@ -123,7 +134,7 @@ export function WaitingRoom({ showtimeId }: { showtimeId: string }) {
       handled.current = queueId;
       entry.setId();
       entry.setAdmission();
-      queueMicrotask(() => setAttempt((value) => value + 1));
+      queueMicrotask(() => setChallenge((value) => value + 1));
     } else if (entryStatus.state === "admitted" && "queueToken" in entryStatus
       && entryStatus.queueToken && entryStatus.tokenExpiresAt) {
       if (!entry.selection()?.items.length && !event.data) return;
@@ -156,14 +167,18 @@ export function WaitingRoom({ showtimeId }: { showtimeId: string }) {
         <Button variant="secondary" onClick={() => {
           if (rejected) restart();
           else if (hold.error && entryStatus && "queueToken" in entryStatus && entryStatus.queueToken) createHold(entryStatus.queueToken);
-          else if (join.error) void join.refetch();
+          else if (join.error) join.reset();
           else if (session.error) void session.refetch();
           else if (event.error) void event.refetch();
           else if (simulate.error) simulate.mutate();
           else void status.refetch();
         }}>Thử lại</Button>
       </div>}
-      {!waiting && !error && <p role="status">{entryStatus?.state === "admitted" ? "Đã đến lượt bạn. Đang chuyển tiếp…" : "Đang tải vị trí…"}</p>}
+      {!queueId && token && user && <div className="grid justify-items-center gap-gutter-sm">
+        <Turnstile token={turnstile} onToken={setTurnstile} resetKey={challenge} />
+        <Button disabled={!turnstile || join.isPending} onClick={() => join.mutate(turnstile)}>Vào hàng đợi</Button>
+      </div>}
+      {!!queueId && !waiting && !error && <p role="status">{entryStatus?.state === "admitted" ? "Đã đến lượt bạn. Đang chuyển tiếp…" : "Đang tải vị trí…"}</p>}
       {waiting && <>
         <div className="grid gap-gutter-sm sm:grid-cols-3 [&>*]:border-transparent [&>*]:bg-surface-container-low">
           <Stat label="Vị trí của bạn" value={`#${formatter.format(waiting.position)}`} />
@@ -172,7 +187,7 @@ export function WaitingRoom({ showtimeId }: { showtimeId: string }) {
         </div>
         <div className="space-y-gutter-sm">
           <ProgressBar label="Tiến độ hàng đợi" value={Math.round(100 * (start - waiting.position) / Math.max(1, start))} />
-          <p className="text-body-sm text-muted">Cập nhật mỗi 3 giây</p>
+          <p className="text-body-sm text-muted">{status.data?.retryAfterMs ? `Cập nhật lại sau ${status.data.retryAfterMs / 1000} giây` : "Cập nhật mỗi 3 giây"}</p>
         </div>
         {process.env.NODE_ENV !== "production" && <Button variant="secondary" className="border-dashed border-primary text-primary" disabled={simulate.isPending} onClick={() => simulate.mutate()}>
           Mô phỏng: đến lượt

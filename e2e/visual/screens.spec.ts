@@ -153,5 +153,8 @@ test("Phòng chờ", async ({ observedPage: page, request }) => {
   const path = `/queue/${queuedShowtimeId}`;
   await page.goto(`/login?next=${encodeURIComponent(path)}`);
   await login(page, request, undefined, path);
+  await capture(page, "phong-cho-xac-minh", page.getByRole("checkbox", { name: "Xác minh (dev)" }));
+  await page.getByRole("checkbox", { name: "Xác minh (dev)" }).check();
+  await page.getByRole("button", { name: "Vào hàng đợi" }).click();
   await capture(page, "phong-cho", page.getByRole("heading", { name: "Bạn đang trong hàng đợi" }));
 });

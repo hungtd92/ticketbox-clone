@@ -23,8 +23,11 @@ import org.springframework.security.config.annotation.web.configurers.AbstractHt
 import org.springframework.security.config.http.SessionCreationPolicy;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationToken;
+import org.springframework.security.oauth2.server.resource.web.authentication.BearerTokenAuthenticationFilter;
 import org.springframework.security.web.AuthenticationEntryPoint;
 import org.springframework.security.web.SecurityFilterChain;
+import org.springframework.security.web.access.intercept.AuthorizationFilter;
+import vn.ticketbox.platform.ratelimit.RequestProtection;
 
 @Configuration(proxyBeanMethods = false)
 class SecurityConfig {
@@ -61,7 +64,8 @@ class SecurityConfig {
     }
 
     @Bean
-    SecurityFilterChain security(HttpSecurity http, JwtIssuer issuer, ObjectMapper json)
+    SecurityFilterChain security(
+            HttpSecurity http, JwtIssuer issuer, ObjectMapper json, RequestProtection protection)
             throws Exception {
         AuthenticationEntryPoint unauthorized =
                 (request, response, exception) -> {
@@ -75,6 +79,9 @@ class SecurityConfig {
         // Cookie-authenticated writes require a custom header, which cross-origin forms cannot
         // send.
         return http.csrf(AbstractHttpConfigurer::disable)
+                .addFilterBefore(
+                        protection.beforeAuthentication(), BearerTokenAuthenticationFilter.class)
+                .addFilterAfter(protection.afterAuthorization(), AuthorizationFilter.class)
                 .sessionManagement(s -> s.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 .authorizeHttpRequests(
                         routes ->

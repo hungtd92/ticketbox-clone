@@ -207,8 +207,8 @@
 - [x] UI phòng chờ theo UI_SPEC 3.3 bản CR-002 và ảnh `03-phong-cho.png`.
 - **Kiểm tra:** test E7; demo 1.000 người dùng ảo vào hàng đợi.
 
-### [ ] M4.2 Chống bot + rate limit
-- [ ] Turnstile ở `queue/join` và OTP; Bucket4j theo IP/user.
+### [x] M4.2 Chống bot + rate limit
+- [x] Turnstile ở `queue/join` và OTP; Bucket4j theo IP/user.
 - **Kiểm tra:** test E12 (vượt ngưỡng → 429).
 
 ### [ ] M4.3 Observability
@@ -253,6 +253,8 @@ Thứ tự: Queue → Inventory → Check-in. Mỗi core lặp lại các bướ
 _(Agent ghi vào đây khi gặp điểm không rõ hoặc cần vượt phạm vi. Mỗi dòng: ngày · milestone · câu hỏi.)_
 
 ## Nhật ký
+
+- 2026-12-10 · M4.2 · Buf lint và breaking, `task lint`, `task test:unit` (71 Java, 99 Vitest) và `task test:integration` (92/92, đã duyệt, gồm 6 ca E12) pass. `task gen` chạy lại giữ nguyên contract sinh. `task deps`, `task infra:up`, `task seed`, `task dev` với Turnstile fake và hạn mức E2E qua biến môi trường, rồi `task smoke` đều pass. `task e2e` pass F1–F4 sau khi fixture F4 đợi lượt đồng bộ đầu tiên trước khi ngắt mạng. AC4 đạt 188,8 ms. `task e2e:screens` pass 4/4, đã kiểm tra ảnh đăng nhập và phòng chờ trước và sau khi vào hàng ở 1280px và 375px.
 
 - 2026-12-10 · M4.1 · Buf lint, `buf breaking` với `origin/main`, `task lint:fe`, `task test:fe`, `task lint` và `task test:unit` pass. `task gen` chạy lại không đổi contract sinh. `task infra:up`, `task seed` và `task test:integration` (86/86, đã duyệt) pass, gồm E7, 1.000 lượt join và scheduler song song. `task dev` chạy với TTL giữ vé 20 giây và tạm tắt cấp lượt tự động cho F3. `task smoke`, `task e2e` (4/4) và `task e2e:screens` (4/4) pass, đã kiểm tra ảnh `phong-cho-1280.png` và `phong-cho-375.png`.
 

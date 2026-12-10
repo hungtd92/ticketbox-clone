@@ -3,6 +3,7 @@
 import { useMutation } from "@tanstack/react-query";
 import { Button } from "@ticketbox/ui/button";
 import { Card } from "@ticketbox/ui/card";
+import { Turnstile } from "@ticketbox/ui/turnstile";
 import { Field } from "@ticketbox/ui/field";
 import { Logo } from "../../../components/header";
 import { useRouter } from "next/navigation";
@@ -17,6 +18,8 @@ export default function LoginPage() {
   const [email, setEmail] = useState("");
   const [recipient, setRecipient] = useState("");
   const [code, setCode] = useState("");
+  const [turnstile, setTurnstile] = useState("");
+  const [challenge, setChallenge] = useState(0);
   const [error, setError] = useState("");
   const [retry, setRetry] = useState({ email: "", until: 0, seconds: 0 });
   const normalized = email.trim().toLowerCase();
@@ -45,19 +48,24 @@ export default function LoginPage() {
 
   const send = useMutation({
     mutationFn: requestOtp,
-    onSuccess: (_, address) => {
+    onSuccess: (_, { address }) => {
       setRecipient(address);
       setCode("");
       cooldown(address, 60);
     },
-    onError: (failure, address) => showError(address, failure),
+    onError: (failure, { address }) => showError(address, failure),
+    onSettled: () => {
+      setTurnstile("");
+      setChallenge((value) => value + 1);
+    },
   });
 
   const busy = send.isPending || signIn.isPending;
 
   function sendCode() {
+    if (!turnstile || remaining || busy) return;
     setError("");
-    send.mutate(recipient || normalized);
+    send.mutate({ address: recipient || normalized, turnstile });
   }
 
   function submit(event: FormEvent<HTMLFormElement>) {
@@ -97,13 +105,14 @@ export default function LoginPage() {
               <Field label="Email" name="email" type="email" autoComplete="email" required
                 value={email} onChange={(event) => { setEmail(event.target.value); setError(""); }} />
             )}
+            {(!recipient || remaining === 0) && <Turnstile token={turnstile} onToken={setTurnstile} resetKey={challenge} />}
             {error && <p role="alert" className="text-danger">{error}</p>}
-            <Button type="submit" disabled={busy || (!recipient && remaining > 0)}>
+            <Button type="submit" disabled={busy || (!recipient && (remaining > 0 || !turnstile))}>
               {recipient ? "Xác nhận" : remaining > 0 ? `Gửi mã sau ${remaining}s` : "Gửi mã"}
             </Button>
             {recipient && (
               <div className="flex flex-wrap gap-2">
-                <Button variant="secondary" className="tabular-nums" disabled={busy || remaining > 0} onClick={sendCode}>
+                <Button variant="secondary" className="tabular-nums" disabled={busy || remaining > 0 || !turnstile} onClick={sendCode}>
                   {remaining > 0 ? `Gửi lại sau ${remaining}s` : "Gửi lại"}
                 </Button>
                 <Button variant="secondary" disabled={busy} onClick={() => {
