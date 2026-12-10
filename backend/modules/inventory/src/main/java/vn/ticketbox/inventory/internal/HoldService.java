@@ -107,6 +107,19 @@ public class HoldService {
     }
 
     public HoldResponse hold(HoldRequest request) {
+        try {
+            return reserve(request);
+        } catch (InventoryException failure) {
+            switch (failure.code()) {
+                case "sold_out", "limit_exceeded", "queue_token_invalid" ->
+                        metrics.hold(failure.code());
+                default -> {}
+            }
+            throw failure;
+        }
+    }
+
+    private HoldResponse reserve(HoldRequest request) {
         String requestId = requestId(request.getRequestId());
         boolean late = request.getPurpose() == HoldPurpose.HOLD_PURPOSE_LATE_PAYMENT;
         if (request.getPurpose() == HoldPurpose.UNRECOGNIZED) {
@@ -259,7 +272,11 @@ public class HoldService {
                                 .set(HOLDS.STATUS, ACTIVE)
                                 .set(HOLDS.LATE_PAYMENT, late)
                                 .execute();
-                        afterCommit(() -> enqueueExpiry(holdId, expires));
+                        afterCommit(
+                                () -> {
+                                    metrics.hold("created");
+                                    enqueueExpiry(holdId, expires);
+                                });
                         return response(holdId, expires, lines);
                     });
         } catch (RuntimeException failure) {
@@ -434,6 +451,8 @@ public class HoldService {
                     if (release) {
                         events.publishEvent(new HoldReleased(holdId, reason));
                         afterCommit(() -> restoreCachedInventory(hold, reason, items, ceilings));
+                    } else {
+                        afterCommit(metrics::confirmed);
                     }
                     return release
                             ? ConfirmResult.CONFIRM_RESULT_UNSPECIFIED

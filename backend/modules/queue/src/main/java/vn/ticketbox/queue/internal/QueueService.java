@@ -1,5 +1,8 @@
 package vn.ticketbox.queue.internal;
 
+import io.micrometer.core.instrument.MeterRegistry;
+import io.micrometer.core.instrument.MultiGauge;
+import io.micrometer.core.instrument.Tags;
 import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
@@ -7,6 +10,7 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.core.io.ClassPathResource;
 import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.data.redis.core.script.RedisScript;
+import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
 import ticketbox.queue.v1.ConfigureShowtimeRequest;
 import ticketbox.queue.v1.GetStatusRequest;
@@ -15,6 +19,7 @@ import ticketbox.queue.v1.JoinRequest;
 import ticketbox.queue.v1.JoinResponse;
 import ticketbox.queue.v1.QueueState;
 import vn.ticketbox.platform.id.UuidV7;
+import vn.ticketbox.platform.observability.MetricNames;
 import vn.ticketbox.platform.security.JwtIssuer;
 import vn.ticketbox.queue.api.QueueException;
 
@@ -22,17 +27,20 @@ import vn.ticketbox.queue.api.QueueException;
 public class QueueService {
     private static final String OPEN = "queue:open";
     private static final RedisScript<Long> CONFIGURE = script("configure", Long.class);
-    private static final RedisScript<Long> ADMIT = script("admit", Long.class);
+    private static final RedisScript<List> ADMIT = script("admit", List.class);
     private static final RedisScript<List> JOIN = script("join", List.class);
     private static final RedisScript<List> STATUS = script("status", List.class);
 
     private final StringRedisTemplate redis;
     private final JwtIssuer issuer;
     private final int rate;
+    private final MeterRegistry metrics;
+    private final MultiGauge waiting;
 
     QueueService(
             StringRedisTemplate redis,
             JwtIssuer issuer,
+            MeterRegistry metrics,
             @Value("${ticketbox.queue-admit-rate:200}") int rate) {
         if (rate < 1) {
             throw new IllegalArgumentException("Queue admission rate must be positive.");
@@ -40,6 +48,8 @@ public class QueueService {
         this.redis = redis;
         this.issuer = issuer;
         this.rate = rate;
+        this.metrics = metrics;
+        this.waiting = MultiGauge.builder(MetricNames.QUEUE_WAITING).register(metrics);
     }
 
     public JoinResponse join(JoinRequest request) {
@@ -61,6 +71,9 @@ public class QueueService {
                         showtime);
         if (result == null || result.isEmpty()) {
             throw QueueException.notOpen();
+        }
+        if (result.size() > 3) {
+            count(MetricNames.QUEUE_DROPPED, showtime, number(result.get(3)));
         }
         long position = number(result.get(2));
         long ahead = Math.max(0, position - 1);
@@ -92,6 +105,8 @@ public class QueueService {
         if (result == null || result.isEmpty()) {
             throw QueueException.notFound();
         }
+        count(MetricNames.QUEUE_ADMITTED, showtime, number(result.get(3)));
+        count(MetricNames.QUEUE_DROPPED, showtime, number(result.get(4)));
         QueueState state = state(result.get(0));
         long position = number(result.get(1));
         long ahead = Math.max(0, position - 1);
@@ -129,14 +144,40 @@ public class QueueService {
         for (String showtime : showtimes) {
             renew.run();
             String prefix = prefix(showtime);
-            redis.execute(
-                    ADMIT,
-                    List.of(prefix + "config", prefix + "waiting", prefix + "tick", OPEN),
-                    prefix,
-                    now(),
-                    Integer.toString(rate),
-                    showtime);
+            var result =
+                    redis.execute(
+                            ADMIT,
+                            List.of(prefix + "config", prefix + "waiting", prefix + "tick", OPEN),
+                            prefix,
+                            now(),
+                            Integer.toString(rate),
+                            showtime);
+            if (result != null) {
+                count(MetricNames.QUEUE_ADMITTED, showtime, number(result.get(0)));
+                count(MetricNames.QUEUE_DROPPED, showtime, number(result.get(1)));
+            }
         }
+    }
+
+    @Scheduled(fixedDelay = 15000)
+    void refreshWaiting() {
+        var showtimes = redis.opsForSet().members(OPEN);
+        if (showtimes != null) {
+            waiting.register(
+                    showtimes.stream()
+                            .map(
+                                    showtime ->
+                                            MultiGauge.Row.of(
+                                                    Tags.of("showtime", showtime),
+                                                    redis.opsForZSet()
+                                                            .zCard(prefix(showtime) + "waiting")))
+                            .toList(),
+                    true);
+        }
+    }
+
+    private void count(String name, String showtime, long amount) {
+        metrics.counter(name, "showtime", showtime).increment(amount);
     }
 
     private static <T> RedisScript<T> script(String name, Class<T> type) {

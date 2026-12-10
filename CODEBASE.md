@@ -58,7 +58,7 @@ ticketbox-clone/
 │  │  ├─ hold.lua
 │  │  ├─ release.lua
 │  │  └─ queue_admit.lua
-│  └─ dev/                            # script tiện ích: reset-db.sh, gen-keys.sh (Ed25519, JWT)
+│  └─ dev/                            # gen-keys.sh, progress.sh, otel-agent.sh, management-address.sh
 │
 ├─ docs/
 │  ├─ adr/
@@ -105,7 +105,9 @@ ticketbox-clone/
 │
 ├─ infra/
 │  ├─ docker-compose.yml              # postgres, redis, mailpit, meilisearch, minio
-│  ├─ docker-compose.observability.yml# prometheus, loki, tempo, grafana
+│  ├─ docker-compose.observability.yml# collector, prometheus, loki, tempo, grafana
+│  ├─ observability/                 # cấu hình Collector, Prometheus, Loki, Tempo và probe
+│  ├─ grafana/provisioning/           # datasource và cấu hình nạp dashboard
 │  ├─ docker-compose.kafka.yml        # [V2] redpanda
 │  ├─ caddy/Caddyfile
 │  ├─ grafana/dashboards/ticketbox.json
@@ -137,6 +139,7 @@ app/
 ├─ build.gradle.kts                   # phụ thuộc: platform, core, modules:*
 └─ src/main/
    ├─ java/vn/ticketbox/App.java      # @SpringBootApplication, @Modulithic
+   ├─ java/vn/ticketbox/PrometheusInfoMetrics.java # xuất hai gauge metadata theo kiểu Info
    └─ resources/
       ├─ application.yml              # cấu hình chung, chọn adapter core nóng
       ├─ application-dev.yml
@@ -380,12 +383,14 @@ services/inventory-go/
 
 | File | Nội dung |
 |---|---|
-| `Taskfile.yml` | `infra:up/down/ps` (docker compose), `dev` (infra:up + bootRun + next dev), `gen` (buf generate + openapi-generator + openapi-typescript), `lint`, `test:unit` (không cần Docker), `test:integration` (Testcontainers), `test`, `seed`, `load` |
-| `.env.example` | `DB_URL`, `REDIS_URL`, `JWT_PRIVATE_KEY_PATH`, `QR_SIGNING_KEY_PATH`, `GOOGLE_CLIENT_ID`, `TURNSTILE_SECRET`, `MOCK_PAYMENT_SECRET`, `MEILI_MASTER_KEY`, `S3_*`, `SMTP_*` |
+| `Taskfile.yml` | `infra:up/down/ps` (docker compose), `obs:up/down/smoke` (observability), `dev` (infra:up + bootRun + next dev), `gen` (buf generate + openapi-generator + openapi-typescript), `lint`, `test:unit` (không cần Docker), `test:integration` (Testcontainers), `test`, `seed`, `load` |
+| `.env.example` | `DB_URL`, `REDIS_URL`, `JWT_PRIVATE_KEY_PATH`, `QR_SIGNING_KEY_PATH`, `GOOGLE_CLIENT_ID`, `TURNSTILE_SECRET`, `MOCK_PAYMENT_SECRET`, `MEILI_MASTER_KEY`, `S3_*`, `SMTP_*`, `GRAFANA_ADMIN_PASSWORD`, `TICKETBOX_OTEL_ENABLED`, `TICKETBOX_MANAGEMENT_ADDRESS`, `OTEL_EXPORTER_OTLP_ENDPOINT` |
 | `backend/gradle/libs.versions.toml` | Spring Boot, Spring Modulith, jOOQ, Flyway, JobRunr, Bucket4j, protobuf, grpc, Testcontainers, ArchUnit |
 | `buf.yaml` | lint và breaking check cho `proto/`. Java sinh local bằng plugin Gradle |
 | `pnpm-workspace.yaml` | `apps/*`, `packages/*` |
 | `infra/docker-compose.yml` | postgres:16, redis:7, mailpit, meilisearch, minio |
+| `infra/docker-compose.observability.yml` | Collector, Prometheus, Loki, Tempo, Grafana và cổng loopback |
+| `infra/grafana/dashboards/ticketbox.json` | Dashboard AC13, biến suất diễn và cửa sổ đo |
 | `.codex/config.toml` | Sandbox của Codex: `workspace-write`, `on-request`, `network_access = false` |
 | `.codex/rules/ticketbox.rules` | Nhóm B1 (`gen`, `lint`, `test:unit`, `smoke`, `infra:ps`) chạy không cần duyệt; cấm `git commit/push/reset/rebase` và lệnh Docker xoá dữ liệu |
 

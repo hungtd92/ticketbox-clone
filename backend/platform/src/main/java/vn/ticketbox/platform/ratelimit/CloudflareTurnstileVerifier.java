@@ -22,15 +22,22 @@ final class CloudflareTurnstileVerifier implements TurnstileVerifier {
 
     private final String secret;
     private final Counter unavailable;
+    private final Counter ticketboxUnavailable;
     private final ObjectMapper json;
     private final URI endpoint;
     private final Duration timeout;
     private final HttpClient http;
 
     CloudflareTurnstileVerifier(
-            String secret, Counter unavailable, ObjectMapper json, URI endpoint, Duration timeout) {
+            String secret,
+            Counter unavailable,
+            Counter ticketboxUnavailable,
+            ObjectMapper json,
+            URI endpoint,
+            Duration timeout) {
         this.secret = secret;
         this.unavailable = unavailable;
+        this.ticketboxUnavailable = ticketboxUnavailable;
         this.json = json;
         this.endpoint = endpoint;
         this.timeout = timeout;
@@ -78,6 +85,7 @@ final class CloudflareTurnstileVerifier implements TurnstileVerifier {
 
     private boolean unavailable() {
         unavailable.increment();
+        ticketboxUnavailable.increment();
         LOG.warn("Turnstile siteverify unavailable");
         return true;
     }

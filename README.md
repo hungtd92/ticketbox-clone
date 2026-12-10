@@ -11,7 +11,7 @@ cp .env.example .env
 task dev
 ```
 
-Từ terminal khác, chạy `curl -fsS http://127.0.0.1:8080/actuator/health` để kiểm tra backend. Khi PostgreSQL và Redis sẵn sàng, endpoint trả `{"status":"UP"}`.
+Từ terminal khác, chạy `curl -fsS http://127.0.0.1:8090/actuator/health` để kiểm tra backend. Khi PostgreSQL và Redis sẵn sàng, endpoint trả `{"status":"UP"}`. Xem [ADR-010](docs/adr/ADR-010-local-observability.md) để chạy stack observability và mở dashboard Grafana.
 
 PostgreSQL dùng cổng `5432`, Redis dùng `6379`, Mailpit nhận SMTP tại `127.0.0.1:1025` và có giao diện tại <http://127.0.0.1:8025>. Các cổng chỉ mở trên loopback.
 

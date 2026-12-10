@@ -1,6 +1,7 @@
 package vn.ticketbox.payment;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
+import io.micrometer.core.instrument.MeterRegistry;
 import java.io.IOException;
 import java.time.Instant;
 import org.springframework.beans.factory.annotation.Value;
@@ -14,9 +15,11 @@ import org.springframework.web.bind.annotation.RestController;
 import vn.ticketbox.api.model.MockPaymentWebhook;
 import vn.ticketbox.platform.crypto.MockPaymentSignature;
 import vn.ticketbox.platform.error.BusinessException;
+import vn.ticketbox.platform.observability.MetricNames;
 
 @RestController
 class PaymentWebhookController {
+    private final MeterRegistry metrics;
     private final PaymentService payments;
     private final ObjectMapper json;
     private final MockPaymentSignature signature;
@@ -24,8 +27,10 @@ class PaymentWebhookController {
     PaymentWebhookController(
             PaymentService payments,
             ObjectMapper json,
-            @Value("${MOCK_PAYMENT_SECRET:}") String secret) {
+            @Value("${MOCK_PAYMENT_SECRET:}") String secret,
+            MeterRegistry metrics) {
         this.payments = payments;
+        this.metrics = metrics;
         this.json = json;
         this.signature = new MockPaymentSignature(secret);
     }
@@ -66,7 +71,8 @@ class PaymentWebhookController {
                 || webhook.getOccurredAt() == null) {
             throw invalidPayload();
         }
-        return switch (payments.record(webhook)) {
+        var result = payments.record(webhook);
+        return switch (result) {
             case UNKNOWN_ORDER ->
                     throw new PaymentException(
                             HttpStatus.BAD_REQUEST, "order_not_found", "Đơn hàng không tồn tại.");
@@ -75,11 +81,21 @@ class PaymentWebhookController {
                             HttpStatus.BAD_REQUEST,
                             "payment_amount_mismatch",
                             "Số tiền thanh toán không khớp.");
-            case ACCEPTED -> ResponseEntity.ok().build();
+            case ACCEPTED, DUPLICATE -> {
+                metrics.counter(
+                                MetricNames.WEBHOOKS,
+                                "result",
+                                result == PaymentService.Result.ACCEPTED
+                                        ? "processed"
+                                        : "duplicate")
+                        .increment();
+                yield ResponseEntity.ok().build();
+            }
         };
     }
 
-    private static PaymentException signatureInvalid() {
+    private PaymentException signatureInvalid() {
+        metrics.counter(MetricNames.WEBHOOKS, "result", "invalid_signature").increment();
         return new PaymentException(
                 HttpStatus.UNAUTHORIZED, "signature_invalid", "Chữ ký webhook không hợp lệ.");
     }

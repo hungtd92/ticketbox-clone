@@ -143,7 +143,14 @@ class E12_rateLimitExceeded_returns429IT extends QueueIntegrationFixture {
             mvc.perform(post(WEBHOOK).contentType(MediaType.APPLICATION_JSON).content("{}"))
                     .andExpect(MockMvcResultMatchers.status().isUnauthorized());
             mvc.perform(get("/healthz")).andExpect(MockMvcResultMatchers.status().isOk());
-            mvc.perform(get("/actuator/health")).andExpect(MockMvcResultMatchers.status().isOk());
+            var response = new org.springframework.mock.web.MockHttpServletResponse();
+            var request =
+                    new org.springframework.mock.web.MockHttpServletRequest(
+                            "GET", "/actuator/health");
+            protection
+                    .beforeAuthentication()
+                    .doFilter(request, response, (ignored, reply) -> response.setStatus(204));
+            assertThat(response.getStatus()).isEqualTo(204);
             mvc.perform(get("/.well-known/jwks.json"))
                     .andExpect(MockMvcResultMatchers.status().isOk());
         }

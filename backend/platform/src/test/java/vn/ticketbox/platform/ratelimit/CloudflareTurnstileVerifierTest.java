@@ -60,6 +60,8 @@ class CloudflareTurnstileVerifierTest {
         return new CloudflareTurnstileVerifier(
                 "test-secret",
                 metrics.counter("turnstile_unavailable_total"),
+                metrics.counter(
+                        vn.ticketbox.platform.observability.MetricNames.TURNSTILE_UNAVAILABLE),
                 json,
                 server.url("/siteverify").uri(),
                 timeout);

@@ -10,6 +10,7 @@ import org.springframework.context.annotation.Configuration;
 import org.springframework.core.env.Environment;
 import org.springframework.core.env.Profiles;
 import org.springframework.data.redis.connection.RedisConnectionFactory;
+import vn.ticketbox.platform.observability.MetricNames;
 
 @Configuration(proxyBeanMethods = false)
 @EnableConfigurationProperties(RateLimitProperties.class)
@@ -31,6 +32,7 @@ class RateLimitConfiguration {
                 yield new CloudflareTurnstileVerifier(
                         secret,
                         metrics.counter("turnstile_unavailable_total"),
+                        metrics.counter(MetricNames.TURNSTILE_UNAVAILABLE),
                         json,
                         URI.create("https://challenges.cloudflare.com/turnstile/v0/siteverify"),
                         Duration.ofSeconds(2));
@@ -50,8 +52,12 @@ class RateLimitConfiguration {
             ObjectMapper json) {
         return new RequestProtection(
                 properties,
-                new RedisRateLimiter(redis, metrics.counter("ratelimit_failopen_total")),
+                new RedisRateLimiter(
+                        redis,
+                        metrics.counter("ratelimit_failopen_total"),
+                        metrics.counter(MetricNames.RATE_LIMIT_FAILOPEN)),
                 turnstile,
-                json);
+                json,
+                metrics);
     }
 }

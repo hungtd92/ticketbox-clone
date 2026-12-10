@@ -1,6 +1,7 @@
 package vn.ticketbox.checkin.internal;
 
 import com.google.protobuf.Timestamp;
+import io.micrometer.core.instrument.MeterRegistry;
 import java.time.Instant;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
@@ -29,16 +30,23 @@ import ticketbox.checkin.v1.SubmitScansResponse;
 import ticketbox.checkin.v1.TicketStatus;
 import vn.ticketbox.checkin.api.CheckinException;
 import vn.ticketbox.platform.crypto.Ed25519Signer;
+import vn.ticketbox.platform.observability.MetricNames;
 
 @Service
 public class CheckinService {
+    private final MeterRegistry metrics;
     private final DSLContext db;
     private final Ed25519Signer signer;
     private final TransactionTemplate transaction;
 
-    CheckinService(DSLContext db, Ed25519Signer signer, PlatformTransactionManager manager) {
+    CheckinService(
+            DSLContext db,
+            Ed25519Signer signer,
+            PlatformTransactionManager manager,
+            MeterRegistry metrics) {
         this.db = db;
         this.signer = signer;
+        this.metrics = metrics;
         this.transaction = new TransactionTemplate(manager);
         transaction.setPropagationBehavior(TransactionDefinition.PROPAGATION_REQUIRES_NEW);
     }
@@ -82,9 +90,9 @@ VALUES (?, ?, ?, ?, ?) ON CONFLICT (ticket_id) DO NOTHING
         for (var row :
                 db.fetch(
                         """
-                        SELECT ticket_id, code, ticket_type_name, status, qr_version, used_at, used_gate
-                        FROM checkin.tickets WHERE showtime_id = ? ORDER BY ticket_id
-                        """,
+SELECT ticket_id, code, ticket_type_name, status, qr_version, used_at, used_gate
+FROM checkin.tickets WHERE showtime_id = ? ORDER BY ticket_id
+""",
                         UUID.fromString(request.getShowtimeId()))) {
             var ticket =
                     ManifestTicket.newBuilder()
@@ -121,6 +129,14 @@ VALUES (?, ?, ?, ?, ?) ON CONFLICT (ticket_id) DO NOTHING
         for (var scan : request.getScansList()) {
             var qr = signer.readTicket(scan.getQr()).orElse(null);
             ScanResult result = transaction.execute(status -> submit(request, scan, qr, received));
+            metrics.counter(
+                            MetricNames.SCANS,
+                            "outcome",
+                            result.getOutcome()
+                                    .name()
+                                    .substring("SCAN_OUTCOME_".length())
+                                    .toLowerCase(java.util.Locale.ROOT))
+                    .increment();
             response.addResults(result);
         }
         return response.build();

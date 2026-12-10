@@ -49,6 +49,9 @@ org:
     background-job-server:
       worker-count: ${JOBRUNR_WORKER_COUNT:4}
 jobrunr:
+  jobs:
+    metrics:
+      enabled: true
   dashboard:
     enabled: false
   background-job-server:
@@ -91,6 +94,17 @@ ticketbox:
     otp-secret: ${OTP_HMAC_SECRET}
     mail-from: ${OTP_MAIL_FROM:no-reply@vehub.local}
 management:
+  server:
+    port: 8090
+    address: ${TICKETBOX_MANAGEMENT_ADDRESS:127.0.0.1}
+  endpoints:
+    web:
+      exposure:
+        include: health,prometheus
+  metrics:
+    distribution:
+      percentiles-histogram:
+        http.server.requests: true
   health:
     mail:
       enabled: false

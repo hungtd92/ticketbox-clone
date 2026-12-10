@@ -17,6 +17,13 @@ tasks.named<Test>("integrationTest") {
     systemProperty("ticketbox.compose.file", composeFile.asFile.absolutePath)
 }
 
+tasks.named<org.springframework.boot.gradle.tasks.run.BootRun>("bootRun") {
+    if (providers.environmentVariable("TICKETBOX_OTEL_ENABLED").orNull == "true") {
+        val agent = providers.environmentVariable("TICKETBOX_OTEL_AGENT_PATH")
+        jvmArgs("-javaagent:${agent.get()}")
+    }
+}
+
 tasks.register<JavaExec>("seed") {
     description = "Runs the Flyway migrations with the dev profile."
     classpath = sourceSets.main.get().runtimeClasspath
@@ -41,6 +48,7 @@ dependencies {
     implementation("org.springframework.boot:spring-boot-starter-data-redis")
     implementation("org.flywaydb:flyway-core")
     implementation("org.jobrunr:jobrunr-spring-boot-3-starter:8.4.1")
+    implementation("io.micrometer:micrometer-registry-prometheus")
     runtimeOnly("org.flywaydb:flyway-database-postgresql")
     runtimeOnly("org.postgresql:postgresql")
 

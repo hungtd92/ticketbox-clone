@@ -1,4 +1,5 @@
 dependencies {
+    add("implementation", "io.micrometer:micrometer-core")
     add("implementation", project(":platform"))
     add("implementation", project(":contracts"))
 }
