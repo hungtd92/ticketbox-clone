@@ -1,3 +1,6 @@
+server:
+  forward-headers-strategy: none
+
 spring:
   application:
     name: ticketbox
@@ -54,6 +57,19 @@ jobrunr:
     worker-count: ${org.jobrunr.background-job-server.worker-count}
     poll-interval-in-seconds: 5
 ticketbox:
+  turnstile:
+    mode: ${TICKETBOX_TURNSTILE_MODE:}
+  ratelimit:
+    trusted-proxies: ${TICKETBOX_RATELIMIT_TRUSTED_PROXIES:127.0.0.1,::1}
+    otp-request-ip: ${TICKETBOX_RATELIMIT_OTP_REQUEST_IP:10}
+    otp-verify-ip: ${TICKETBOX_RATELIMIT_OTP_VERIFY_IP:30}
+    queue-join-ip: ${TICKETBOX_RATELIMIT_QUEUE_JOIN_IP:20}
+    queue-join-user: ${TICKETBOX_RATELIMIT_QUEUE_JOIN_USER:5}
+    queue-status-ip: ${TICKETBOX_RATELIMIT_QUEUE_STATUS_IP:600}
+    queue-status-user: ${TICKETBOX_RATELIMIT_QUEUE_STATUS_USER:60}
+    holds-user: ${TICKETBOX_RATELIMIT_HOLDS_USER:10}
+    orders-user: ${TICKETBOX_RATELIMIT_ORDERS_USER:10}
+    default-ip: ${TICKETBOX_RATELIMIT_DEFAULT_IP:300}
   qr:
     tickets-url: ${TICKETS_URL:http://127.0.0.1:3000/me/tickets}
     signing-key: ${QR_SIGNING_KEY_PATH}

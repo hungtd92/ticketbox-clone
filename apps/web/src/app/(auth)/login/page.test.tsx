@@ -18,7 +18,11 @@ afterEach(cleanup);
 function enterEmail(email: string) {
   render(<Providers><LoginPage /></Providers>);
   fireEvent.change(screen.getByLabelText("Email"), { target: { value: email } });
-  fireEvent.click(screen.getByRole("button", { name: "Gửi mã" }));
+  const submit = screen.getByRole<HTMLButtonElement>("button", { name: "Gửi mã" });
+  expect(submit.disabled).toBe(true);
+  fireEvent.click(screen.getByRole("checkbox", { name: "Xác minh (dev)" }));
+  expect(submit.disabled).toBe(false);
+  fireEvent.click(submit);
 }
 
 it("dùng retryAfterSeconds từ 429 để đếm ngược nút gửi lại", async () => {
@@ -34,6 +38,7 @@ it("dùng retryAfterSeconds từ 429 để đếm ngược nút gửi lại", as
   expect(screen.getByRole("alert").textContent).toBe("Vui lòng chờ trước khi gửi lại mã.");
   expect(post).toHaveBeenCalledWith("/api/v1/auth/otp/request", expect.objectContaining({
     body: { email: "buyer@vehub.local" },
+    params: { header: { "Idempotency-Key": expect.any(String), "X-Turnstile-Token": "dev-pass" } },
   }));
 });
 
@@ -65,4 +70,10 @@ it.each([
   } finally {
     window.history.replaceState(null, "", "/");
   }
+});
+
+it("hiển thị thời gian chờ của rate_limited", async () => {
+  post.mockResolvedValue({ response: { ok: false }, error: { code: "rate_limited", retryAfterSeconds: 42 } });
+  enterEmail("buyer@vehub.local");
+  expect((await screen.findByRole("alert")).textContent).toBe("Bạn thao tác quá nhanh, vui lòng thử lại sau 42 giây");
 });

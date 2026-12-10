@@ -12,6 +12,8 @@ test("F3 · vào phòng chờ, giữ vị trí khi tải lại và sang checkout
   await page.getByRole("button", { name: "Tăng số lượng Hạng A" }).click();
   await page.getByRole("button", { name: "Mua vé" }).click();
   await expect(page).toHaveURL(`/queue/${queuedShowtimeId}`);
+  await page.getByRole("checkbox", { name: "Xác minh (dev)" }).check();
+  await page.getByRole("button", { name: "Vào hàng đợi" }).click();
   const position = page.getByText("Vị trí của bạn", { exact: true }).locator("..").getByText(/^#/);
   await expect(position).toBeVisible();
   const original = await position.textContent();

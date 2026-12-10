@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { cleanup, render, screen, waitFor } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { queueEntry } from "./storage";
 import { WaitingRoom } from "./waiting-room";
@@ -24,8 +24,17 @@ function mount() {
   render(<QueryClientProvider client={client}><WaitingRoom showtimeId="show" /></QueryClientProvider>);
 }
 
+async function joinQueue() {
+  const captcha = await screen.findByRole("checkbox", { name: "Xác minh (dev)" });
+  const button = screen.getByRole<HTMLButtonElement>("button", { name: "Vào hàng đợi" });
+  expect(button.disabled).toBe(true);
+  fireEvent.click(captcha);
+  fireEvent.click(button);
+}
+
 beforeEach(() => {
   vi.resetAllMocks();
+  vi.stubEnv("NEXT_PUBLIC_TURNSTILE_MODE", "fake");
   sessionStorage.clear();
   mocks.get.mockImplementation(async (path: string) => path.endsWith("/availability")
     ? { data: { items: [{ maxPerOrder: 4 }] }, response: { status: 200 } }
@@ -36,11 +45,13 @@ beforeEach(() => {
 afterEach(() => {
   cleanup();
   vi.unstubAllEnvs();
+  vi.useRealTimers();
 });
 
 test.each(["development", "production"])("shows queue stats and dev admit visibility in %s", async (environment) => {
   vi.stubEnv("NODE_ENV", environment);
   mount();
+  await joinQueue();
   await screen.findByText("Vị trí của bạn");
   expect(screen.getByText("#1.284")).toBeTruthy();
   expect(screen.getByText("1.283")).toBeTruthy();
@@ -73,6 +84,7 @@ test("E7 restarts the queue after a hold rejects the admission", async () => {
   mocks.post.mockImplementation(async (path: string) => path === "/api/v1/holds"
     ? { error: { code: "queue_token_invalid" } } : { data: { queueId: "new-entry" } });
   mount();
+  await joinQueue();
   await screen.findByText("#1.284");
   expect(queueEntry("buyer", "show").id()).toBe("new-entry");
   expect(queueEntry("buyer", "show").token()).toBeUndefined();
@@ -84,7 +96,30 @@ test("returns to the selected showtime after admission without a ticket selectio
     ? { data: { items: [] }, response: { status: 200 } }
     : { data: admitted, response: { status: 200 } });
   mount();
+  await joinQueue();
   await waitFor(() => expect(mocks.replace).toHaveBeenCalledWith("/events/event?showtime=show"));
   expect(queueEntry("buyer", "show").token()).toBe("queue-token");
   expect(mocks.post).toHaveBeenCalledTimes(1);
+});
+
+test("delays queue polling until Retry-After without displaying an error", async () => {
+  vi.useFakeTimers();
+  queueEntry("buyer", "show").setId("entry");
+  let polls = 0;
+  mocks.get.mockImplementation(async (path: string) => {
+    if (path.endsWith("/availability")) return { data: { items: [] }, response: { status: 200 } };
+    if (++polls === 2) return { response: { status: 429, headers: new Headers({ "Retry-After": "10" }) } };
+    return { data: waiting, response: { status: 200 } };
+  });
+  mount();
+  await act(async () => vi.advanceTimersByTimeAsync(50));
+  expect(polls).toBe(1);
+  await act(async () => vi.advanceTimersByTimeAsync(3100));
+  expect(polls).toBe(2);
+  expect(screen.queryByRole("alert")).toBeNull();
+  expect(screen.getByText("#1.284")).toBeTruthy();
+  await act(async () => vi.advanceTimersByTimeAsync(9000));
+  expect(polls).toBe(2);
+  await act(async () => vi.advanceTimersByTimeAsync(1000));
+  expect(polls).toBe(3);
 });

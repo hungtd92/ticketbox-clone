@@ -12,6 +12,7 @@
     "./stat": "./src/components/stat.tsx",
     "./progress-bar": "./src/components/progress-bar.tsx",
     "./card": "./src/components/card.tsx",
+    "./turnstile": "./src/components/turnstile.tsx",
     "./field": "./src/components/field.tsx",
     "./image-placeholder": "./src/components/image-placeholder.tsx"
   },

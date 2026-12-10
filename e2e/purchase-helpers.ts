@@ -34,10 +34,12 @@ export async function login(
   await page.getByLabel("Email", { exact: true }).fill(email);
   const otpRequest = page.waitForResponse((response) =>
     new URL(response.url()).pathname === "/api/v1/auth/otp/request" && response.request().method() === "POST");
+  await page.getByRole("checkbox", { name: "Xác minh (dev)" }).check();
   await page.getByRole("button", { name: "Gửi mã", exact: true }).click();
   if ((await otpRequest).status() === 429) {
     // Check-in E2E and screenshots reuse the seeded staff account.
     const resend = page.getByRole("button", { name: "Gửi lại", exact: true });
+    await page.getByRole("checkbox", { name: "Xác minh (dev)" }).check({ timeout: 65_000 });
     await expect(resend).toBeEnabled({ timeout: 65_000 });
     await resend.click();
   }

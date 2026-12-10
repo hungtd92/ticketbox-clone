@@ -24,7 +24,8 @@ public class QueueController implements QueueApi {
     }
 
     @Override
-    public ResponseEntity<QueueJoinResult> joinQueue(UUID showtimeId, String idempotencyKey) {
+    public ResponseEntity<QueueJoinResult> joinQueue(
+            String turnstileToken, UUID showtimeId, String idempotencyKey) {
         var result =
                 queue.join(
                         JoinRequest.newBuilder()

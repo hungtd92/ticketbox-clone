@@ -23,7 +23,8 @@ class OtpController implements ApiApi {
     }
 
     @Override
-    public ResponseEntity<OtpAccepted> requestOtp(String idempotencyKey, OtpRequest request) {
+    public ResponseEntity<OtpAccepted> requestOtp(
+            String turnstileToken, String idempotencyKey, OtpRequest request) {
         validateKey(idempotencyKey);
         auth.request(request.getEmail());
         return ResponseEntity.accepted().body(new OtpAccepted("OTP request accepted."));

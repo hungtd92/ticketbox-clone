@@ -9,9 +9,9 @@ const command = () => ({ header: { "Idempotency-Key": crypto.randomUUID() } });
 
 type Credentials = { email: string; code: string };
 
-export async function requestOtp(email: string) {
+export async function requestOtp({ address: email, turnstile }: { address: string; turnstile: string }) {
   const { error, response } = await api.POST("/api/v1/auth/otp/request", {
-    body: { email }, params: command(),
+    body: { email }, params: { header: { ...command().header, "X-Turnstile-Token": turnstile } },
   });
   if (!response.ok) throw new ApiProblem(error);
 }
