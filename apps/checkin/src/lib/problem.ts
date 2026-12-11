@@ -14,8 +14,13 @@ export class ApiProblem extends Error {
       otp_cooldown: "Vui lòng chờ trước khi gửi lại mã.",
       otp_locked: "Bạn đã nhập sai quá nhiều lần.",
     };
-    super(problem?.code === "rate_limited" && problem.retryAfterSeconds
-      ? `Bạn thao tác quá nhanh, vui lòng thử lại sau ${problem.retryAfterSeconds} giây`
+    const retryMessage = problem?.code === "service_unavailable"
+      ? "Hệ thống đang bận"
+      : problem?.code === "rate_limited"
+        ? "Bạn thao tác quá nhanh"
+        : undefined;
+    super(retryMessage && problem?.retryAfterSeconds
+      ? `${retryMessage}, vui lòng thử lại sau ${problem.retryAfterSeconds} giây`
       : messages[problem?.code ?? ""] ?? "Có lỗi xảy ra. Vui lòng thử lại.");
     this.code = problem?.code;
     this.retryAfterSeconds = problem?.retryAfterSeconds;

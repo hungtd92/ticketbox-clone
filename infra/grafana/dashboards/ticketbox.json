@@ -794,6 +794,183 @@
       }
     },
     {
+      "id": 25,
+      "title": "Độ trễ lệnh Lettuce",
+      "description": "P50, p99 và tối đa theo tên lệnh. Lettuce đo từ phía client. Giá trị tối đa lấy trong cửa sổ đã chọn.",
+      "type": "timeseries",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 53,
+        "w": 12,
+        "h": 8
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "s"
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "histogram_quantile(0.5, sum by (le, command) (rate(lettuce_command_completion_seconds_bucket[$window])))",
+          "legendFormat": "{{command}} p50"
+        },
+        {
+          "refId": "B",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "histogram_quantile(0.99, sum by (le, command) (rate(lettuce_command_completion_seconds_bucket[$window])))",
+          "legendFormat": "{{command}} p99"
+        },
+        {
+          "refId": "C",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "max by (command) (max_over_time(lettuce_command_completion_seconds_max[$window]))",
+          "legendFormat": "{{command}} max"
+        }
+      ]
+    },
+    {
+      "id": 26,
+      "title": "CPU backend và máy",
+      "description": "Tỷ lệ CPU do JVM báo cáo cho tiến trình backend và toàn hệ thống.",
+      "type": "timeseries",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 53,
+        "w": 12,
+        "h": 8
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percentunit"
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "process_cpu_usage",
+          "legendFormat": "{{job}} backend"
+        },
+        {
+          "refId": "B",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "system_cpu_usage",
+          "legendFormat": "{{job}} hệ thống"
+        }
+      ]
+    },
+    {
+      "id": 27,
+      "title": "Tạm dừng JVM GC",
+      "description": "P99 và tối đa thời gian dừng GC theo nguyên nhân.",
+      "type": "timeseries",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 61,
+        "w": 12,
+        "h": 8
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "s"
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "histogram_quantile(0.99, sum by (le, cause) (rate(jvm_gc_pause_seconds_bucket[$window])))",
+          "legendFormat": "{{cause}} p99"
+        },
+        {
+          "refId": "B",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "max by (cause) (max_over_time(jvm_gc_pause_seconds_max[$window]))",
+          "legendFormat": "{{cause}} max"
+        }
+      ]
+    },
+    {
+      "id": 28,
+      "title": "Thời lượng tác vụ nền",
+      "description": "P99 và tối đa theo tác vụ. Log hoàn tất chứa thời điểm bắt đầu và kết thúc. Tác vụ thành công dưới ngưỡng ghi DEBUG.",
+      "type": "timeseries",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 61,
+        "w": 12,
+        "h": 8
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "s"
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "histogram_quantile(0.99, sum by (le, task) (rate(ticketbox_task_duration_seconds_bucket[$window])))",
+          "legendFormat": "{{task}} p99"
+        },
+        {
+          "refId": "B",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "max by (task) (max_over_time(ticketbox_task_duration_seconds_max[$window]))",
+          "legendFormat": "{{task}} max"
+        }
+      ]
+    },
+    {
       "id": 24,
       "title": "Log lỗi backend",
       "description": "Log ERROR từ backend. Mở liên kết trace_id để xem trace trong Tempo.",
@@ -804,7 +981,7 @@
       },
       "gridPos": {
         "x": 0,
-        "y": 53,
+        "y": 69,
         "w": 24,
         "h": 8
       },

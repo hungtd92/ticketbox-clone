@@ -215,14 +215,20 @@
 - [x] OpenTelemetry Java agent; Prometheus, Loki, Tempo, Grafana trong compose; dashboard: RPS, độ dài hàng đợi, tồn kho còn lại, lỗi theo endpoint.
 - **Kiểm tra:** SPEC AC13.
 
-### [ ] M4.4 Load test
-- [ ] `infra/k6`: kịch bản spike, booking (20% bỏ ngang), webhook storm, chaos (kill Redis).
-- [ ] Lưu kết quả vào `docs/loadtest/baseline.md` (dùng lại ở Phase 6).
-- **Kiểm tra:** SPEC AC7, AC10, AC11, AC12.
+### [x] M4.4 Load test
+- [x] `infra/k6` có spike, booking (20% bỏ ngang), webhook storm, chaos restart và chaos flush.
+- [x] Lưu kết quả đã đo và hướng dẫn bàn giao trong [baseline tải](docs/loadtest/baseline.md).
+- **Phạm vi đóng** gồm bốn kịch bản spike, booking, webhook và chaos restart cùng biến thể chaos flush đã chạy smoke, `load:verify` PASS. Spike laptop nhiều IP và một IP PASS AC10 trên SHA đo cuối `816b5d60c803542036fbd8b2eba6a6a7c0591ad8`. Công cụ `load:*`, Redis diagnostics và snapshot Prometheus hoàn chỉnh tại SHA `ba7d17b228529275e93e538c28089fec159a420d`. PM-007, PM-008 và PM-009 đã sửa. PM-010 ở trạng thái **Chấp nhận (theo dõi)**.
+
+### [ ] M4.5 Baseline tải đầy đủ (laptop + full)
+- [ ] Laptop: booking, webhook, chaos restart và chaos flush. Full: spike, spike `SINGLE_IP=true`, booking, webhook, chaos restart và chaos flush.
+- [ ] Điền đủ [baseline.md](docs/loadtest/baseline.md#cách-tiếp-tục-m45), đánh giá AC7, AC10, AC11 và AC12 ở full, kết luận điểm bão hòa.
+- **Bắt buộc xong trước Phase 6** để có mốc so sánh khi tách core sang Go.
+- **Kiểm tra** đạt mọi tiêu chí PASS/FAIL bắt buộc ở full, hoặc có phân tích và quyết định của người dùng cho từng tiêu chí FAIL.
 
 ---
 
-## Phase 5 — V2/V3 (chỉ làm khi Phase 0–4 xong)
+## Phase 5 — V2/V3 (sau khi hoàn thành Phase 0–4 đến M4.4)
 
 - [ ] M5.1 Seatmap + SSE (khoá ghế Redis `NX EX`, optimistic lock DB)
 - [ ] M5.2 Voucher
@@ -238,6 +244,8 @@
 
 ## Phase 6 — Tách core nóng sang Go
 
+Điều kiện bắt đầu là hoàn tất M4.5.
+
 Thứ tự: Queue → Inventory → Check-in. Mỗi core lặp lại các bước:
 
 - [ ] M6.1 `services/queue-go`: Gin (HTTP) + grpc-go (implement `queue.proto`) + go-redis (nạp cùng file Lua); verify JWT bằng JWKS.
@@ -252,7 +260,25 @@ Thứ tự: Queue → Inventory → Check-in. Mỗi core lặp lại các bướ
 
 _(Agent ghi vào đây khi gặp điểm không rõ hoặc cần vượt phạm vi. Mỗi dòng: ngày · milestone · câu hỏi.)_
 
+- 2026-12-12 · M4.5 (chuyển từ M4.4) · Nguyên nhân gốc của đợt Redis timeout PM-010 còn chưa xác định. Tiếp tục baseline theo quy tắc theo dõi đã chốt. Nếu có lại 503 cùng Redis server latency từ 100 ms trở lên hoặc khi CPU máy chưa bão hòa, giữ bằng chứng và mở lại PM-010. [PM-010](docs/postmortems/PM-010-spike-single-ip-redis-timeout.md)
+
 ## Nhật ký
+
+- 2026-12-12 · M4.4 · Đóng theo phạm vi; baseline đầy đủ chuyển sang M4.5 (người dùng tạm dừng để làm deployment).
+
+- 2026-12-11 · M4.4 · Baseline laptop và full, SHA `f230df0344db18df851063df91c70d7097a4632e`, dừng sau hai lượt spike laptop. Cả hai PASS AC10 và `task load:verify`, user dev 93 → 93. Lượt một IP FAIL ngưỡng `unexpected_5xx` với 1.049 HTTP 503 ở poll. Các kịch bản còn lại và full chưa đo. `task lint` PASS. Giữ `[~]`. [PM-010](docs/postmortems/PM-010-spike-single-ip-redis-timeout.md)
+
+- 2026-12-11 · M4.4 · PM-009 đã sửa bằng token bucket Lua theo ADR-011. Lint, unit và integration 99/99 pass. Spike laptop nhiều IP và một IP cùng PASS AC10, p95 join 7,18/6,23 ms, lỗi join 0%, EVAL/request 0,000006/0. Cả hai `task load:verify` PASS, user dev 93 → 93. Giữ `[~]` vì bộ baseline laptop/full còn các kịch bản chưa đo.
+
+- 2026-12-11 · M4.4 · Spike laptop, SHA `31b2ba42d93d1226020c748d2c476f5c3bdc09a9`, AC10 FAIL với p95 join 8.000,71 ms và lỗi join 33,09%. Lỡ 192.270 mốc poll, dropped iterations 0. `task load:verify` PASS, user dev 93 → 93. Giữ `[~]`, chờ phân loại 635 phản hồi 5xx trước khi chạy tiếp.
+
+- 2026-12-11 · M4.4 · Queue lưu cấu hình phòng chờ trong PostgreSQL và tự phục hồi sau FLUSHDB. Buf lint, gen, lint và unit pass, Vitest xác nhận tự join sau xác minh mới, integration 95/95 pass. Smoke flush cấp queueId mới sau 24,041 giây, hold dùng token cũ trả 201, tồn kho khớp sau 20 giây, `task load:verify` pass, user dev 93 → 93. Giữ `[~]` chờ baseline full.
+
+- 2026-12-11 · M4.4 · Sửa phản hồi Redis outage thành 503 Problem `service_unavailable`, retry sau 5 giây. `task lint`, `task test:unit` và `task test:integration` (94/94, gồm AC12 pause Redis) pass. Smoke chaos pass 3/3 probe hold, p95 1,81 giây. Redis khớp PostgreSQL sau 1 giây, `task load:verify` pass, user dev 93 → 93. Giữ `[~]` chờ baseline full.
+
+- 2026-12-10 · M4.4 · Chốt tải theo SPEC (20.000 người/60 giây, 5.000 vé), mô phỏng theo request, ngưỡng theo SPEC + bất biến.
+
+- 2026-12-10 · M4.4 · Lint, unit, gen không tạo diff contract và k6 inspect 4/4 pass. Smoke spike, booking, webhook pass. Chaos AC12 pass, Redis khớp PostgreSQL sau 1 giây và rate-limit fail-open hoạt động. Probe hold trả HTTP 500 thiếu Problem có mô tả, nên smoke chaos fail. `task load:verify` pass, 4/4 chữ ký sai bị từ chối, user dev 93 → 93. Giữ `[~]` chờ số liệu full và xử lý kết quả kiểm tra Problem.
 
 - 2026-12-10 · M4.3 · Compose config, `task lint`, `task test:unit` (75 Java, 99 Vitest) và `task test:integration` (93/93, gồm AC13) pass. `task gen` không tạo diff contract. `task deps` xác nhận SHA-256 của agent 2.33.0. `task infra:up`, `task obs:up`, `task seed`, `task dev` với agent bật, `task smoke`, `task obs:smoke` và `task e2e` (F1–F4) pass. Prometheus báo target UP, Grafana trả dashboard Ticketbox qua API và log JSON có `trace_id`, `span_id`.
 

@@ -1,9 +1,13 @@
 package vn.ticketbox.platform.error;
 
+import io.lettuce.core.RedisCommandTimeoutException;
+import io.lettuce.core.RedisConnectionException;
 import io.micrometer.core.instrument.MeterRegistry;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.ConstraintViolationException;
 import java.net.URI;
+import org.springframework.dao.QueryTimeoutException;
+import org.springframework.data.redis.RedisConnectionFailureException;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.HttpStatusCode;
@@ -47,6 +51,29 @@ public class ProblemDetailsAdvice extends ResponseEntityExceptionHandler {
             response.header(HttpHeaders.RETRY_AFTER, Integer.toString(retryAfter));
         }
         return response.body(problem);
+    }
+
+    @ExceptionHandler({
+        RedisConnectionFailureException.class,
+        QueryTimeoutException.class,
+        RedisConnectionException.class,
+        RedisCommandTimeoutException.class
+    })
+    ResponseEntity<ProblemDetail> handleDependencyUnavailable(HttpServletRequest request) {
+        String code = "service_unavailable";
+        int retryAfterSeconds = 5;
+        var problem =
+                ProblemDetail.forStatusAndDetail(
+                        HttpStatus.SERVICE_UNAVAILABLE,
+                        "A required service is temporarily unavailable.");
+        problem.setInstance(URI.create(request.getRequestURI()));
+        problem.setProperty("code", code);
+        problem.setProperty("retryAfterSeconds", retryAfterSeconds);
+        count(code);
+        return ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE)
+                .contentType(MediaType.APPLICATION_PROBLEM_JSON)
+                .header(HttpHeaders.RETRY_AFTER, Integer.toString(retryAfterSeconds))
+                .body(problem);
     }
 
     @ExceptionHandler(ConstraintViolationException.class)

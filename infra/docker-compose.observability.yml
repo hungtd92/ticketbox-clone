@@ -25,9 +25,11 @@ services:
 
   prometheus:
     # Prometheus v3.3.0
+    command: ["--config.file=/etc/prometheus/prometheus.yml", "--storage.tsdb.path=/prometheus", "--web.enable-remote-write-receiver"]
     image: prom/prometheus@sha256:339ce86a59413be18d0e445472891d022725b4803fab609069110205e79fb2f1
     extra_hosts:
       - host.docker.internal:host-gateway
+    networks: [default, loadtest]
     ports:
       - "127.0.0.1:9090:9090"
     volumes:
@@ -80,6 +82,29 @@ services:
     healthcheck:
       <<: *healthcheck
       test: ["CMD", "wget", "-qO", "/dev/null", "http://127.0.0.1:3000/api/health"]
+
+  k6:
+    # Grafana k6 1.5.0 multi-platform manifest
+    image: ghcr.io/grafana/k6@sha256:2072ea9eafa596532d9aee0cc0e0a50cfb0e7fb703981a46179af5f4f22c5ea4
+    profiles: [loadtest]
+    extra_hosts:
+      - host.docker.internal:host-gateway
+    networks:
+      loadtest:
+        ipv4_address: 172.30.244.10
+    environment:
+      K6_PROMETHEUS_RW_SERVER_URL: http://prometheus:9090/api/v1/write
+      K6_PROMETHEUS_RW_TREND_STATS: "p(50),p(95),p(99)"
+      K6_PROMETHEUS_RW_STALE_MARKERS: "true"
+    volumes:
+      - ./k6:/scripts:ro
+      - ../test-results/load:/results
+
+networks:
+  loadtest:
+    ipam:
+      config:
+        - subnet: 172.30.244.0/24
 
 volumes:
   prometheus-data:

@@ -4,7 +4,7 @@
 
 OTP request và queue join dùng Turnstile. Chế độ `cloudflare` xác minh qua siteverify với `TURNSTILE_SECRET`. Chế độ `fake` chỉ nhận `dev-pass` và là mặc định của dev/test. Profile prod yêu cầu cấu hình chế độ rõ ràng. Cấu hình chế độ tương ứng cho hai app qua `NEXT_PUBLIC_TURNSTILE_MODE`.
 
-Bucket4j dùng kết nối Lettuce hiện có để chia sẻ hạn mức qua Redis. Bộ lọc IP chạy trước xác thực. Bộ lọc theo user dùng ID trong JWT sau xác thực. Chỉ đọc `X-Forwarded-For` khi IP kết nối thuộc `ticketbox.ratelimit.trusted-proxies` (mặc định là loopback). Đọc chuỗi từ phải sang trái và chọn địa chỉ đầu tiên nằm ngoài danh sách tin cậy.
+Rate limiter dùng kết nối Lettuce hiện có để chia sẻ hạn mức qua Redis. [ADR-011](ADR-011-atomic-redis-rate-limit.md) thay Bucket4j và gộp kiểm tra IP, user sau xác minh JWT. Chỉ đọc `X-Forwarded-For` khi IP kết nối thuộc `ticketbox.ratelimit.trusted-proxies` (mặc định là loopback). Đọc chuỗi từ phải sang trái và chọn địa chỉ đầu tiên nằm ngoài danh sách tin cậy.
 
 Khi Redis hoặc siteverify gián đoạn, bộ lọc cho yêu cầu đi tiếp để lỗi phụ thuộc không làm ngừng đăng nhập hoặc mua vé. Cả hai trường hợp ghi cảnh báo và tăng bộ đếm Micrometer. Khi Cloudflare trả `success: false`, API trả 403. Kiểm tra nằm trước controller và ngoài transaction JDBC theo ADR-008.
 

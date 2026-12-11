@@ -30,7 +30,15 @@ class ObservabilityDashboardTest {
                                 "hikaricp_connections_pending",
                                 "jvm_memory_used_bytes",
                                 "jvm_memory_committed_bytes",
-                                "jobrunr_jobs_by_state"));
+                                "jobrunr_jobs_by_state",
+                                "lettuce_command_completion_seconds_bucket",
+                                "lettuce_command_completion_seconds_max",
+                                "jvm_gc_pause_seconds_bucket",
+                                "jvm_gc_pause_seconds_max",
+                                "process_cpu_usage",
+                                "system_cpu_usage",
+                                "ticketbox_task_duration_seconds_bucket",
+                                "ticketbox_task_duration_seconds_max"));
         for (var field : MetricNames.class.getFields()) {
             if (Modifier.isStatic(field.getModifiers()) && field.getType() == String.class) {
                 names.add((String) field.get(null));
@@ -59,7 +67,15 @@ class ObservabilityDashboardTest {
                         MetricNames.INVENTORY_AVAILABLE,
                         MetricNames.SHOWTIME_INFO,
                         MetricNames.QUEUE_WAITING,
-                        "http_server_requests_seconds_count");
+                        "http_server_requests_seconds_count",
+                        "lettuce_command_completion_seconds_bucket",
+                        "lettuce_command_completion_seconds_max",
+                        "jvm_gc_pause_seconds_bucket",
+                        "jvm_gc_pause_seconds_max",
+                        "process_cpu_usage",
+                        "system_cpu_usage",
+                        "ticketbox_task_duration_seconds_bucket",
+                        "ticketbox_task_duration_seconds_max");
     }
 
     private static void checkExpression(String expression, Set<String> names, Set<String> found) {

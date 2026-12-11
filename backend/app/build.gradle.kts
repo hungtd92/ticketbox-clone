@@ -32,6 +32,25 @@ tasks.register<JavaExec>("seed") {
     args("--spring.profiles.active=dev")
 }
 
+tasks.register<JavaExec>("prepareLoadDatabase") {
+    description = "Runs the Flyway migrations and loadtest seeds."
+    classpath = sourceSets.main.get().runtimeClasspath
+    javaLauncher.set(javaToolchains.launcherFor(java.toolchain))
+    mainClass.set("vn.ticketbox.SchemaMigrations")
+    args("--spring.profiles.active=loadtest")
+}
+
+tasks.register<JavaExec>("mintLoadTokens") {
+    description = "Signs local loadtest buyer access tokens."
+    classpath = sourceSets.main.get().runtimeClasspath
+    javaLauncher.set(javaToolchains.launcherFor(java.toolchain))
+    mainClass.set("vn.ticketbox.MintLoadTokens")
+    args(
+        "--spring.profiles.active=loadtest",
+        "--loadtest.tokens-output=${rootProject.layout.projectDirectory.file("../test-results/load/tokens.json").asFile}",
+    )
+}
+
 dependencies {
     implementation(project(":contracts"))
     implementation(project(":platform"))

@@ -6,7 +6,6 @@ openapi-generator = "7.15.0"
 protoc-gradle = "0.9.5"
 protobuf = "4.32.0"
 grpc = "1.75.0"
-bucket4j = "8.10.1"
 okhttp = "4.12.0"
 
 [plugins]
@@ -21,5 +20,4 @@ spring-modulith-core = { module = "org.springframework.modulith:spring-modulith-
 protobuf-java = { module = "com.google.protobuf:protobuf-java", version.ref = "protobuf" }
 grpc-protobuf = { module = "io.grpc:grpc-protobuf", version.ref = "grpc" }
 grpc-stub = { module = "io.grpc:grpc-stub", version.ref = "grpc" }
-bucket4j-redis = { module = "com.bucket4j:bucket4j-redis", version.ref = "bucket4j" }
 mockwebserver = { module = "com.squareup.okhttp3:mockwebserver", version.ref = "okhttp" }

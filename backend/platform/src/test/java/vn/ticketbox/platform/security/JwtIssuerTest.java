@@ -6,6 +6,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import java.security.KeyPairGenerator;
 import java.time.Clock;
+import java.time.Duration;
 import java.time.Instant;
 import java.time.ZoneOffset;
 import java.util.UUID;
@@ -69,6 +70,42 @@ class JwtIssuerTest {
                                 issuer.issue(user, "buyer"), user.toString(), showtime.toString()))
                 .isFalse();
         assertThatThrownBy(() -> issuer.decode(token)).isInstanceOf(BadJwtException.class);
+    }
+
+    @Test
+    void acceptsTwoHourLoadBuyerTokensOnlyWhenEnabled() throws Exception {
+        var pair = KeyPairGenerator.getInstance("Ed25519").generateKeyPair();
+        var clock = Clock.fixed(NOW, ZoneOffset.UTC);
+        var json = new ObjectMapper();
+        var loadIssuer =
+                new JwtIssuer(
+                        pair.getPrivate(),
+                        pair.getPublic(),
+                        json,
+                        clock,
+                        "vehub",
+                        "vehub-loadtest",
+                        Duration.ofHours(2));
+        var durationDisabled =
+                new JwtIssuer(
+                        pair.getPrivate(),
+                        pair.getPublic(),
+                        json,
+                        clock,
+                        "vehub",
+                        "vehub-loadtest");
+        var dev =
+                new JwtIssuer(
+                        pair.getPrivate(), pair.getPublic(), json, clock, "vehub", "vehub-api");
+
+        var buyer = UUID.randomUUID();
+        String token = loadIssuer.issueLoadBuyer(buyer);
+        assertThat(loadIssuer.decode(token).getExpiresAt()).isEqualTo(NOW.plusSeconds(7200));
+        assertThat(loadIssuer.decode(loadIssuer.issue(buyer, "buyer")).getExpiresAt())
+                .isEqualTo(NOW.plusSeconds(900));
+        assertThatThrownBy(() -> durationDisabled.decode(token))
+                .isInstanceOf(BadJwtException.class);
+        assertThatThrownBy(() -> dev.decode(token)).isInstanceOf(BadJwtException.class);
     }
 
     private JwtIssuer issuer() throws Exception {

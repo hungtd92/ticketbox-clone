@@ -1,13 +1,44 @@
+server:
+  address: ${LOADTEST_BIND_ADDRESS:127.0.0.1}
+  port: 8180
+  error:
+    include-message: never
+
+spring:
+  datasource:
+    url: jdbc:postgresql://127.0.0.1:5432/ticketbox_load
+  data:
+    redis:
+      url: redis://127.0.0.1:6379/1
+  mvc:
+    problemdetails:
+      enabled: true
+
 ticketbox:
+  auth:
+    audience: vehub-loadtest
+    load-token-lifetime: 2h
   turnstile:
-    mode: ${TICKETBOX_TURNSTILE_MODE:fake}
+    mode: fake
   ratelimit:
-    otp-request-ip: ${TICKETBOX_RATELIMIT_OTP_REQUEST_IP:100000}
-    otp-verify-ip: ${TICKETBOX_RATELIMIT_OTP_VERIFY_IP:100000}
-    queue-join-ip: ${TICKETBOX_RATELIMIT_QUEUE_JOIN_IP:100000}
-    queue-join-user: ${TICKETBOX_RATELIMIT_QUEUE_JOIN_USER:100000}
-    queue-status-ip: ${TICKETBOX_RATELIMIT_QUEUE_STATUS_IP:100000}
-    queue-status-user: ${TICKETBOX_RATELIMIT_QUEUE_STATUS_USER:100000}
-    holds-user: ${TICKETBOX_RATELIMIT_HOLDS_USER:100000}
-    orders-user: ${TICKETBOX_RATELIMIT_ORDERS_USER:100000}
-    default-ip: ${TICKETBOX_RATELIMIT_DEFAULT_IP:100000}
+    # Docker Desktop forwards through loopback. Linux sees the fixed k6 bridge address.
+    trusted-proxies: ${LOADTEST_TRUSTED_PROXIES:127.0.0.1,::1,172.30.244.10}
+    otp-request-ip: 1000000
+    otp-verify-ip: 1000000
+    queue-join-ip: 1000000
+    queue-status-ip: 1000000
+    default-ip: 1000000
+  hold-ttl: 60s
+  reconcile-interval: 30s
+  payment:
+    mock-base-url: http://127.0.0.1:8181
+  seed:
+    load-capacity-divisor: ${LOADTEST_INVENTORY_DIVISOR:1}
+    locations:
+      queue: classpath:db/loadtest/queue
+      app: classpath:db/loadtest/app
+      inventory: classpath:db/loadtest/inventory
+
+management:
+  server:
+    port: 8190

@@ -9,7 +9,7 @@ import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.core.env.Environment;
 import org.springframework.core.env.Profiles;
-import org.springframework.data.redis.connection.RedisConnectionFactory;
+import org.springframework.data.redis.core.StringRedisTemplate;
 import vn.ticketbox.platform.observability.MetricNames;
 
 @Configuration(proxyBeanMethods = false)
@@ -46,7 +46,7 @@ class RateLimitConfiguration {
     @Bean
     RequestProtection requestProtection(
             RateLimitProperties properties,
-            RedisConnectionFactory redis,
+            StringRedisTemplate redis,
             MeterRegistry metrics,
             TurnstileVerifier turnstile,
             ObjectMapper json) {
