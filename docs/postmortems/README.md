@@ -20,7 +20,7 @@ Mỗi lỗi đáng kể phát hiện qua test, CI, load test hoặc khi chạy t
 | [PM-007](PM-007-redis-down-hold-500.md) | Redis dừng thì `POST /holds` treo 7,7 giây rồi trả 500 | Chaos smoke M4.4 | Cao | Đã sửa |
 | [PM-008](PM-008-queue-config-lost-on-flush.md) | Redis mất dữ liệu thì phòng chờ đóng bán vô thời hạn | Chaos flush M4.4 | Cao | Đã sửa |
 | [PM-009](PM-009-spike-laptop-5xx.md) | Tranh chấp Bucket4j CAS gây quá tải Redis và HTTP 503 ở spike laptop | Baseline spike M4.4 | Trung bình | Đã sửa |
-| [PM-010](PM-010-spike-single-ip-redis-timeout.md) | Spike laptop một IP trả 1.049 HTTP 503 cùng đợt Redis timeout | Baseline spike M4.4 | Trung bình | Đang sửa |
+| [PM-010](PM-010-spike-single-ip-redis-timeout.md) | Spike laptop một IP trả 1.049 HTTP 503 cùng đợt Redis timeout | Baseline spike M4.4 | Trung bình | Chấp nhận (theo dõi) |
 
 Mức độ: **Cao** = chặn bán vé, mất dữ liệu hoặc oversell nếu ra production · **Trung bình** = suy giảm khi tải cao · **Thấp** = chỉ ảnh hưởng dev/CI hoặc hiển thị.
 

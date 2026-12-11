@@ -1,6 +1,6 @@
 # PM-010 · Redis timeout khi poll trong spike laptop một IP
 
-- **Ngày phát hiện** 2026-12-11 · **Milestone** M4.4 · **Mức độ** Trung bình · **Trạng thái** Đang sửa
+- **Ngày phát hiện** 2026-12-11 · **Milestone** M4.4 · **Mức độ** Trung bình · **Trạng thái** Chấp nhận (theo dõi)
 - **Phát hiện bằng** `task load SCENARIO=spike PROFILE=laptop SINGLE_IP=true`
 
 ## Tóm tắt
@@ -18,6 +18,10 @@ Chưa xác định. Log backend lúc 22:20:18,379 (UTC+7) ghi `QueryTimeoutExcep
 Snapshot Lettuce cũ cho thấy thời gian hoàn thành tối đa của cả `GET` và `EVALSHA` tăng từ khoảng 105–119 ms lúc 22:20:11 lên khoảng 595 ms ở mẫu 22:20:21. Thời gian đến byte phản hồi đầu gần bằng thời gian hoàn thành. Đây là độ trễ quan sát từ client Redis, gồm thời gian chờ và vận chuyển. Snapshot Prometheus cũ thiếu chuỗi latency phía Redis, counter persistence và CPU riêng của container Redis.
 
 SLOWLOG đầu lượt chẩn đoán thứ nhất còn giữ 26 lệnh từ cửa sổ xảy ra lỗi gốc. Lệnh lâu nhất là `queue_status.lua` 55,563 ms lúc 22:20:17. `ratelimit.lua` đạt 49,337 ms và một GET đạt 45,182 ms lúc 22:20:14. SLOWLOG không có `queue_admit.lua` trong cửa sổ này. Cả GET đơn lẻ lẫn Lua đều chậm cùng đợt. Những mẫu đó chưa giải thích độ trễ ~595 ms nhìn từ Lettuce. SLOWLOG ghi thời gian thực thi từng lệnh và không ghi thời gian chờ trước khi xử lý hoặc gửi phản hồi. Latency monitor khi ấy đang tắt. Hiện vật nằm trong `test-results/load/spike-single-ip-laptop-20261211T153617Z-redis/before-slowlog.json`.
+
+Giả thuyết đang theo dõi là một đợt chờ ở phía client hoặc đường mạng khi CPU máy chạm 100%. Luồng I/O Lettuce có thể bị chậm cấp CPU, hoặc chuyển tiếp giữa macOS và VM Docker Desktop bị trễ. Chênh lệch 55,56 ms phía Redis và khoảng 595 ms phía Lettuce ủng hộ giả thuyết này. Hai giá trị là cực đại trong cùng đợt, không ghép cặp từng request. Hai lượt đo lại không tái hiện 503, nên chưa phân biệt được hai khả năng.
+
+Mở lại PM-010 nếu xuất hiện `503 service_unavailable` ngoài cửa sổ chaos dự kiến và cùng thời điểm SLOWLOG/LATENCY ghi Redis server từ 100 ms trở lên hoặc CPU máy chưa bão hòa. Khi thiếu dữ liệu đồng thời, ghi rõ phần còn thiếu trước khi quy lỗi cho môi trường đo.
 
 ### Phép đo chẩn đoán
 
@@ -69,7 +73,7 @@ Nếu xác nhận backlog hết hạn làm `queue_admit.lua` quét quá lâu, gi
 
 ## Phòng ngừa
 
-Đề xuất thêm metric thời lượng và số mục xử lý theo tác vụ nền, cùng dấu thời gian bắt đầu và kết thúc. Khoảng lịch cấu hình chỉ cho biết tần suất. Để xác nhận tác vụ trùng đợt 503 cần dấu thời gian thực tế của mỗi lần chạy.
+Dashboard bổ sung p50/p99/max Lettuce theo lệnh, thời gian dừng GC, CPU và thời lượng tác vụ nền. Log ghi thời điểm bắt đầu và kết thúc để đối chiếu với cụm 503. Mức INFO áp dụng cho tác vụ thành công chạy từ 100 ms trở lên theo `ticketbox.task-timing.log-threshold`. Tác vụ nhanh hơn ghi DEBUG, tác vụ lỗi ghi WARN. Metric thời lượng ghi mọi lần chạy. Java 21 và các binder hiện tại không xuất số virtual thread hoặc carrier. Đếm số mục xử lý theo tác vụ còn là một đề xuất nếu cần điều tra tiếp.
 
 ## Bài học
 

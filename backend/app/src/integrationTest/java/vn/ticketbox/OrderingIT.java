@@ -406,6 +406,15 @@ FROM app.showtimes WHERE id = ?
                 .untilAsserted(
                         () -> {
                             String metrics = scrape();
+                            assertThat(metrics)
+                                    .contains(
+                                            "lettuce_command_completion_seconds_bucket{",
+                                            "lettuce_command_completion_seconds_max{",
+                                            "ticketbox_task_duration_seconds_bucket{",
+                                            "ticketbox_task_duration_seconds_max{",
+                                            "task=\"queue_waiting_gauge\"",
+                                            "process_cpu_usage",
+                                            "system_cpu_usage");
                             assertThat(sample(metrics, MetricNames.QUEUE_WAITING, showtimeTag))
                                     .isEqualTo(2);
                             assertThat(

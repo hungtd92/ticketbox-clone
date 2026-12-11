@@ -20,6 +20,7 @@ import ticketbox.queue.v1.JoinResponse;
 import ticketbox.queue.v1.QueueState;
 import vn.ticketbox.platform.id.UuidV7;
 import vn.ticketbox.platform.observability.MetricNames;
+import vn.ticketbox.platform.observability.TaskTiming;
 import vn.ticketbox.platform.security.JwtIssuer;
 import vn.ticketbox.queue.api.QueueException;
 
@@ -35,12 +36,14 @@ public class QueueService {
     private final int rate;
     private final MeterRegistry metrics;
     private final MultiGauge waiting;
+    private final TaskTiming timing;
 
     QueueService(
             StringRedisTemplate redis,
             JwtIssuer issuer,
             QueueConfiguration configuration,
             MeterRegistry metrics,
+            TaskTiming timing,
             @Value("${ticketbox.queue-admit-rate:200}") int rate) {
         if (rate < 1) {
             throw new IllegalArgumentException("Queue admission rate must be positive.");
@@ -50,6 +53,7 @@ public class QueueService {
         this.configuration = configuration;
         this.rate = rate;
         this.metrics = metrics;
+        this.timing = timing;
         this.waiting = MultiGauge.builder(MetricNames.QUEUE_WAITING).register(metrics);
     }
 
@@ -159,6 +163,10 @@ public class QueueService {
 
     @Scheduled(fixedDelay = 15000)
     void refreshWaiting() {
+        timing.run("queue_waiting_gauge", this::updateWaitingGauge);
+    }
+
+    private void updateWaitingGauge() {
         var showtimes = redis.opsForSet().members(QueueConfiguration.OPEN);
         if (showtimes != null) {
             waiting.register(

@@ -83,6 +83,8 @@ ticketbox:
   queue-admit-rate: ${TICKETBOX_QUEUE_ADMIT_RATE:200}
   hold-sweep-interval: ${TICKETBOX_HOLD_SWEEP_INTERVAL:15s}
   reconcile-interval: ${TICKETBOX_RECONCILE_INTERVAL:60s}
+  task-timing:
+    log-threshold: 100ms
   search:
     url: ${MEILI_URL:http://127.0.0.1:7700}
     key: ${MEILI_MASTER_KEY:}
@@ -105,6 +107,9 @@ management:
     distribution:
       percentiles-histogram:
         http.server.requests: true
+        lettuce.command.completion: true
+        jvm.gc.pause: true
+        ticketbox.task.duration: true
   health:
     mail:
       enabled: false

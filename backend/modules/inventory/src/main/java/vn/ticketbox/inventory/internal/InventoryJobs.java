@@ -26,6 +26,7 @@ import org.springframework.context.event.EventListener;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
 import vn.ticketbox.platform.observability.MetricLabelPrivacy;
+import vn.ticketbox.platform.observability.TaskTiming;
 
 @Component
 public class InventoryJobs {
@@ -36,6 +37,7 @@ public class InventoryJobs {
     private final InventoryScripts redis;
     private final InventoryMetrics metrics;
     private final Clock clock;
+    private final TaskTiming timing;
     private final ObjectProvider<JobScheduler> scheduler;
     private final Duration holdTtl;
     private final Duration sweepInterval;
@@ -46,6 +48,7 @@ public class InventoryJobs {
             HoldService holds,
             InventoryScripts redis,
             InventoryMetrics metrics,
+            TaskTiming timing,
             @Qualifier("inventoryClock") Clock clock,
             ObjectProvider<JobScheduler> scheduler,
             @Value("${ticketbox.hold-ttl:10m}") Duration holdTtl,
@@ -55,6 +58,7 @@ public class InventoryJobs {
         this.holds = holds;
         this.redis = redis;
         this.metrics = metrics;
+        this.timing = timing;
         this.clock = clock;
         this.scheduler = scheduler;
         this.holdTtl = holdTtl;
@@ -78,6 +82,10 @@ public class InventoryJobs {
     }
 
     public void sweepExpiredHolds() {
+        timing.run("inventory_hold_sweep", this::sweep);
+    }
+
+    private void sweep() {
         db.select(HOLDS.ID)
                 .from(HOLDS)
                 .where(HOLDS.STATUS.eq(HoldService.ACTIVE).and(HOLDS.EXPIRES_AT.le(now())))
@@ -95,6 +103,10 @@ public class InventoryJobs {
     }
 
     public void reconcile() {
+        timing.run("inventory_reconcile", this::reconcileInventory);
+    }
+
+    private void reconcileInventory() {
         long run = redis.beginReconcile();
         var cutoff = now().minus(holdTtl);
         var candidates =
@@ -128,6 +140,10 @@ public class InventoryJobs {
 
     @Scheduled(fixedDelay = 15000)
     public void refreshAvailabilityMetrics() {
+        timing.run("inventory_availability_gauge", this::updateAvailabilityGauge);
+    }
+
+    private void updateAvailabilityGauge() {
         var candidates =
                 db.select(TICKET_TYPES.SHOWTIME_ID, TICKET_TYPES.ID, TICKET_TYPES.NAME)
                         .from(TICKET_TYPES)

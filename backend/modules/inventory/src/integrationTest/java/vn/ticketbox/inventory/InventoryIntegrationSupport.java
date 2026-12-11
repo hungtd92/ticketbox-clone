@@ -9,6 +9,7 @@ import org.springframework.boot.autoconfigure.EnableAutoConfiguration;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.context.annotation.ComponentScan;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.context.annotation.Import;
 import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.DynamicPropertyRegistry;
@@ -20,6 +21,7 @@ import ticketbox.inventory.v1.GetAvailabilityRequest;
 import ticketbox.inventory.v1.HoldItem;
 import ticketbox.inventory.v1.HoldRequest;
 import vn.ticketbox.inventory.api.InventoryPort;
+import vn.ticketbox.platform.observability.TaskTiming;
 
 @SpringBootTest(
         classes = InventoryIntegrationSupport.TestApplication.class,
@@ -42,6 +44,7 @@ abstract class InventoryIntegrationSupport {
     @Configuration(proxyBeanMethods = false)
     @EnableAutoConfiguration
     @ComponentScan("vn.ticketbox.inventory")
+    @Import(TaskTiming.class)
     static class TestApplication {}
 
     @DynamicPropertySource
