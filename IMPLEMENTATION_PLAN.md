@@ -252,9 +252,12 @@ Thứ tự: Queue → Inventory → Check-in. Mỗi core lặp lại các bướ
 
 _(Agent ghi vào đây khi gặp điểm không rõ hoặc cần vượt phạm vi. Mỗi dòng: ngày · milestone · câu hỏi.)_
 
+- 2026-12-11 · M4.4 · Vì sao đường Redis timeout trong spike laptop một IP khi EVAL/request bằng 0? Cần phân biệt nghẽn Redis, đường kết nối Lettuce và CPU dùng chung trước khi tiếp tục baseline. [PM-010](docs/postmortems/PM-010-spike-single-ip-redis-timeout.md)
 
 
 ## Nhật ký
+
+- 2026-12-11 · M4.4 · Baseline laptop và full, SHA `f230df0344db18df851063df91c70d7097a4632e`, dừng sau hai lượt spike laptop. Cả hai PASS AC10 và `task load:verify`, user dev 93 → 93. Lượt một IP FAIL ngưỡng `unexpected_5xx` với 1.049 HTTP 503 ở poll. Các kịch bản còn lại và full chưa đo. `task lint` PASS. Giữ `[~]`. [PM-010](docs/postmortems/PM-010-spike-single-ip-redis-timeout.md)
 
 - 2026-12-11 · M4.4 · PM-009 đã sửa bằng token bucket Lua theo ADR-011. Lint, unit và integration 99/99 pass. Spike laptop nhiều IP và một IP cùng PASS AC10, p95 join 7,18/6,23 ms, lỗi join 0%, EVAL/request 0,000006/0. Cả hai `task load:verify` PASS, user dev 93 → 93. Giữ `[~]` vì bộ baseline laptop/full còn các kịch bản chưa đo.
 
