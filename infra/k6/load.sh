@@ -84,7 +84,7 @@ latest_evidence() {
 
 verify_evidence() {
     local storm recovery ok=0
-    storm=$(latest_evidence 'webhook-*.json') || return 1
+    storm=$(latest_evidence 'webhook-*-????????T??????Z.json') || return 1
     if [[ -z "$storm" ]]; then
         echo 'SKIP invalid-signature HTTP evidence (webhook storm not run for this database)'
     elif node - "$storm" <<'JS'
@@ -125,9 +125,9 @@ capture_observability() {
         --data-urlencode "query={__name__=~\"$metrics\"}[$lookback]" > "$results/observability.json"
 }
 
-capture_spike_diagnostics() {
+capture_run_diagnostics() {
     local start=$1 end=$2
-    local metrics='http_server_requests_seconds_count|ticketbox_problem_total|hikaricp_connections_(active|pending|timeout_total)|process_cpu_usage|system_cpu_usage|container_cpu_usage_seconds_total|lettuce_command_.+|ticketbox_ratelimit_failopen_total|ticketbox_queue_(admitted_total|waiting)'
+    local metrics='http_server_requests_seconds_count|ticketbox_problem_total|hikaricp_connections_(active|pending|timeout_total)|process_cpu_usage|system_cpu_usage|container_cpu_usage_seconds_total|lettuce_command_.+|jvm_gc_pause_seconds_.+|ticketbox_task_duration_seconds_.+|ticketbox_ratelimit_failopen_total|ticketbox_queue_(admitted_total|waiting)'
     local interval="$((end - start + 5))s"
     local snapshot="$results/$LOAD_RUN_ID-prometheus"
     local prometheus=http://127.0.0.1:9090/api/v1
@@ -139,9 +139,9 @@ capture_spike_diagnostics() {
         --data-urlencode "start=$start" --data-urlencode "end=$end" --data-urlencode 'step=5' \
         > "$snapshot-p95.json" || return 1
     curl --fail --silent --show-error --max-time 10 --get "$prometheus/query" \
-        --data-urlencode "query={__name__=~\"k6_spike_.+\",run_id=\"$LOAD_RUN_ID\"}[$interval]" \
+        --data-urlencode "query={__name__=~\"k6_(http_reqs_total|spike_.+|chaos_.+)\",run_id=\"$LOAD_RUN_ID\"}[$interval]" \
         --data-urlencode "time=$end" > "$snapshot-k6.json" || return 1
-    printf '%s\n' "Prometheus spike window (Unix seconds): $start to $end"
+    printf '%s\n' "Prometheus load window (Unix seconds): $start to $end"
 }
 
 save_spike_error_samples() {
@@ -167,7 +167,10 @@ JS
 
 summarize_redis_commands() {
     local ip_buckets
-    ip_buckets=$(redis --scan --pattern 'ratelimit:v2:queue-status:ip:10.20.*' | awk 'END { print NR }') || return 1
+    ip_buckets=
+    if [[ "$scenario" == spike ]]; then
+        ip_buckets=$(redis --scan --pattern 'ratelimit:v2:queue-status:ip:10.20.*' | awk 'END { print NR }') || return 1
+    fi
     node - "$results/$LOAD_RUN_ID" "$1" "$2" "${SINGLE_IP:-false}" "$ip_buckets" <<'JS'
 const fs = require('node:fs');
 const [base, start, end, singleIp, ipBuckets] = process.argv.slice(2);
@@ -187,7 +190,7 @@ const requests = summary.metrics.http_reqs?.values.count;
 const total = Object.values(byCommand).reduce((sum, count) => sum + count, 0);
 summary.redisCommands = {
   windowStart: Number(start), windowEnd: Number(end), singleIp: singleIp === 'true',
-  activeSyntheticStatusIpBuckets: Number(ipBuckets),
+  activeSyntheticStatusIpBuckets: ipBuckets === "" ? null : Number(ipBuckets),
   byCommand,
   perSecond: counters.length ? total / (Number(end) - Number(start)) : null,
   evalPerRequest: counters.length && requests ? (byCommand.EVAL || 0) / requests : null,
@@ -244,13 +247,13 @@ fail_open_count() {
         awk '$1 == "ticketbox_ratelimit_failopen_total" { print $2; found=1 } END { if (!found) exit 1 }'
 }
 
-chaos() {
+chaos() (
     local pid stop_after=60 outage=30 stopped_at restarted_at fail_open_before fail_open_after
     if [[ "$chaos_mode" == restart ]]; then fail_open_before=$(fail_open_count) || return 1; fi
     if [[ "$profile" == smoke ]]; then stop_after=6; outage=8; fi
     # Allow time for container startup and setup before the shared test clock starts.
     export CHAOS_START_EPOCH=$(( $(date +%s) + 15 ))
-    k6 run --out experimental-prometheus-rw /scripts/chaos-redis.js &
+    k6 run --tag "run_id=$LOAD_RUN_ID" --out experimental-prometheus-rw /scripts/chaos-redis.js &
     pid=$!
     wait_until "$(( CHAOS_START_EPOCH + stop_after ))"
     if ! kill -0 "$pid" 2>/dev/null; then wait "$pid"; return 1; fi
@@ -258,18 +261,46 @@ chaos() {
         restarted_at=$(date +%s)
         local reply
         reply=$(redis FLUSHDB SYNC) && [[ "$reply" == OK ]] || { wait "$pid"; return 1; }
+        printf 'flush\t%s\nplanned_flush\t%s\n' "$restarted_at" "$((CHAOS_START_EPOCH + stop_after))" \
+            > "$results/$LOAD_RUN_ID-chaos-window.tsv"
         echo 'Flushed Redis DB 1'
     else
+        if [[ -n "${diagnostic_dir:-}" ]]; then
+            touch "$diagnostic_dir/redis-restarting" || return 1
+        fi
         trap '"${compose[@]}" start redis >/dev/null' EXIT
+        trap 'exit 130' INT
+        trap 'exit 143' TERM
+        printf 'stop_requested\t%s\n' "$(date +%s)" > "$results/$LOAD_RUN_ID-chaos-window.tsv"
         "${compose[@]}" stop redis || return 1
         stopped_at=$(date +%s)
+        printf 'stopped\t%s\n' "$stopped_at" >> "$results/$LOAD_RUN_ID-chaos-window.tsv"
         wait_until "$(( stopped_at + outage ))"
         restarted_at=$(date +%s)
+        printf 'start_requested\t%s\n' "$restarted_at" >> "$results/$LOAD_RUN_ID-chaos-window.tsv"
         "${compose[@]}" start redis || return 1
-        trap - EXIT
+        local started_at
+        started_at=$(date +%s)
+        printf 'started\t%s\n' "$started_at" >> "$results/$LOAD_RUN_ID-chaos-window.tsv"
+        printf 'expected_503_ends\t%s\n' "$((started_at + 15))" >> "$results/$LOAD_RUN_ID-chaos-window.tsv"
+        trap - EXIT INT TERM
     fi
     local status=0
-    check_recovery "$restarted_at" | tee "$results/$LOAD_RUN_ID-recovery.txt" || status=1
+    if [[ "$chaos_mode" == restart && -n "${diagnostic_dir:-}" ]]; then
+        if diagnostic_enable after-restart; then
+            printf 'diagnostics_reenabled\t%s\n' "$(cat "$diagnostic_dir/config-after-restart-epoch.txt")" \
+                >> "$results/$LOAD_RUN_ID-chaos-window.tsv"
+            rm -f "$diagnostic_dir/redis-restarting"
+            diagnostic_info after-restart || status=1
+        else
+            status=1
+        fi
+    fi
+    if check_recovery "$restarted_at" | tee "$results/$LOAD_RUN_ID-recovery.txt"; then
+        printf 'inventory_recovered_observed\t%s\n' "$(date +%s)" >> "$results/$LOAD_RUN_ID-chaos-window.tsv"
+    else
+        status=1
+    fi
     wait "$pid" || status=1
     if [[ "$chaos_mode" == flush ]]; then return "$status"; fi
     if fail_open_after=$(fail_open_count) && awk -v before="$fail_open_before" -v after="$fail_open_after" 'BEGIN { exit !(after > before) }'; then
@@ -279,7 +310,7 @@ chaos() {
         status=1
     fi
     return "$status"
-}
+)
 
 run() {
     if [[ -n "${REDIS_DIAGNOSTICS_RESTORE_RUN:-}" ]]; then
@@ -301,10 +332,6 @@ run() {
             ;;
         *) echo 'SCENARIO must be spike, booking, webhook or chaos' >&2; return 2 ;;
     esac
-    if [[ "${REDIS_DIAGNOSTICS:-false}" == true && "$scenario:$profile" != spike:laptop ]]; then
-        echo "Redis diagnostics require SCENARIO=spike PROFILE=laptop" >&2
-        return 2
-    fi
     check_capacity
     export_keys
     export PROFILE="$profile"
@@ -317,29 +344,35 @@ run() {
         k6 inspect "/scripts/$other.js" >/dev/null
         printf 'PASS k6 inspect %s\n' "$other"
     done
+    local start end
+    local command=(k6 run --tag "run_id=$LOAD_RUN_ID" --out experimental-prometheus-rw)
     if [[ "$scenario" == chaos ]]; then
-        chaos || code=1
-    elif [[ "$scenario" == spike ]]; then
-        local start end
-        start=$(date +%s)
-        local runner=k6
-        if [[ "${REDIS_DIAGNOSTICS:-false}" == true ]]; then
-            source infra/k6/redis-diagnostics.sh
-            runner=diagnostic_run
+        command=(chaos)
+    else
+        if [[ "$scenario" == spike ]]; then
+            command+=(--console-output "/results/$LOAD_RUN_ID-error-samples.log")
         fi
-        "$runner" run --console-output "/results/$LOAD_RUN_ID-error-samples.log" \
-            --out experimental-prometheus-rw "/scripts/$script.js" || code=1
-        end=$(date +%s)
-        save_spike_error_samples || echo 'Spike error samples unavailable' >&2
-        # Allow the backend's final counters to be scraped at 5 s resolution.
-        wait_until "$((end + 5))"
-        if capture_spike_diagnostics "$start" "$((end + 5))"; then
-            summarize_redis_commands "$start" "$((end + 5))" || echo 'Redis command summary unavailable' >&2
-        else
-            echo 'Spike diagnostics snapshot unavailable' >&2
+        command+=("/scripts/$script.js")
+    fi
+    if [[ "${REDIS_DIAGNOSTICS:-true}" == true ]]; then
+        source infra/k6/redis-diagnostics.sh
+        command=(diagnostic_run "${command[@]}")
+    fi
+    start=$(date +%s)
+    "${command[@]}" || code=1
+    end=$(date +%s)
+    if [[ "$scenario" == spike && -f "$results/$LOAD_RUN_ID-error-samples.log" ]]; then
+        save_spike_error_samples || code=1
+    fi
+    # Allow the backend's final counters to be scraped at 5 s resolution.
+    wait_until "$((end + 5))"
+    if capture_run_diagnostics "$start" "$((end + 5))"; then
+        if [[ -f "$results/$LOAD_RUN_ID.json" ]]; then
+            summarize_redis_commands "$start" "$((end + 5))" || code=1
         fi
     else
-        k6 run --out experimental-prometheus-rw "/scripts/$script.js" || code=1
+        echo 'Load diagnostics snapshot unavailable' >&2
+        code=1
     fi
     verify | tee "$results/$LOAD_RUN_ID-verify.txt" || code=1
     printf 'Summary %s/%s.json\n' "$results" "$LOAD_RUN_ID"

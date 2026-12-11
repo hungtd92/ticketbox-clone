@@ -4,16 +4,15 @@ Dùng cùng cấu hình và cách tính dưới đây khi so sánh với Phase 6
 
 ## Tóm tắt
 
-Hai lượt spike laptop PASS AC10 trên SHA hiện tại. P95 join là 5,67 ms với nhiều IP và 7,68 ms với một IP. Lỗi join đều 0%.
-Một IP ghi 1.049 HTTP 503 `service_unavailable` ở poll, đồng thời backend ghi timeout lệnh Redis. Không có HTTP 500 hay timeout k6. Dừng baseline để điều tra. [PM-010](../postmortems/PM-010-spike-single-ip-redis-timeout.md)
-Cả hai lượt PASS `task load:verify`. AC7 có 0 dòng, kiểm tra paid và vé trùng đều 0 vi phạm. DB dev có 93 user trước và sau khi đo.
-Full chưa chạy. AC7, AC10, AC11, AC12 và các bất biến ở full chưa có kết luận.
+Hai lượt spike laptop trên SHA `816b5d60c803542036fbd8b2eba6a6a7c0591ad8` PASS AC10. P95 join nhiều IP và một IP lần lượt 10,45 ms và 7,38 ms. Lỗi join, HTTP 500 và HTTP 503 đều 0.
+Cả hai lượt PASS `task load:verify`. AC7 có 0 dòng oversell, kiểm tra paid và vé trùng đều 0 vi phạm. DB dev có 93 user trước và sau khi đo.
+Các lượt còn lại chờ SHA đã commit phần công cụ đo. AC7, AC10, AC11, AC12 và các bất biến ở full chưa có kết luận.
 
 ## Máy và cấu hình
 
-Baseline hiện tại bắt đầu với working tree sạch tại SHA `f230df0344db18df851063df91c70d7097a4632e`. Máy MacBook Pro dùng Apple M4 Pro (8 lõi hiệu năng và 4 lõi tiết kiệm điện), RAM 24 GB, macOS 26.5.2. Docker Desktop 4.36.0 được cấu hình 10 GiB RAM. Trước lượt đo đầu tiên, `ticketbox.app.users` có 93 dòng.
+Baseline hiện tại bắt đầu với working tree sạch tại SHA `816b5d60c803542036fbd8b2eba6a6a7c0591ad8`. Máy MacBook Pro dùng Apple M4 Pro (8 lõi hiệu năng và 4 lõi tiết kiệm điện), RAM 24 GB, macOS 26.5.2. Docker Desktop 4.36.0 được cấu hình 10 GiB RAM. Trước lượt đo đầu tiên, `ticketbox.app.users` có 93 dòng.
 
-Các mốc smoke và đối chứng PM-009 trong bảng dưới đây là lịch sử.
+Các mốc smoke, đối chứng PM-009 và spike dẫn đến PM-010 ở SHA `f230df0344db18df851063df91c70d7097a4632e` là lịch sử.
 
 | Thông số | Giá trị |
 | --- | --- |
@@ -24,9 +23,11 @@ Các mốc smoke và đối chứng PM-009 trong bảng dưới đây là lịch
 | Thời gian đo lịch sử laptop | Spike ngày 2026-12-11, 11:51:04–11:57:14 (UTC+7), k6 chạy 370,99 giây. |
 | Docker Desktop lúc đo lịch sử laptop | 4.36.0. VM có 12 vCPU, RAM cấu hình 10 GiB. Docker Engine báo 10.419.486.720 byte, tương đương 9,70 GiB. |
 | Git SHA nền lúc đo lịch sử sau ADR-011 | `1521f37fcac65db50d5589a3a47e682c2dd098dd`, working tree có thay đổi limiter Lua, k6 và tài liệu M4.4. |
-| Cửa sổ Prometheus spike laptop nhiều IP | 2026-12-11, 22:09:31–22:15:35 (UTC+7), k6 chạy 357,61 giây |
-| Cửa sổ Prometheus spike laptop một IP | 2026-12-11, 22:17:28–22:23:31 (UTC+7), k6 chạy 357,01 giây |
-| User dev `ticketbox.app.users`, trước → sau | 93 → 93 |
+| Cửa sổ lịch sử Prometheus spike laptop nhiều IP | 2026-12-11, 22:09:31–22:15:35 (UTC+7), k6 chạy 357,61 giây |
+| Cửa sổ lịch sử Prometheus spike laptop một IP | 2026-12-11, 22:17:28–22:23:31 (UTC+7), k6 chạy 357,01 giây |
+| Cửa sổ Prometheus spike laptop nhiều IP | 2026-12-11, 23:29:34–23:35:42 (UTC+7), k6 chạy 357,01 giây |
+| Cửa sổ Prometheus spike laptop một IP | 2026-12-11, 23:37:35–23:43:42 (UTC+7), k6 chạy 357,00 giây |
+| User dev `ticketbox.app.users`, trước → sau trên SHA `816b5d6` | 93 → 93 qua cả hai lượt |
 | Docker Engine trong baseline hiện tại | 12 vCPU, 10.419.486.720 byte (~9,70 GiB) |
 | SHA và thời gian đo full | Chưa chạy |
 | Số user `ticketbox.app.users` ở lượt lịch sử | 93 trước khi chuẩn bị và 93 sau spike laptop. |
@@ -38,6 +39,10 @@ Các mốc smoke và đối chứng PM-009 trong bảng dưới đây là lịch
 | Token | 20.000 buyer, hết hạn sau 2 giờ, audience riêng `vehub-loadtest` |
 
 ## Cách chạy và ghi nhận
+
+Hai lượt spike laptop đã đo trên SHA `816b5d60c803542036fbd8b2eba6a6a7c0591ad8`. Booking, webhook, chaos restart và chaos flush laptop, cùng toàn bộ profile full, sẽ đo trên SHA mới sau khi commit thay đổi công cụ. Ngoài bản ghi baseline này, diff giữa hai SHA dự kiến gồm `Taskfile.yml`, `infra/k6/load.sh` và `infra/k6/redis-diagnostics.sh`. Backend, kịch bản k6, ngưỡng và cấu hình loadtest giữ nguyên.
+
+Công cụ mới bật Redis diagnostics mặc định trong `task load` và `task load:chaos`. Mỗi lượt lưu và đối chiếu đủ ba cấu hình Redis trước và sau. Chaos restart lưu epoch stop/start và lúc bật lại diagnostics. Chaos flush lưu mốc FLUSHDB và thời điểm quan sát thấy tồn kho khớp để đối chiếu với mốc mở lại phòng chờ từ k6.
 
 Chạy `task infra:up` và `task obs:up`. Trước mỗi phép đo độc lập, dừng `task load:up` đang chạy, rồi chạy `task load:reset` và `task load:prepare PROFILE=<profile>`. Khởi động `task load:up` ở terminal khác, đợi backend và mock-payment sẵn sàng. Sau phép đo chạy `task load:verify`. Có thể chạy liên tiếp các smoke trên cùng fixture để kiểm tra nhanh, nhưng phải reset trước mỗi phép đo baseline.
 
@@ -60,16 +65,22 @@ Thay `full` bằng `laptop` để đo ở mức tải 1/4. Webhook storm tạo 5
 
 Các summary JSON, kết quả SQL và snapshot Prometheus nằm trong `test-results/load/`. Smoke ban đầu chạy ngày 2026-12-10 từ 23:49 đến 23:55 (UTC+7). Chaos được đo lại ngày 2026-12-11 lúc 00:18 (UTC+7). Các số thời gian trong bảng dùng ms. VU là đỉnh mẫu k6 nếu có, riêng storm ghi số VU đã chạy vì đợt tải kết thúc trước mẫu gauge định kỳ. `med` là p50. Khoảng từ thanh toán tới có vé tính từ lúc gửi request thanh toán đến lần poll đầu thấy đủ vé, gồm độ phân giải poll 3 giây. Tỷ lệ lỗi theo bước ghi cả lỗi nghiệp vụ như hết vé. Chỉ ngưỡng join và hold lấy từ SPEC. Spike còn có yêu cầu không 5xx. Kiểm tra bất biến tách khỏi các phép đo độ trễ.
 
+Dừng toàn bộ nếu có HTTP 500, có 503 thiếu Problem có mô tả, hoặc `load:verify` FAIL. Với `503 service_unavailable` ngoài cửa sổ chaos, đối chiếu SLOWLOG/LATENCY và độ trễ Lettuce cùng khung giờ. Ghi bão hòa môi trường đo khi Redis server dưới 100 ms và CPU máy đã bão hòa. Nếu Redis từ 100 ms hoặc CPU chưa bão hòa, dừng và mở lại PM-010. Giữ cấu hình tải khi gặp lỗi ngưỡng SPEC.
+
+Cửa sổ chaos restart tính từ lúc stop Redis đến 15 giây sau khi Redis start lại. Cửa sổ chaos flush tính từ khi FLUSHDB cho đến khi tồn kho và cấu hình phòng chờ đã đối soát, tối đa 30 giây. Ghi riêng 503 có Problem `service_unavailable` trên endpoint phụ thuộc Redis trong các cửa sổ này. Ghi `404 queue_not_found` sau flush là kết quả dự kiến.
+
 ## Spike
 
-| Profile | VU tối đa / RPS | p50 / p95 / p99 join và status | Lỗi join / status / 5xx | Cấp lượt thực tế / cấu hình | AC10 / load:verify |
-| --- | --- | --- | --- | --- | --- |
-| Lịch sử smoke | 9 / 12,61 | Join 15,60 / 23,80 / 82,67. Status 13,91 / 31,09 / 101,29 | Join 0/50, status 0/200, 5xx 0 | 50 lượt. Đỉnh đo theo cửa sổ scrape 5 giây là 4,8 lượt/s, cấu hình 200 lượt/s, smoke không tạo đủ backlog | AC10 PASS / SQL PASS |
-| Lịch sử laptop trước bản sửa PM-009 | 99 VU đỉnh, 100 VU cấu hình / 387,83 RPS | Join 6,16 / 8.000,71 / 8.001,63. Status 4,37 / 8.000,99 / 8.002,43 | Join 1.638/4.950 (33,09%). Status 112.532/138.930 (81,00%). 635 phản hồi 503. `dropped_iterations` 0, lỡ 192.270 mốc poll. | 3.183 lượt theo backend, k6 quan sát 3.125. Đỉnh khoảng 88,87 lượt/s trên cửa sổ 15 giây, cấu hình 200 lượt/s. | AC10 FAIL cả độ trễ và tỉ lệ lỗi / `load:verify` PASS, AC7–AC9 đều 0 vi phạm |
-| laptop nhiều IP | 100 / 1.412,17 RPS (505.000 request) | Join 2,17 / 5,67 / 11,32 ms. Status 4,10 / 10,69 / 48,61 ms | Join 0/5.000, status 0/500.000. HTTP 200: 505.000, HTTP 500/503: 0. Không có mẫu Problem. Timeout, dropped iterations và lỡ poll đều 0 | 5.000 lượt, đỉnh 88,94 lượt/s trên cửa sổ 15 giây, cấu hình 200 lượt/s. Redis 4.154,45 lệnh/s, EVAL/request 0, EVALSHA/request 2,00248 | AC10 và `load:verify` PASS. AC7: 0 dòng. AC8–AC9: 0 vi phạm |
-| laptop `SINGLE_IP=true` | 99 / 1.395,17 RPS (498.083 request) | Join 2,31 / 7,68 / 27,33 ms. Status 4,10 / 50,81 / 1.142,44 ms | Join 0/4.950, status 1.049/493.133 (0,213%). HTTP 200: 497.034, HTTP 503 `service_unavailable`: 1.049 ở status, HTTP 500: 0. Lưu 20 mẫu Problem. Timeout k6 và dropped iterations: 0. Lỡ 1.867 mốc poll | 4.950 lượt, đỉnh 88,87 lượt/s trên cửa sổ 15 giây, cấu hình 200 lượt/s. Redis 4.108,13 lệnh/s, EVAL/request 0, EVALSHA/request 2,00200 | AC10 và `load:verify` PASS. AC7: 0 dòng, AC8–AC9: 0 vi phạm. k6 FAIL ngưỡng `unexpected_5xx` |
-| full nhiều IP | Chờ đo | Chờ đo | Chờ đo | Chờ đo | Chờ full |
-| full `SINGLE_IP=true` | Chờ đo | Chờ đo | Chờ đo | Chờ đo | Chờ full |
+| Profile | VU tối đa / RPS | p50 / p95 / p99 join và status | Lỗi join / status / 5xx | Cấp lượt thực tế / cấu hình | AC10 / load:verify | 503 (môi trường) | 503 (chaos dự kiến) |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| Lịch sử smoke | 9 / 12,61 | Join 15,60 / 23,80 / 82,67. Status 13,91 / 31,09 / 101,29 | Join 0/50, status 0/200, 5xx 0 | 50 lượt. Đỉnh đo theo cửa sổ scrape 5 giây là 4,8 lượt/s, cấu hình 200 lượt/s, smoke không tạo đủ backlog | AC10 PASS / SQL PASS | — | — |
+| Lịch sử laptop trước bản sửa PM-009 | 99 VU đỉnh, 100 VU cấu hình / 387,83 RPS | Join 6,16 / 8.000,71 / 8.001,63. Status 4,37 / 8.000,99 / 8.002,43 | Join 1.638/4.950 (33,09%). Status 112.532/138.930 (81,00%). 635 phản hồi 503. `dropped_iterations` 0, lỡ 192.270 mốc poll. | 3.183 lượt theo backend, k6 quan sát 3.125. Đỉnh khoảng 88,87 lượt/s trên cửa sổ 15 giây, cấu hình 200 lượt/s. | AC10 FAIL cả độ trễ và tỉ lệ lỗi / `load:verify` PASS, AC7–AC9 đều 0 vi phạm | — | — |
+| Lịch sử laptop nhiều IP (SHA `f230df0`) | 100 / 1.412,17 RPS (505.000 request) | Join 2,17 / 5,67 / 11,32 ms. Status 4,10 / 10,69 / 48,61 ms | Join 0/5.000, status 0/500.000. HTTP 200: 505.000, HTTP 500/503: 0. Không có mẫu Problem. Timeout, dropped iterations và lỡ poll đều 0 | 5.000 lượt, đỉnh 88,94 lượt/s trên cửa sổ 15 giây, cấu hình 200 lượt/s. Redis 4.154,45 lệnh/s, EVAL/request 0, EVALSHA/request 2,00248 | AC10 và `load:verify` PASS. AC7: 0 dòng. AC8–AC9: 0 vi phạm | — | — |
+| Lịch sử laptop `SINGLE_IP=true` (SHA `f230df0`) | 99 / 1.395,17 RPS (498.083 request) | Join 2,31 / 7,68 / 27,33 ms. Status 4,10 / 50,81 / 1.142,44 ms | Join 0/4.950, status 1.049/493.133 (0,213%). HTTP 200: 497.034, HTTP 503 `service_unavailable`: 1.049 ở status, HTTP 500: 0. Lưu 20 mẫu Problem. Timeout k6 và dropped iterations: 0. Lỡ 1.867 mốc poll | 4.950 lượt, đỉnh 88,87 lượt/s trên cửa sổ 15 giây, cấu hình 200 lượt/s. Redis 4.108,13 lệnh/s, EVAL/request 0, EVALSHA/request 2,00200 | AC10 và `load:verify` PASS. AC7: 0 dòng, AC8–AC9: 0 vi phạm. k6 FAIL ngưỡng `unexpected_5xx` | — | — |
+| laptop nhiều IP | 99 / 1.400,38 RPS (499.950 request) | Join 2,46 / 10,45 / 68,56 ms. Status 4,09 / 13,67 / 77,05 ms | Join 0/4.950, status 0/495.000. HTTP 200: 499.950, HTTP 500/503: 0. Timeout k6, dropped iterations và lỡ poll đều 0 | 4.950 lượt, đỉnh 88,94 lượt/s trên cửa sổ 15 giây, cấu hình 200 lượt/s. Redis 4.068,35 lệnh/s, EVAL/request 0, EVALSHA/request 2,00253 | AC10 và `load:verify` PASS. AC7: 0 dòng. AC8–AC9: 0 vi phạm | 0 | — |
+| laptop `SINGLE_IP=true` | 99 / 1.400,40 RPS (499.950 request) | Join 2,39 / 7,38 / 37,33 ms. Status 3,97 / 14,49 / 103,24 ms | Join 0/4.950, status 0/495.000. HTTP 200: 499.950, HTTP 500/503: 0. Timeout k6, dropped iterations và lỡ poll đều 0 | 4.950 lượt, đỉnh 88,86 lượt/s trên cửa sổ 15 giây, cấu hình 200 lượt/s. Redis 4.079,43 lệnh/s, EVAL/request 0, EVALSHA/request 2,00253 | AC10 và `load:verify` PASS. AC7: 0 dòng. AC8–AC9: 0 vi phạm | 0 | — |
+| full nhiều IP | Chờ đo | Chờ đo | Chờ đo | Chờ đo | Chờ full | — | — |
+| full `SINGLE_IP=true` | Chờ đo | Chờ đo | Chờ đo | Chờ đo | Chờ full | — | — |
 
 ### Đối chứng PM-009 sau ADR-011
 
@@ -93,37 +104,37 @@ Thời điểm kết thúc bao gồm 5 giây để Prometheus scrape counter cu�
 
 ## Booking
 
-Booking, webhook, chaos restart và chaos flush ở laptop cùng toàn bộ profile full chưa chạy do dừng sau lượt spike laptop một IP.
+Các hàng chưa đo sẽ được điền sau khi commit công cụ thu số liệu.
 
-| Profile | VU tối đa / RPS | p50 / p95 / p99 hold, order, payment và phát hành | Lỗi theo bước | AC11 / load:verify (AC7–AC9) |
-| --- | --- | --- | --- | --- |
-| Lịch sử smoke | 4 / 21,76 | Hold 17,81 / 24,76 / 76,83. Order 16,96 / 34,34 / 57,48. Payment 8,87 / 14,54 / 80,22. Tới khi có vé 3.025 / 3.036 / 3.101 | 0/302 request k6 lỗi. 38/38 giao dịch quan sát được vé, 12/50 hold bỏ ngang | AC11 PASS / SQL PASS |
-| laptop | Chờ đo | Chờ đo | Chờ đo | Chờ laptop |
-| full | Chờ đo | Chờ đo | Chờ đo | Chờ full |
+| Profile | VU tối đa / RPS | p50 / p95 / p99 hold, order, payment và phát hành | Lỗi theo bước | AC11 / load:verify (AC7–AC9) | 503 (môi trường) | 503 (chaos dự kiến) |
+| --- | --- | --- | --- | --- | --- | --- |
+| Lịch sử smoke | 4 / 21,76 | Hold 17,81 / 24,76 / 76,83. Order 16,96 / 34,34 / 57,48. Payment 8,87 / 14,54 / 80,22. Tới khi có vé 3.025 / 3.036 / 3.101 | 0/302 request k6 lỗi. 38/38 giao dịch quan sát được vé, 12/50 hold bỏ ngang | AC11 PASS / SQL PASS | — | — |
+| laptop | Chờ đo | Chờ đo | Chờ đo | Chờ laptop | — | — |
+| full | Chờ đo | Chờ đo | Chờ đo | Chờ full | — | — |
 
 ## Webhook storm
 
-| Profile | VU tối đa / RPS | p50 / p95 / p99 webhook | Lỗi / webhook sai chữ ký bị từ chối | AC9 / load:verify |
-| --- | --- | --- | --- | --- |
-| Lịch sử smoke | 10 / 509,24 theo summary k6 | Webhook 21,24 / 27,35 / 27,63 | 40/40 webhook hợp lệ được nhận, 4/4 chữ ký sai bị từ chối | AC9 PASS / SQL PASS |
-| laptop | Chờ đo | Chờ đo | Chờ đo | Chờ laptop |
-| full | Chờ đo | Chờ đo | Chờ đo | Chờ full |
+| Profile | VU tối đa / RPS | p50 / p95 / p99 webhook | Lỗi / webhook sai chữ ký bị từ chối | AC9 / load:verify | 503 (môi trường) | 503 (chaos dự kiến) |
+| --- | --- | --- | --- | --- | --- | --- |
+| Lịch sử smoke | 10 / 509,24 theo summary k6 | Webhook 21,24 / 27,35 / 27,63 | 40/40 webhook hợp lệ được nhận, 4/4 chữ ký sai bị từ chối | AC9 PASS / SQL PASS | — | — |
+| laptop | Chờ đo | Chờ đo | Chờ đo | Chờ laptop | — | — |
+| full | Chờ đo | Chờ đo | Chờ đo | Chờ full | — | — |
 
 ## Chaos Redis
 
-| Profile | VU tối đa / RPS | p50 / p95 / p99 theo bước | Lỗi giữ chỗ / fail-open / trạng thái hàng đợi | Đối soát trong 120 giây | AC12 / load:verify |
-| --- | --- | --- | --- | --- | --- |
-| Lịch sử smoke trước sửa | 10 / 5,92 | Join 16,29 / 6.152,20 / 6.160,31. Status 11,04 / 6.144,16 / 6.149,74. Hold booking 18,46 / 33,12 / 51,44. Order 18,00 / 20,48 / 21,55. Payment 9,37 / 17,96 / 20,25. Tới khi có vé 5.076 / 5.095 / 5.097 | 32/199 request k6 lỗi. Probe hold trả HTTP 500 sau 7.655 ms và thiếu Problem có mô tả. Fail-open tăng 51 → 139. Queue status 200 → 500 → 200, vẫn admitted sau restart | PASS, 1 giây | AC12 và SQL PASS. Kiểm tra Problem FAIL |
-| Lịch sử smoke sau sửa | 9 / 5,76 | Join 18,59 / 1.387,70 / 1.393,06. Status 604,91 / 1.376,78 / 1.380,54. Hold booking 20,10 / 46,97 / 68,84. Order 18,07 / 45,87 / 60,81. Payment 9,65 / 74,55 / 112,59. Tới khi có vé 3.519 / 3.554 / 3.568. Probe hold 1.808,35 / 1.812,36 / 1.812,72 | 61/194 request k6 nhận lỗi HTTP. Cả 3 probe hold trả 503 Problem `service_unavailable`, có `Retry-After: 5`. Fail-open tăng 0 → 138. Queue status 200 → 503 → 200, vẫn admitted sau restart | PASS, 1 giây | AC12, Problem và SQL PASS |
-| laptop | Chờ đo | Chờ đo | Chờ đo | Chờ đo | Chờ laptop |
-| full | Chờ đo | Chờ đo | Chờ đo | Chờ đo | Chờ full |
+| Profile | VU tối đa / RPS | p50 / p95 / p99 theo bước | Lỗi giữ chỗ / fail-open / trạng thái hàng đợi | Đối soát trong 120 giây | AC12 / load:verify | 503 (môi trường) | 503 (chaos dự kiến) |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| Lịch sử smoke trước sửa | 10 / 5,92 | Join 16,29 / 6.152,20 / 6.160,31. Status 11,04 / 6.144,16 / 6.149,74. Hold booking 18,46 / 33,12 / 51,44. Order 18,00 / 20,48 / 21,55. Payment 9,37 / 17,96 / 20,25. Tới khi có vé 5.076 / 5.095 / 5.097 | 32/199 request k6 lỗi. Probe hold trả HTTP 500 sau 7.655 ms và thiếu Problem có mô tả. Fail-open tăng 51 → 139. Queue status 200 → 500 → 200, vẫn admitted sau restart | PASS, 1 giây | AC12 và SQL PASS. Kiểm tra Problem FAIL | — | — |
+| Lịch sử smoke sau sửa | 9 / 5,76 | Join 18,59 / 1.387,70 / 1.393,06. Status 604,91 / 1.376,78 / 1.380,54. Hold booking 20,10 / 46,97 / 68,84. Order 18,07 / 45,87 / 60,81. Payment 9,65 / 74,55 / 112,59. Tới khi có vé 3.519 / 3.554 / 3.568. Probe hold 1.808,35 / 1.812,36 / 1.812,72 | 61/194 request k6 nhận lỗi HTTP. Cả 3 probe hold trả 503 Problem `service_unavailable`, có `Retry-After: 5`. Fail-open tăng 0 → 138. Queue status 200 → 503 → 200, vẫn admitted sau restart | PASS, 1 giây | AC12, Problem và SQL PASS | — | — |
+| laptop | Chờ đo | Chờ đo | Chờ đo | Chờ đo | Chờ laptop | — | — |
+| full | Chờ đo | Chờ đo | Chờ đo | Chờ đo | Chờ full | — | — |
 
-| Kịch bản | VU tối đa / RPS | p50 / p95 / p99 probe hold (ms) | Giữ chỗ và hàng đợi sau khi xoá | Đối soát / load:verify |
-| --- | --- | --- | --- | --- |
-| Chaos Redis (flush) · trước bản sửa phòng chờ | 7 / 5,62 | 46,98 / 48,14 / 48,24 | 3/3 hold trả 201 khoảng 1,4 giây sau mốc xoá. Một hold dùng token đã cấp ở suất có hàng đợi và hai hold ở suất không hàng đợi. Hai `queueId` trước đó ở trạng thái waiting và admitted đều poll ra 404 `queue_not_found`. Không ghi nhận 5xx. | Bốn khóa tồn kho khớp PostgreSQL sau 10 giây. AC7–AC9 và `task load:verify` PASS, user dev 93 → 93. |
-| Chaos Redis (flush) · sau bản sửa phòng chờ | 8 / 3,98 | 19,56 / 20,30 / 20,37 | 3/3 hold trả 201, gồm một hold dùng token đã cấp trước flush. Hai ID cũ trả 404 `queue_not_found`. Join cấp ID mới ở mẫu đầu tiên thành công sau **24,041 giây**. Không ghi nhận 5xx. | Bốn khóa tồn kho khớp PostgreSQL sau 20 giây. AC7–AC9 và `task load:verify` PASS, user dev 93 → 93. |
-| laptop | Chờ đo | Chờ đo | Chờ đo | Chờ laptop |
-| full | Chờ đo | Chờ đo | Chờ đo | Chờ full |
+| Kịch bản | VU tối đa / RPS | p50 / p95 / p99 probe hold (ms) | Giữ chỗ và hàng đợi sau khi xoá | Đối soát / load:verify | 503 (môi trường) | 503 (chaos dự kiến) |
+| --- | --- | --- | --- | --- | --- | --- |
+| Chaos Redis (flush) · trước bản sửa phòng chờ | 7 / 5,62 | 46,98 / 48,14 / 48,24 | 3/3 hold trả 201 khoảng 1,4 giây sau mốc xoá. Một hold dùng token đã cấp ở suất có hàng đợi và hai hold ở suất không hàng đợi. Hai `queueId` trước đó ở trạng thái waiting và admitted đều poll ra 404 `queue_not_found`. Không ghi nhận 5xx. | Bốn khóa tồn kho khớp PostgreSQL sau 10 giây. AC7–AC9 và `task load:verify` PASS, user dev 93 → 93. | — | — |
+| Chaos Redis (flush) · sau bản sửa phòng chờ | 8 / 3,98 | 19,56 / 20,30 / 20,37 | 3/3 hold trả 201, gồm một hold dùng token đã cấp trước flush. Hai ID cũ trả 404 `queue_not_found`. Join cấp ID mới ở mẫu đầu tiên thành công sau **24,041 giây**. Không ghi nhận 5xx. | Bốn khóa tồn kho khớp PostgreSQL sau 20 giây. AC7–AC9 và `task load:verify` PASS, user dev 93 → 93. | — | — |
+| laptop | Chờ đo | Chờ đo | Chờ đo | Chờ laptop | — | — |
+| full | Chờ đo | Chờ đo | Chờ đo | Chờ full | — | — |
 
 Chạy bằng `task load:chaos MODE=flush PROFILE=smoke` trên fixture sạch. Lần đo này đặt `TICKETBOX_QUEUE_ADMIT_RATE=1` khi khởi động backend để có cả người đang chờ và người đã được cấp lượt. Redis tiếp tục chạy. Kịch bản chỉ chạy `FLUSHDB SYNC` trên DB 1 ở giây thứ 6. Probe giữ chỗ có thể tự nạp khóa liên quan từ PostgreSQL. Mốc 10 giây là mẫu đầu tiên mà bộ kiểm tra đọc thấy toàn bộ khóa khớp với PostgreSQL, gồm cả hạng vé ngoài probe. Kịch bản lấy mẫu mỗi 2 giây.
 
@@ -131,7 +142,20 @@ Trước bản sửa, FLUSHDB xóa cả cấu hình phòng chờ và yêu cầu 
 
 ## Grafana và giới hạn phép đo
 
-### SHA hiện tại
+### Hai lượt spike laptop trên SHA `816b5d6`
+
+Spike laptop nhiều IP đạt đỉnh 16 người chờ. Hikari active tối đa 1, pending và timeout bằng 0. CPU backend đỉnh 83,07%, CPU hệ thống chạm 100% ở 21/74 mẫu và CPU Redis theo Docker đỉnh 25,00%. P95 phía server trên cửa sổ 30 giây đạt đỉnh 68,97 ms ở join và 44,70 ms ở poll. Fail-open bằng 0. Lettuce đo tối đa 106,76 ms cho EVALSHA và 94,14 ms cho GET. SLOWLOG có một lệnh thu thập 13,00 ms, không có sự kiện LATENCY. Ba thiết lập Redis sau lượt khớp bản gốc. Hiện vật ở `test-results/load/spike-laptop-20261211T162932Z-redis/`.
+
+Spike laptop một IP đạt đỉnh 101 người chờ. Hikari active tối đa 2, pending và timeout bằng 0. CPU backend đỉnh 71,24%, CPU hệ thống chạm 100% ở 23/74 mẫu, CPU Redis theo Docker đỉnh 27,30%. P95 phía server trên cửa sổ 30 giây đạt đỉnh 38,59 ms ở join và 52,66 ms ở poll. Fail-open bằng 0. Lettuce đo tối đa 92,86 ms cho EVALSHA và 93,02 ms cho GET. SLOWLOG ghi lệnh lâu nhất 23,86 ms, không có sự kiện LATENCY. Ba thiết lập Redis sau lượt khớp bản gốc. Hiện vật ở `test-results/load/spike-single-ip-laptop-20261211T163733Z-redis/`.
+
+Hai lượt dùng k6 cùng máy với backend và Docker Desktop. Cả hai đều có mẫu CPU hệ thống ở 100% nhưng không có timeout hoặc lỡ poll. Chưa có số liệu full để so sánh.
+
+### Lịch sử spike trước khi bổ sung quan sát PM-010
+
+Hai lượt spike laptop PASS AC10 trên SHA lịch sử. P95 join là 5,67 ms với nhiều IP và 7,68 ms với một IP. Lỗi join đều 0%.
+Một IP ghi 1.049 HTTP 503 `service_unavailable` ở poll, đồng thời backend ghi timeout lệnh Redis. Không có HTTP 500 hay timeout k6. Dừng baseline để điều tra. [PM-010](../postmortems/PM-010-spike-single-ip-redis-timeout.md)
+Cả hai lượt PASS `task load:verify`. AC7 có 0 dòng, kiểm tra paid và vé trùng đều 0 vi phạm. DB dev có 93 user trước và sau khi đo.
+Full chưa chạy. AC7, AC10, AC11, AC12 và các bất biến ở full chưa có kết luận.
 
 Spike laptop nhiều IP đạt đỉnh 102 người chờ. Hikari active, pending và timeout bằng 0 ở độ phân giải scrape 5 giây. Counter fail-open bằng 0. P95 phía server đạt đỉnh 5,82 ms ở route join và 44,77 ms ở route poll, tính trên cửa sổ 30 giây. `system_cpu_usage` chạm 100% ở 24/74 mẫu, lần đầu lúc 22:10:06 (UTC+7), không có mốc poll bị lỡ. Metric CPU tiến trình backend đạt đỉnh 1,0475 theo giá trị JVM báo cáo. k6 chạy cùng máy nên số liệu CPU hệ thống phản ánh tải dùng chung.
 

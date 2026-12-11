@@ -1,4 +1,4 @@
-# Sourced by load.sh only for an explicitly requested laptop spike.
+# Sourced by load.sh when collecting Redis evidence for a loadtest run.
 diagnostic_config() {
     redis CONFIG GET latency-monitor-threshold slowlog-log-slower-than slowlog-max-len |
         paste - - | LC_ALL=C sort
@@ -58,16 +58,44 @@ diagnostic_snapshot() {
     redis LATENCY DOCTOR > "$diagnostic_dir/$phase-latency-doctor.txt"
 }
 
+diagnostic_enable() {
+    local phase=$1 attempt
+    for attempt in {1..15}; do
+        if [[ $(redis CONFIG SET latency-monitor-threshold 50 slowlog-log-slower-than 10000 slowlog-max-len 1024 </dev/null) == OK ]]; then
+            diagnostic_config > "$diagnostic_dir/config-$phase.txt" || return 1
+            if ! printf 'latency-monitor-threshold\t50\nslowlog-log-slower-than\t10000\nslowlog-max-len\t1024\n' |
+                cmp -s - "$diagnostic_dir/config-$phase.txt"; then
+                echo "Redis diagnostics settings did not match. See $diagnostic_dir." >&2
+                return 1
+            fi
+            date +%s > "$diagnostic_dir/config-$phase-epoch.txt"
+            return
+        fi
+        sleep 1
+    done
+    echo "Redis diagnostics settings could not be enabled. See $diagnostic_dir." >&2
+    return 1
+}
+
 diagnostic_sample() {
-    local redis_id=$1 start=$2 now next=$2 tick=0
+    local redis_id=$1 start=$2 now next=$2 tick=0 snapshot_at=$2 cpu
     while [[ ! -e "$diagnostic_dir/stop-sampling" ]]; do
         now=$(date +%s)
-        printf '%s\t' "$now" >> "$diagnostic_dir/redis-cpu.tsv"
-        docker stats --no-stream --format '{{.CPUPerc}}' "$redis_id" >> "$diagnostic_dir/redis-cpu.tsv" || return 1
-        if (( tick % 8 == 0 )); then
-            date +%s > "$diagnostic_dir/during-$now-epoch.txt"
-            redis INFO persistence > "$diagnostic_dir/during-$now-info-persistence.txt" || return 1
-            diagnostic_snapshot "during-$now" || return 1
+        if [[ -e "$diagnostic_dir/redis-restarting" ]]; then
+            printf '%s\t%s\n' "$now" 'restart' >> "$diagnostic_dir/redis-cpu.tsv"
+        else
+            cpu=$(docker stats --no-stream --format '{{.CPUPerc}}' "$redis_id") || cpu=
+            printf '%s\t%s\n' "$now" "${cpu:-unavailable}" >> "$diagnostic_dir/redis-cpu.tsv"
+            if (( now >= snapshot_at )) && [[ ! -e "$diagnostic_dir/redis-restarting" ]]; then
+                snapshot_at=$((now + 16))
+                if ! redis INFO persistence > "$diagnostic_dir/during-$now-info-persistence.txt" ||
+                    ! diagnostic_snapshot "during-$now"; then
+                    if [[ ! -e "$diagnostic_dir/redis-restarting" ]]; then
+                        echo "Redis diagnostics sample incomplete at epoch $now." >&2
+                        return 1
+                    fi
+                fi
+            fi
         fi
         tick=$((tick + 1))
         next=$((start + tick * 2))
@@ -81,22 +109,27 @@ diagnostic_sample() {
 }
 
 diagnostic_restore_config() {
-    local key value failed=0
+    local latency= slower= max_len= key value attempt
     while IFS=$'\t' read -r key value; do
+        [[ "$value" =~ ^-?[0-9]+$ ]] || return 1
         case "$key" in
-            latency-monitor-threshold|slowlog-log-slower-than|slowlog-max-len) ;;
+            latency-monitor-threshold) latency=$value ;;
+            slowlog-log-slower-than) slower=$value ;;
+            slowlog-max-len) max_len=$value ;;
             *) return 1 ;;
         esac
-        [[ "$value" =~ ^-?[0-9]+$ ]] || return 1
-        # Compose exec forwards stdin even with -T. Keep it away from the restore input.
-        [[ $(redis CONFIG SET "$key" "$value" </dev/null) == OK ]] || failed=1
     done < "$diagnostic_dir/config-before.txt"
-    diagnostic_config > "$diagnostic_dir/config-after.txt" || failed=1
-    if ! cmp -s "$diagnostic_dir/config-before.txt" "$diagnostic_dir/config-after.txt"; then
-        echo "Redis CONFIG restoration failed. See $diagnostic_dir." >&2
-        failed=1
-    fi
-    if (( failed )); then return 1; fi
+    [[ -n "$latency" && -n "$slower" && -n "$max_len" ]] || return 1
+    for attempt in {1..15}; do
+        if [[ $(redis CONFIG SET latency-monitor-threshold "$latency" slowlog-log-slower-than "$slower" slowlog-max-len "$max_len" </dev/null) == OK ]] &&
+            diagnostic_config > "$diagnostic_dir/config-after.txt" &&
+            cmp -s "$diagnostic_dir/config-before.txt" "$diagnostic_dir/config-after.txt"; then
+            return 0
+        fi
+        sleep 1
+    done
+    echo "Redis CONFIG restoration failed. See $diagnostic_dir." >&2
+    return 1
 }
 
 diagnostic_restore() {
@@ -106,6 +139,8 @@ diagnostic_restore() {
         touch "$diagnostic_dir/stop-sampling"
         wait "$diagnostic_sampler" || failed=1
     fi
+    diagnostic_info after || failed=1
+    diagnostic_snapshot after || failed=1
     diagnostic_restore_config || failed=1
     if (( failed )); then exit 1; fi
     exit "$status"
@@ -113,34 +148,28 @@ diagnostic_restore() {
 
 diagnostic_recover() {
     local run_id=${REDIS_DIAGNOSTICS_RESTORE_RUN:-}
-    [[ "$run_id" =~ ^spike(-single-ip)?-laptop-[0-9]{8}T[0-9]{6}Z$ ]] || return 2
+    [[ "$run_id" =~ ^(spike(-single-ip)?|booking|webhook|chaos(-flush)?)-(smoke|laptop|full)-[0-9]{8}T[0-9]{6}Z$ ]] || return 2
     local diagnostic_dir="$results/$run_id-redis"
     [[ -s "$diagnostic_dir/config-before.txt" ]] || return 1
     diagnostic_restore_config
 }
 
 diagnostic_run() (
-    local redis_id status=0 diagnostic_sampler= diagnostic_dir="$results/$LOAD_RUN_ID-redis"
+    local redis_id diagnostic_sampler= diagnostic_dir="$results/$LOAD_RUN_ID-redis"
     diagnostic_no_dev || return 1
     redis_id=$("${compose[@]}" ps -q redis) || return 1
     [[ -n "$redis_id" ]] || return 1
-    mkdir -p "$diagnostic_dir" || return 1
+    mkdir "$diagnostic_dir" || return 1
     diagnostic_config > "$diagnostic_dir/config-before.txt" || return 1
     [[ $(wc -l < "$diagnostic_dir/config-before.txt") -eq 3 ]] || return 1
     trap diagnostic_restore EXIT
     trap 'exit 130' INT
     trap 'exit 143' TERM
-    [[ $(redis CONFIG SET latency-monitor-threshold 50 slowlog-log-slower-than 10000 slowlog-max-len 1024) == OK ]] || return 1
-    diagnostic_config > "$diagnostic_dir/config-during.txt" || return 1
+    diagnostic_enable during || return 1
     diagnostic_info before || return 1
     diagnostic_snapshot before || return 1
     diagnostic_sample "$redis_id" "$(date +%s)" &
     diagnostic_sampler=$!
-    K6_PROMETHEUS_RW_PUSH_INTERVAL=1s k6 "$@" || status=1
-    touch "$diagnostic_dir/stop-sampling"
-    wait "$diagnostic_sampler" || status=1
-    diagnostic_sampler=
-    diagnostic_info after || status=1
-    diagnostic_snapshot after || status=1
-    return "$status"
+    export K6_PROMETHEUS_RW_PUSH_INTERVAL=1s
+    "$@"
 )

@@ -276,7 +276,7 @@ tasks:
       SCENARIO: '{{.SCENARIO | default "spike"}}'
       PROFILE: '{{.PROFILE | default "smoke"}}'
       SINGLE_IP: '{{.SINGLE_IP | default "false"}}'
-      REDIS_DIAGNOSTICS: '{{.REDIS_DIAGNOSTICS | default "false"}}'
+      REDIS_DIAGNOSTICS: '{{.REDIS_DIAGNOSTICS | default "true"}}'
       REDIS_DIAGNOSTICS_RESTORE_RUN: '{{.REDIS_DIAGNOSTICS_RESTORE_RUN | default ""}}'
     cmds:
       - bash infra/k6/load.sh run
@@ -287,6 +287,7 @@ tasks:
       PROFILE: '{{.PROFILE | default "full"}}'
       SCENARIO: chaos
       CHAOS_MODE: '{{.MODE | default "restart"}}'
+      REDIS_DIAGNOSTICS: '{{.REDIS_DIAGNOSTICS | default "true"}}'
     cmds:
       - bash infra/k6/load.sh run
 
