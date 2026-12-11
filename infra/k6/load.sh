@@ -113,9 +113,56 @@ JS
 
 capture_observability() {
     local metrics='hikaricp_connections_active|hikaricp_connections_pending|hikaricp_connections_max|process_cpu_usage|system_cpu_usage|ticketbox_queue_admitted_total|ticketbox_ratelimit_failopen_total|k6_chaos_queue_outcomes_total|k6_chaos_hold_probes_total'
+    local lookback=15m
+    if [[ -n $(latest_evidence 'spike-*-errors.json') ]]; then
+        # Retain a nearby comparison run, including built-in k6 status labels from runs
+        # made before the Problem-code counter existed.
+        lookback=30m
+        metrics+='|k6_http_reqs_total|http_server_requests_seconds_count|ticketbox_problem_total'
+    fi
     docker info --format '{{.NCPU}} CPUs / {{.MemTotal}} bytes RAM' > "$results/docker-resources.txt"
     curl --fail --silent --show-error --max-time 10 --get http://127.0.0.1:9090/api/v1/query \
-        --data-urlencode "query={__name__=~\"$metrics\"}[15m]" > "$results/observability.json"
+        --data-urlencode "query={__name__=~\"$metrics\"}[$lookback]" > "$results/observability.json"
+}
+
+capture_spike_diagnostics() {
+    local start=$1 end=$2
+    local metrics='http_server_requests_seconds_count|ticketbox_problem_total|hikaricp_connections_(active|pending|timeout_total)|process_cpu_usage|system_cpu_usage|container_cpu_usage_seconds_total|lettuce_command_.+|ticketbox_ratelimit_failopen_total|ticketbox_queue_(admitted_total|waiting)'
+    local interval="$((end - start + 5))s"
+    local snapshot="$results/$LOAD_RUN_ID-prometheus"
+    local prometheus=http://127.0.0.1:9090/api/v1
+    curl --fail --silent --show-error --max-time 10 --get "$prometheus/query" \
+        --data-urlencode "query={__name__=~\"$metrics\",job!=\"ticketbox-backend\"}[$interval]" \
+        --data-urlencode "time=$end" > "$snapshot.json" || return 1
+    curl --fail --silent --show-error --max-time 10 --get "$prometheus/query_range" \
+        --data-urlencode 'query=histogram_quantile(0.95, sum by (le, uri) (rate(http_server_requests_seconds_bucket{job="ticketbox-loadtest"}[30s])))' \
+        --data-urlencode "start=$start" --data-urlencode "end=$end" --data-urlencode 'step=5' \
+        > "$snapshot-p95.json" || return 1
+    curl --fail --silent --show-error --max-time 10 --get "$prometheus/query" \
+        --data-urlencode "query={__name__=~\"k6_spike_.+\",run_id=\"$LOAD_RUN_ID\"}[$interval]" \
+        --data-urlencode "time=$end" > "$snapshot-k6.json" || return 1
+    printf '%s\n' "Prometheus spike window (Unix seconds): $start to $end"
+}
+
+save_spike_error_samples() {
+    node - "$results/$LOAD_RUN_ID" <<'JS'
+const fs = require('node:fs');
+const base = process.argv[2];
+const path = `${base}-error-samples.log`;
+const log = fs.readFileSync(path, 'utf8');
+const samples = Array.from(log.matchAll(/SPIKE_ERROR_SAMPLE ([^\s"]+)/g), ([, value]) =>
+  JSON.parse(decodeURIComponent(value)),
+).sort((a, b) => a.observedAt - b.observedAt);
+const counts = new Map();
+const firstErrors = samples.filter(({ status, code }) => {
+  const key = `${status}:${code}`;
+  const count = counts.get(key) || 0;
+  counts.set(key, count + 1);
+  return count < 20;
+});
+fs.writeFileSync(`${base}-errors.json`, JSON.stringify(firstErrors, null, 2) + '\n');
+fs.unlinkSync(path);
+JS
 }
 
 k6() {
@@ -226,6 +273,16 @@ run() {
     done
     if [[ "$scenario" == chaos ]]; then
         chaos || code=1
+    elif [[ "$scenario" == spike ]]; then
+        local start end
+        start=$(date +%s)
+        k6 run --console-output "/results/$LOAD_RUN_ID-error-samples.log" \
+            --out experimental-prometheus-rw "/scripts/$script.js" || code=1
+        end=$(date +%s)
+        save_spike_error_samples || echo 'Spike error samples unavailable' >&2
+        # Allow the backend's final counters to be scraped at 5 s resolution.
+        wait_until "$((end + 5))"
+        capture_spike_diagnostics "$start" "$((end + 5))" || echo 'Spike diagnostics snapshot unavailable' >&2
     else
         k6 run --out experimental-prometheus-rw "/scripts/$script.js" || code=1
     fi

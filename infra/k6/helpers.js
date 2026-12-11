@@ -27,6 +27,54 @@ const latency = Object.fromEntries(
 );
 const runId = __ENV.LOAD_RUN_ID || 'inspect';
 export const sleepMs = (ms) => new Promise((resolve) => setTimeout(resolve, Math.max(ms, 0)));
+let queueDiagnostics;
+
+// Only fixed server text is safe to persist. Unexpected fields and text can echo credentials.
+const safeProblemText = new Set([
+  'Unauthorized', 'Forbidden', 'Not Found', 'Conflict', 'Too Many Requests',
+  'Bad Request', 'Internal Server Error', 'Service Unavailable',
+  'A required service is temporarily unavailable.', 'Invalid request parameters.',
+  'Phòng chờ chưa mở.', 'Không tìm thấy lượt chờ.',
+]);
+
+export function enableQueueDiagnostics() {
+  const responses = new Counter('spike_http_responses');
+  const timeouts = new Counter('spike_client_timeouts');
+  const timeoutMs = new Trend('spike_client_timeout_ms', true);
+  const samples = new Map();
+
+  queueDiagnostics = (step, response, problem, startedAt) => {
+    const { status, error_code: errorCode } = response;
+    const observedAt = Date.now();
+    if (status === 0 && (errorCode === 1050 || errorCode === 1211)) {
+      const tags = { step, run_id: runId, kind: errorCode === 1050 ? 'request' : 'dial' };
+      timeouts.add(1, tags);
+      timeoutMs.add(observedAt - startedAt, tags);
+    }
+    if (status === 0) return;
+
+    const code = status >= 400 && typeof problem?.code === 'string'
+      && /^[a-z][a-z0-9_]{0,47}$/.test(problem.code) ? problem.code : 'none';
+    responses.add(1, { step, run_id: runId, status: String(status), problem_code: code });
+    if (status < 400) return;
+
+    const key = `${status}:${code}`;
+    const seen = samples.get(key) || 0;
+    if (seen >= 20) return;
+    samples.set(key, seen + 1);
+    const hasDetail = typeof problem?.detail === 'string' && problem.detail.trim().length > 0;
+    const body = problem ? JSON.stringify({
+      status,
+      ...(code !== 'none' && { code }),
+      ...(problem.title && { title: safeProblemText.has(problem.title) ? problem.title : '[redacted]' }),
+      ...(hasDetail && { detail: safeProblemText.has(problem.detail) ? problem.detail : '[redacted]' }),
+      ...(typeof problem.retryAfterSeconds === 'number' && { retryAfterSeconds: problem.retryAfterSeconds }),
+    }).slice(0, 500) : null;
+    console.log(`SPIKE_ERROR_SAMPLE ${encodeURIComponent(JSON.stringify({
+      observedAt, step, status, code, hasDetail, body,
+    }))}`);
+  };
+}
 
 export function json(response) {
   try {
@@ -60,17 +108,21 @@ function key(step, buyer) {
 }
 
 export async function join(buyer, step = 'join') {
+  const startedAt = queueDiagnostics ? Date.now() : 0;
   const response = await request('POST', `/api/v1/showtimes/${queued}/queue/join`, buyer, null, step, {
     ...key(step, buyer),
     'X-Turnstile-Token': 'dev-pass',
   });
   const entry = json(response);
+  queueDiagnostics?.('join', response, entry, startedAt);
   observe('join', response, response.status === 200 && Boolean(entry?.queueId));
   return response.status === 200 ? entry : null;
 }
 
 export async function status(buyer, queueId, outage = false) {
+  const startedAt = queueDiagnostics ? Date.now() : 0;
   const response = await request('GET', `/api/v1/queue/${queueId}`, buyer, null, 'status');
+  queueDiagnostics?.('status', response, response.status >= 400 ? json(response) : null, startedAt);
   observe('status', response, response.status === 200, !outage);
   return response;
 }
