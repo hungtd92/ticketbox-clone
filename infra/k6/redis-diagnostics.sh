@@ -1,0 +1,146 @@
+# Sourced by load.sh only for an explicitly requested laptop spike.
+diagnostic_config() {
+    redis CONFIG GET latency-monitor-threshold slowlog-log-slower-than slowlog-max-len |
+        paste - - | LC_ALL=C sort
+}
+
+diagnostic_no_dev() {
+    local processes connections
+    processes=$(ps -axo command=) || return 1
+    connections=$(db ticketbox -c "SELECT count(*) FROM pg_stat_activity WHERE datname = 'ticketbox' AND pid <> pg_backend_pid() AND backend_type = 'client backend'") || return 1
+    if grep -Eq '(^|/|[[:space:]])task[[:space:]]+dev([[:space:]]|$)|spring.profiles.active=dev([[:space:]]|$)' <<< "$processes" ||
+        [[ "$connections" != 0 ]]; then
+        echo 'Stop task dev and disconnect clients from ticketbox before Redis diagnostics.' >&2
+        return 1
+    fi
+}
+
+diagnostic_info() {
+    local phase=$1 section
+    for section in commandstats persistence stats cpu; do
+        redis INFO "$section" > "$diagnostic_dir/$phase-info-$section.txt" || return 1
+    done
+}
+
+diagnostic_snapshot() {
+    local phase=$1 event
+    # Keep only a classified first key and omit addresses, values, Lua and user identifiers.
+    "${compose[@]}" exec -T redis redis-cli -n 1 --json SLOWLOG GET 1024 |
+        node -e '
+        const fs = require("node:fs");
+        const rows = JSON.parse(fs.readFileSync(0, "utf8"));
+        const safeKeys = [
+          [/^queue:\{[^}]+\}:(config|waiting|tick|seq)$/, (_, type) => "queue:{[redacted]}:" + type],
+          [/^queue:lookup:/, () => "queue:lookup:[redacted]"],
+          [/^queue:\{[^}]+\}:(entry|user):/, (_, type) => "queue:{[redacted]}:" + type + ":[redacted]"],
+          [/^ratelimit:v2:(queue-join|queue-status):(ip|user):/, (_, rule, scope) => "ratelimit:v2:" + rule + ":" + scope + ":[redacted]"],
+          [/^inventory:/, () => "inventory:[redacted]"],
+          [/^ticketbox:io-lease:/, () => "ticketbox:io-lease:[redacted]"],
+          [/^queue:open$/, () => "queue:open"]
+        ];
+        const result = rows.map(([id, epoch, durationUs, args]) => {
+          const command = args[0].toUpperCase();
+          const script = /^(EVAL|EVALSHA)(_RO)?$/.test(command);
+          const first = script ? (Number(args[2]) > 0 ? args[3] : "") : args[1];
+          const match = first && safeKeys.find(([pattern]) => pattern.test(first));
+          return { id, epoch, durationUs, command,
+            ...(script && /^[a-f0-9]{40}$/.test(args[1]) ? { sha: args[1] } : {}),
+            firstKey: match ? match[1](...first.match(match[0])) : first ? "[redacted]" : null };
+        });
+        process.stdout.write(JSON.stringify(result, null, 2) + "\n");
+        ' > "$diagnostic_dir/$phase-slowlog.json" || return 1
+    "${compose[@]}" exec -T redis redis-cli -n 1 --json LATENCY LATEST         > "$diagnostic_dir/$phase-latency-latest.json" || return 1
+    node -e 'for (const [event] of JSON.parse(require("node:fs").readFileSync(process.argv[1]))) console.log(event)'         "$diagnostic_dir/$phase-latency-latest.json" > "$diagnostic_dir/$phase-latency-events.txt" || return 1
+    while IFS= read -r event; do
+        [[ "$event" =~ ^[a-z0-9-]+$ ]] || continue
+        "${compose[@]}" exec -T redis redis-cli -n 1 --json LATENCY HISTORY "$event" </dev/null             > "$diagnostic_dir/$phase-latency-$event.json" || return 1
+    done < "$diagnostic_dir/$phase-latency-events.txt"
+    redis LATENCY DOCTOR > "$diagnostic_dir/$phase-latency-doctor.txt"
+}
+
+diagnostic_sample() {
+    local redis_id=$1 start=$2 now next=$2 tick=0
+    while [[ ! -e "$diagnostic_dir/stop-sampling" ]]; do
+        now=$(date +%s)
+        printf '%s\t' "$now" >> "$diagnostic_dir/redis-cpu.tsv"
+        docker stats --no-stream --format '{{.CPUPerc}}' "$redis_id" >> "$diagnostic_dir/redis-cpu.tsv" || return 1
+        if (( tick % 8 == 0 )); then
+            date +%s > "$diagnostic_dir/during-$now-epoch.txt"
+            redis INFO persistence > "$diagnostic_dir/during-$now-info-persistence.txt" || return 1
+            diagnostic_snapshot "during-$now" || return 1
+        fi
+        tick=$((tick + 1))
+        next=$((start + tick * 2))
+        # Skip elapsed ticks if Docker or Redis took longer than the sampling interval.
+        while (( next <= $(date +%s) )); do
+            tick=$((tick + 1))
+            next=$((start + tick * 2))
+        done
+        wait_until "$next"
+    done
+}
+
+diagnostic_restore_config() {
+    local key value failed=0
+    while IFS=$'\t' read -r key value; do
+        case "$key" in
+            latency-monitor-threshold|slowlog-log-slower-than|slowlog-max-len) ;;
+            *) return 1 ;;
+        esac
+        [[ "$value" =~ ^-?[0-9]+$ ]] || return 1
+        # Compose exec forwards stdin even with -T. Keep it away from the restore input.
+        [[ $(redis CONFIG SET "$key" "$value" </dev/null) == OK ]] || failed=1
+    done < "$diagnostic_dir/config-before.txt"
+    diagnostic_config > "$diagnostic_dir/config-after.txt" || failed=1
+    if ! cmp -s "$diagnostic_dir/config-before.txt" "$diagnostic_dir/config-after.txt"; then
+        echo "Redis CONFIG restoration failed. See $diagnostic_dir." >&2
+        failed=1
+    fi
+    if (( failed )); then return 1; fi
+}
+
+diagnostic_restore() {
+    local status=$? failed=0
+    trap - EXIT INT TERM
+    if [[ -n "${diagnostic_sampler:-}" ]]; then
+        touch "$diagnostic_dir/stop-sampling"
+        wait "$diagnostic_sampler" || failed=1
+    fi
+    diagnostic_restore_config || failed=1
+    if (( failed )); then exit 1; fi
+    exit "$status"
+}
+
+diagnostic_recover() {
+    local run_id=${REDIS_DIAGNOSTICS_RESTORE_RUN:-}
+    [[ "$run_id" =~ ^spike(-single-ip)?-laptop-[0-9]{8}T[0-9]{6}Z$ ]] || return 2
+    local diagnostic_dir="$results/$run_id-redis"
+    [[ -s "$diagnostic_dir/config-before.txt" ]] || return 1
+    diagnostic_restore_config
+}
+
+diagnostic_run() (
+    local redis_id status=0 diagnostic_sampler= diagnostic_dir="$results/$LOAD_RUN_ID-redis"
+    diagnostic_no_dev || return 1
+    redis_id=$("${compose[@]}" ps -q redis) || return 1
+    [[ -n "$redis_id" ]] || return 1
+    mkdir -p "$diagnostic_dir" || return 1
+    diagnostic_config > "$diagnostic_dir/config-before.txt" || return 1
+    [[ $(wc -l < "$diagnostic_dir/config-before.txt") -eq 3 ]] || return 1
+    trap diagnostic_restore EXIT
+    trap 'exit 130' INT
+    trap 'exit 143' TERM
+    [[ $(redis CONFIG SET latency-monitor-threshold 50 slowlog-log-slower-than 10000 slowlog-max-len 1024) == OK ]] || return 1
+    diagnostic_config > "$diagnostic_dir/config-during.txt" || return 1
+    diagnostic_info before || return 1
+    diagnostic_snapshot before || return 1
+    diagnostic_sample "$redis_id" "$(date +%s)" &
+    diagnostic_sampler=$!
+    K6_PROMETHEUS_RW_PUSH_INTERVAL=1s k6 "$@" || status=1
+    touch "$diagnostic_dir/stop-sampling"
+    wait "$diagnostic_sampler" || status=1
+    diagnostic_sampler=
+    diagnostic_info after || status=1
+    diagnostic_snapshot after || status=1
+    return "$status"
+)

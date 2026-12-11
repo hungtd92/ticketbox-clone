@@ -276,6 +276,8 @@ tasks:
       SCENARIO: '{{.SCENARIO | default "spike"}}'
       PROFILE: '{{.PROFILE | default "smoke"}}'
       SINGLE_IP: '{{.SINGLE_IP | default "false"}}'
+      REDIS_DIAGNOSTICS: '{{.REDIS_DIAGNOSTICS | default "false"}}'
+      REDIS_DIAGNOSTICS_RESTORE_RUN: '{{.REDIS_DIAGNOSTICS_RESTORE_RUN | default ""}}'
     cmds:
       - bash infra/k6/load.sh run
 

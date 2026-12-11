@@ -198,7 +198,11 @@ JS
 }
 
 k6() {
-    GRAFANA_ADMIN_PASSWORD="${GRAFANA_ADMIN_PASSWORD:-unused-for-k6}" "${obs[@]}" run --rm --no-deps         --user "$(id -u):$(id -g)" -e PROFILE -e MOCK_PAYMENT_SECRET -e LOAD_RUN_ID         -e LOAD_SUMMARY -e CHAOS_START_EPOCH -e CHAOS_MODE -e SINGLE_IP k6 "$@"
+    local extra_env=()
+    if [[ -n "${K6_PROMETHEUS_RW_PUSH_INTERVAL:-}" ]]; then
+        extra_env=(-e K6_PROMETHEUS_RW_PUSH_INTERVAL)
+    fi
+    GRAFANA_ADMIN_PASSWORD="${GRAFANA_ADMIN_PASSWORD:-unused-for-k6}" "${obs[@]}" run --rm --no-deps         --user "$(id -u):$(id -g)" -e PROFILE -e MOCK_PAYMENT_SECRET -e LOAD_RUN_ID         -e LOAD_SUMMARY -e CHAOS_START_EPOCH -e CHAOS_MODE -e SINGLE_IP ${extra_env[@]+"${extra_env[@]}"} k6 "$@"
 }
 
 wait_until() {
@@ -278,6 +282,11 @@ chaos() {
 }
 
 run() {
+    if [[ -n "${REDIS_DIAGNOSTICS_RESTORE_RUN:-}" ]]; then
+        source infra/k6/redis-diagnostics.sh
+        diagnostic_recover
+        return
+    fi
     local script code=0 other
     case "$scenario" in
         spike|booking) script=$scenario ;;
@@ -292,6 +301,10 @@ run() {
             ;;
         *) echo 'SCENARIO must be spike, booking, webhook or chaos' >&2; return 2 ;;
     esac
+    if [[ "${REDIS_DIAGNOSTICS:-false}" == true && "$scenario:$profile" != spike:laptop ]]; then
+        echo "Redis diagnostics require SCENARIO=spike PROFILE=laptop" >&2
+        return 2
+    fi
     check_capacity
     export_keys
     export PROFILE="$profile"
@@ -309,7 +322,12 @@ run() {
     elif [[ "$scenario" == spike ]]; then
         local start end
         start=$(date +%s)
-        k6 run --console-output "/results/$LOAD_RUN_ID-error-samples.log" \
+        local runner=k6
+        if [[ "${REDIS_DIAGNOSTICS:-false}" == true ]]; then
+            source infra/k6/redis-diagnostics.sh
+            runner=diagnostic_run
+        fi
+        "$runner" run --console-output "/results/$LOAD_RUN_ID-error-samples.log" \
             --out experimental-prometheus-rw "/scripts/$script.js" || code=1
         end=$(date +%s)
         save_spike_error_samples || echo 'Spike error samples unavailable' >&2
