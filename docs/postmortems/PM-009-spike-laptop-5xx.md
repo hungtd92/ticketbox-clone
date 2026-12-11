@@ -1,6 +1,6 @@
 # PM-009 · Phản hồi 5xx trong baseline spike laptop
 
-- **Ngày phát hiện:** 2026-12-11 · **Milestone:** M4.4 · **Mức độ:** Trung bình · **Trạng thái:** Đang sửa
+- **Ngày phát hiện:** 2026-12-11 · **Milestone:** M4.4 · **Mức độ:** Trung bình · **Trạng thái:** Đã sửa
 - **Phát hiện bằng:** `task load SCENARIO=spike PROFILE=laptop`
 
 ## Tóm tắt
@@ -39,7 +39,7 @@ Lượt chẩn đoán chạy 12:05:09–12:11:08 (UTC+7), SHA nền `ff6842ae155
 
 Lượt kiểm chứng `spike-laptop-20261211T051547Z` chạy 12:15:49–12:21:58 (UTC+7) với đồng hồ k6 đo từ lúc phát request đến lúc nhận lỗi. Có 91.908 timeout (1.437 join và 90.471 status), p50/p95/p99 lần lượt 8.001/8.095/8.998 ms. k6 nhận 87 HTTP 503, tất cả ở status và mang code `service_unavailable`. File lỗi giữ 20 mẫu đầu, tất cả có detail. Backend ghi 21 HTTP 503 join và 10.593 HTTP 503 status, khớp tổng 10.614 `service_unavailable`. Không có HTTP 500. AC10 tiếp tục FAIL với p95 join 8.000,82 ms và lỗi join 30,61%. Lỡ 195.910 mốc poll, 0 dropped iterations. `load:verify` PASS, user dev 93 → 93.
 
-### Thứ tự truy cập trong request
+### Thứ tự truy cập trong request trước bản sửa
 
 Hai endpoint đi qua cùng chuỗi bảo vệ trước controller:
 
@@ -61,7 +61,13 @@ Cả hai đường request có **0 truy vấn PostgreSQL**. Join đọc cấu h�
 
 ## Cách sửa
 
-Chưa sửa logic. Với tranh chấp CAS, đo lần thử lại theo rule rồi kiểm chứng cập nhật bucket nguyên tử trong một lệnh Redis, giữ quota và chính sách fail-open hiện tại. Để kiểm tra sai lệch IP và CPU, tách máy phát tải khỏi backend và so sánh cùng profile với nhiều IP nguồn. Với hàng lệnh Redis, đo loại timeout/kết nối ở nơi ném lỗi và kiểm chứng giới hạn số lần thử hoặc giảm lệnh trước khi cân nhắc thay timeout. Các phép đối chứng này chưa được chạy.
+Thay Bucket4j-Redis bằng token bucket Lua dùng thời gian của Redis. Một lần thực thi kiểm tra chung các bucket IP và user, chỉ ghi khi tất cả còn quota. Giữ phản hồi 429, metric theo rule và fail-open khi Redis lỗi. Hạn mức IP cho queue join là 300/phút để tính đến CGNAT. Hạn mức user giữ 5/phút. [ADR-011](../adr/ADR-011-atomic-redis-rate-limit.md)
+
+## Kết quả đo lại
+
+Cả hai lượt spike laptop sau sửa đều PASS AC10 và `load:verify`. Mỗi lượt chạy 499.950 request, 0 lỗi join, 0 phản hồi 503, 0 timeout k6 và 0 mốc poll bị lỡ. Với nhiều IP, p95 join/status là 7,18/21,28 ms và Prometheus ghi 3 EVAL. Với một IP, p95 join/status là 6,23/8,25 ms và ghi 0 EVAL. Cả hai ghi khoảng 4.124 lệnh hoàn thành mỗi giây và 2,002 EVALSHA/request trên toàn backend, gồm cả limiter và Lua của phòng chờ. Đối chứng trước sửa ghi 79,28 EVAL/request. CPU hệ thống vẫn có mẫu 100% ở cả hai lượt. [Bảng đối chứng và hiện vật](../loadtest/baseline.md#đối-chứng-pm-009-sau-adr-011)
+
+`task test:integration` PASS 99/99, gồm 10 test E12. Với Redis thật, 200 virtual thread tranh bucket IP có burst 3 cho đúng 3 lượt qua. Spy xác nhận một lần chạy script chứa cả bucket IP và user cho một request join. Các test khác xác nhận giữ nguyên quota IP khi bucket user hết, `Retry-After`, TTL và fail-open.
 
 ## Phòng ngừa
 
@@ -70,6 +76,8 @@ Spike ghi counter theo bước, HTTP status và Problem code, tách timeout phí
 ## Bài học
 
 Bộ đếm 5xx tổng hợp phát hiện lỗi dưới tải. Điều kiện dừng dựa trên HTTP 500 thiếu mô tả cần thêm mã HTTP và nội dung phản hồi.
+
+Một khoá Redis có thể trở thành điểm nghẽn do vòng lặp CAS, ngay cả khi mức quota đủ lớn cho mọi request. Khi đánh giá thay đổi limiter, đối chiếu số lệnh Redis trên mỗi request và dùng cả phép đo nhiều IP lẫn một IP dùng chung.
 
 ## Liên kết
 

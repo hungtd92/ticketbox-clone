@@ -63,8 +63,7 @@ class SecurityConfig {
         // Cookie-authenticated writes require a custom header, which cross-origin forms cannot
         // send.
         return http.csrf(AbstractHttpConfigurer::disable)
-                .addFilterBefore(
-                        protection.beforeAuthentication(), BearerTokenAuthenticationFilter.class)
+                .addFilterAfter(protection.rateLimit(), BearerTokenAuthenticationFilter.class)
                 .addFilterAfter(protection.afterAuthorization(), AuthorizationFilter.class)
                 .sessionManagement(s -> s.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 .authorizeHttpRequests(
@@ -98,7 +97,13 @@ class SecurityConfig {
                 .exceptionHandling(errors -> errors.authenticationEntryPoint(unauthorized))
                 .oauth2ResourceServer(
                         resource ->
-                                resource.authenticationEntryPoint(unauthorized)
+                                resource.authenticationEntryPoint(
+                                                (request, response, exception) -> {
+                                                    if (protection.allow(request, response)) {
+                                                        unauthorized.commence(
+                                                                request, response, exception);
+                                                    }
+                                                })
                                         .jwt(
                                                 jwt ->
                                                         jwt.decoder(issuer::decode)

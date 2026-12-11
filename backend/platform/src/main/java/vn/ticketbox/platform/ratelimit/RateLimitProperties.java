@@ -1,6 +1,5 @@
 package vn.ticketbox.platform.ratelimit;
 
-import io.github.bucket4j.BucketConfiguration;
 import java.time.Duration;
 import java.util.List;
 import org.springframework.boot.context.properties.ConfigurationProperties;
@@ -18,15 +17,11 @@ record RateLimitProperties(
         int ordersUser,
         int defaultIp) {
 
-    record Rule(String name, BucketConfiguration configuration) {
-        Rule(String name, int capacity, Duration period) {
-            this(
-                    name,
-                    BucketConfiguration.builder()
-                            .addLimit(
-                                    limit ->
-                                            limit.capacity(capacity).refillGreedy(capacity, period))
-                            .build());
+    record Rule(String name, int capacity, Duration period) {
+        Rule {
+            if (capacity <= 0 || period.toMillis() <= 0) {
+                throw new IllegalArgumentException("Invalid rate limit for " + name);
+            }
         }
     }
 }

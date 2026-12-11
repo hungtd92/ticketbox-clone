@@ -21,6 +21,8 @@ ticketbox:
   turnstile:
     mode: fake
   ratelimit:
+    # Docker Desktop forwards through loopback. Linux sees the fixed k6 bridge address.
+    trusted-proxies: ${LOADTEST_TRUSTED_PROXIES:127.0.0.1,::1,172.30.244.10}
     otp-request-ip: 1000000
     otp-verify-ip: 1000000
     queue-join-ip: 1000000

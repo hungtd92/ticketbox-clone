@@ -6,7 +6,8 @@ Dùng cùng cấu hình và cách tính dưới đây khi so sánh với Phase 6
 
 Spike laptop FAIL AC10. P95 join 8.000,71 ms, lỗi join 33,09% và lỡ 192.270 mốc poll.
 `task load:verify` PASS, gồm AC7 với 0 dòng oversell. Database dev có 93 user trước và sau lượt đo.
-Tạm dừng sau spike laptop vì k6 ghi 635 phản hồi 5xx và bằng chứng đã lưu chưa xác định được mã HTTP hoặc nội dung phản hồi.
+Đối chiếu Prometheus xác định cả 635 phản hồi 5xx trước bản sửa đều là 503 ở bước poll. Các lượt chẩn đoán xác nhận code `service_unavailable`. [PM-009](../postmortems/PM-009-spike-laptop-5xx.md)
+Sau ADR-011, cả hai lượt spike laptop PASS AC10. P95 join nhiều IP và một IP lần lượt 7,18 ms và 6,23 ms. Cả hai có 0 lỗi join, 0 phản hồi 503 và 0 timeout.
 Full chưa chạy. AC7, AC10, AC11, AC12 và các bất biến của full chưa có kết luận.
 
 ## Máy và cấu hình
@@ -19,6 +20,7 @@ Full chưa chạy. AC7, AC10, AC11, AC12 và các bất biến của full chưa 
 | Git SHA lúc chạy laptop | `31b2ba42d93d1226020c748d2c476f5c3bdc09a9`. Trước đo, working tree chỉ có tài liệu baseline chưa được theo dõi. |
 | Thời gian đo laptop | Spike ngày 2026-12-11, 11:51:04–11:57:14 (UTC+7), k6 chạy 370,99 giây. |
 | Docker Desktop lúc đo laptop | 4.36.0. VM có 12 vCPU, RAM cấu hình 10 GiB. Docker Engine báo 10.419.486.720 byte, tương đương 9,70 GiB. |
+| Git SHA nền lúc đo sau ADR-011 | `1521f37fcac65db50d5589a3a47e682c2dd098dd`, working tree có thay đổi limiter Lua, k6 và tài liệu M4.4. |
 | SHA và thời gian đo full | Chưa chạy |
 | Số user `ticketbox.app.users` | 93 trước khi chuẩn bị và 93 sau spike laptop. |
 | DB và Redis | `ticketbox_load`, Redis DB 1 |
@@ -56,8 +58,21 @@ Các summary JSON, kết quả SQL và snapshot Prometheus nằm trong `test-res
 | Profile | VU tối đa / RPS | p50 / p95 / p99 join và status | Lỗi join / status / 5xx | Cấp lượt thực tế / cấu hình | AC10 / load:verify |
 | --- | --- | --- | --- | --- | --- |
 | smoke | 9 / 12,61 | Join 15,60 / 23,80 / 82,67. Status 13,91 / 31,09 / 101,29 | Join 0/50, status 0/200, 5xx 0 | 50 lượt. Đỉnh đo theo cửa sổ scrape 5 giây là 4,8 lượt/s, cấu hình 200 lượt/s, smoke không tạo đủ backlog | AC10 PASS / SQL PASS |
-| laptop | 99 VU đỉnh, 100 VU cấu hình / 387,83 RPS | Join 6,16 / 8.000,71 / 8.001,63. Status 4,37 / 8.000,99 / 8.002,43 | Join 1.638/4.950 (33,09%). Status 112.532/138.930 (81,00%). 635 phản hồi 5xx. `dropped_iterations` 0, lỡ 192.270 mốc poll. | 3.183 lượt theo backend, k6 quan sát 3.125. Đỉnh khoảng 88,87 lượt/s trên cửa sổ 15 giây, cấu hình 200 lượt/s. | AC10 FAIL cả độ trễ và tỉ lệ lỗi / `load:verify` PASS, AC7–AC9 đều 0 vi phạm |
+| laptop trước ADR-011 | 99 VU đỉnh, 100 VU cấu hình / 387,83 RPS | Join 6,16 / 8.000,71 / 8.001,63. Status 4,37 / 8.000,99 / 8.002,43 | Join 1.638/4.950 (33,09%). Status 112.532/138.930 (81,00%). 635 phản hồi 503. `dropped_iterations` 0, lỡ 192.270 mốc poll. | 3.183 lượt theo backend, k6 quan sát 3.125. Đỉnh khoảng 88,87 lượt/s trên cửa sổ 15 giây, cấu hình 200 lượt/s. | AC10 FAIL cả độ trễ và tỉ lệ lỗi / `load:verify` PASS, AC7–AC9 đều 0 vi phạm |
 | full | Chờ đo | Chờ đo | Chờ đo | Chờ đo | Chờ full |
+
+### Đối chứng PM-009 sau ADR-011
+
+Hai lần chạy dùng profile laptop và fixture mới cho từng lần. Mặc định k6 gộp 10 buyer vào một IP giả lập. `SINGLE_IP=true` đưa toàn bộ buyer vào một IP. Các hạn mức riêng của profile loadtest giữ nguyên giữa hai lần. Giá trị `EVAL` và `EVALSHA` tính từ các lệnh hoàn thành mà Lettuce quan sát trên toàn backend, gồm cả lệnh ngoài rate limiter. Các lệnh gọi bên trong Lua nằm ngoài số liệu này.
+
+| Lượt đo, giờ UTC+7 ngày 2026-12-11 | Request / RPS | Join p50/p95/p99 (ms), lỗi | Status p50/p95/p99 (ms) | 503 / timeout k6 / lỡ poll / dropped | Redis lệnh/s · EVAL/request · EVALSHA/request | CPU backend đỉnh · CPU máy đỉnh | AC10 / verify |
+| --- | ---: | --- | --- | --- | --- | --- | --- |
+| Gốc, một IP, 11:51:04–11:57:14 | 143.880 / 387,83 | 6,16 / 8.000,71 / 8.001,63 · 33,09% | 4,37 / 8.000,99 / 8.002,43 | 635 / 93.819 / 192.270 / 0 | Chưa thu Lettuce | 68,93% · 100% | FAIL / PASS |
+| Chẩn đoán trước sửa, một IP, 12:05:09–12:11:08 | 134.164 / 374,76 | 4,17 / 8.000,60 / 8.001,52 · 35,27% | 0 / 8.000,17 / 8.001,49 | 10 / 90.431 / 191.186 / 0 | Khoảng 59.000 · 79,28 · 0,23 | 72,45% · 100% | FAIL / PASS |
+| Sau sửa, nhiều IP, 12:39:12–12:45:15 | 499.950 / 1.400,41 | 2,17 / 7,18 / 24,61 · 0% | 4,79 / 21,28 / 79,87 | 0 / 0 / 0 / 0 | 4.124,24 · 0,000006 · 2,002 | 93,92% · 100% | PASS / PASS |
+| Sau sửa, một IP, 12:46:47–12:52:50 | 499.950 / 1.400,41 | 2,33 / 6,23 / 29,95 · 0% | 3,95 / 8,25 / 24,81 | 0 / 0 / 0 / 0 | 4.124,23 · 0 · 2,002 | 85,36% · 100% | PASS / PASS |
+
+Thời điểm kết thúc bao gồm 5 giây để Prometheus scrape counter cuối. Số bucket IP poll giả lập còn TTL cuối lượt là 449 với nhiều IP và 1 với một IP. Cả hai đạt đỉnh 99 VU, quan sát đủ 4.950 lượt admit, đạt đỉnh khoảng 88,87 lượt/s trong cửa sổ 15 giây so với cấu hình 200 lượt/s và ghi 0 lỗi status. Hikari pending, Hikari timeout và Redis rate-limit fail-open đều bằng 0. User dev trước và sau mỗi lượt là 93. Hai bộ hiện vật trong `test-results/load/` có tiền tố `spike-laptop-20261211T053909Z` và `spike-single-ip-laptop-20261211T054645Z`.
 
 ## Booking
 
@@ -102,6 +117,8 @@ Dùng dashboard M4.3 với suất `019b76da-a800-7000-8100-00000000000a` và khu
 Khi đọc RPS của storm, dùng số request tuyệt đối và thời lượng cạnh nhau vì đợt gửi webhook smoke chỉ kéo dài một phần giây. k6, backend, VM Docker và observability chia tài nguyên cùng máy. Khi có baseline laptop hoặc full, ghi điểm bão hòa từ thời điểm bắt đầu lỡ mốc poll hoặc tăng hàng chờ Hikari.
 
 Ở spike laptop, mẫu CPU hệ thống chạm 100% lúc 11:51:35. CPU tiến trình backend đạt đỉnh 68,93% và bộ đếm Redis rate-limit fail-open đã tăng 7.355 ở mẫu 11:52:05, rồi tăng lên 59.635 ở cuối cửa sổ. Hikari active đạt tối đa 1/20, pending luôn bằng 0 ở độ phân giải 5 giây. Log k6 ghi timeout join và poll. Các quan sát chưa xác định thành phần gây bão hòa trên máy dùng chung. Snapshot hiện hành thiếu chuỗi độ dài hàng đợi, độ trễ API phía server và mã HTTP từng phản hồi. Độ trễ trong bảng lấy từ summary k6. Chưa có phép đo full để so sánh.
+
+Sau ADR-011, hai snapshot có 26/73 và 23/73 mẫu CPU hệ thống đạt 100%. Hàng đợi đỉnh lần lượt 107 và 103. Mỗi lượt xử lý khoảng 1.400 RPS mà vẫn đạt AC10. CPU dùng chung tiếp tục giới hạn cách diễn giải kết quả laptop, nhất là khi so với full chưa đo.
 
 Bằng chứng spike laptop nằm trong `test-results/load/` với tiền tố `spike-laptop-20261211T045100Z`, gồm summary JSON, kiểm tra SQL, kết quả verify sau lượt đo và snapshot Prometheus.
 

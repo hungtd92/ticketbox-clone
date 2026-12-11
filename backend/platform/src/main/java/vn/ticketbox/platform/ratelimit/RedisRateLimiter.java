@@ -1,55 +1,65 @@
 package vn.ticketbox.platform.ratelimit;
 
-import io.github.bucket4j.distributed.ExpirationAfterWriteStrategy;
-import io.github.bucket4j.redis.lettuce.cas.LettuceBasedProxyManager;
 import io.lettuce.core.RedisException;
-import io.lettuce.core.api.async.RedisAsyncCommands;
 import io.micrometer.core.instrument.Counter;
-import java.nio.charset.StandardCharsets;
-import java.time.Duration;
-import java.util.concurrent.TimeUnit;
+import java.util.ArrayList;
+import java.util.List;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.core.io.ClassPathResource;
 import org.springframework.dao.DataAccessException;
-import org.springframework.data.redis.connection.RedisConnectionFactory;
+import org.springframework.data.redis.core.StringRedisTemplate;
+import org.springframework.data.redis.core.script.RedisScript;
+import vn.ticketbox.platform.ratelimit.RateLimitProperties.Rule;
 
 final class RedisRateLimiter {
     private static final Logger LOG = LoggerFactory.getLogger(RedisRateLimiter.class);
-    private final RedisConnectionFactory redis;
-    private final Counter failOpen;
+    private static final RedisScript<List> LIMIT =
+            RedisScript.of(new ClassPathResource("redis/ratelimit.lua"), List.class);
 
+    private final StringRedisTemplate redis;
+    private final Counter failOpen;
     private final Counter ticketboxFailOpen;
 
-    RedisRateLimiter(RedisConnectionFactory redis, Counter failOpen, Counter ticketboxFailOpen) {
+    RedisRateLimiter(StringRedisTemplate redis, Counter failOpen, Counter ticketboxFailOpen) {
         this.redis = redis;
         this.failOpen = failOpen;
         this.ticketboxFailOpen = ticketboxFailOpen;
     }
 
-    @SuppressWarnings("unchecked")
-    long retryAfter(RateLimitProperties.Rule rule, String identity) {
-        String key = "ratelimit:v1:" + rule.name() + ":" + identity;
-        try (var connection = redis.getConnection()) {
-            var commands = (RedisAsyncCommands<byte[], byte[]>) connection.getNativeConnection();
-            var manager =
-                    LettuceBasedProxyManager.builderFor(commands)
-                            .withExpirationStrategy(
-                                    ExpirationAfterWriteStrategy
-                                            .basedOnTimeForRefillingBucketUpToMax(
-                                                    Duration.ofSeconds(10)))
-                            .build();
-            var bucket =
-                    manager.builder()
-                            .build(key.getBytes(StandardCharsets.UTF_8), rule.configuration());
-            var probe = bucket.tryConsumeAndReturnRemaining(1);
-            return probe.isConsumed()
-                    ? 0
-                    : 1 + TimeUnit.NANOSECONDS.toSeconds(probe.getNanosToWaitForRefill() - 1);
+    Rejection consume(List<Bucket> buckets) {
+        var keys = new ArrayList<String>(buckets.size());
+        var args = new ArrayList<String>(4 * buckets.size());
+        for (Bucket bucket : buckets) {
+            Rule rule = bucket.rule();
+            keys.add("ratelimit:v2:" + rule.name() + ":" + bucket.identity());
+            args.add(Integer.toString(rule.capacity()));
+            args.add(Long.toString(rule.period().toMillis()));
+            args.add(Integer.toString(rule.capacity()));
+            args.add("1");
+        }
+        try {
+            var decision = redis.execute(LIMIT, keys, args.toArray());
+            if (decision == null) {
+                recordFailure();
+                return null;
+            }
+            if (((Number) decision.get(0)).intValue() == 1) return null;
+            int index = ((Number) decision.get(2)).intValue() - 1;
+            return new Rejection(buckets.get(index).rule(), ((Number) decision.get(1)).longValue());
         } catch (DataAccessException | RedisException exception) {
-            failOpen.increment();
-            ticketboxFailOpen.increment();
-            LOG.warn("Redis rate limiter unavailable");
-            return 0;
+            recordFailure();
+            return null;
         }
     }
+
+    private void recordFailure() {
+        failOpen.increment();
+        ticketboxFailOpen.increment();
+        LOG.warn("Redis rate limiter unavailable");
+    }
+
+    record Bucket(Rule rule, String identity) {}
+
+    record Rejection(Rule rule, long retryAfterSeconds) {}
 }

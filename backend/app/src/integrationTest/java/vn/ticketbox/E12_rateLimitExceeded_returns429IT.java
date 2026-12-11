@@ -9,16 +9,26 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import com.fasterxml.jackson.databind.ObjectMapper;
 import io.micrometer.core.instrument.MeterRegistry;
 import java.time.Instant;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.UUID;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+import java.util.concurrent.TimeUnit;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.core.io.ClassPathResource;
+import org.springframework.data.redis.core.StringRedisTemplate;
+import org.springframework.data.redis.core.script.RedisScript;
 import org.springframework.http.MediaType;
 import org.springframework.mail.javamail.JavaMailSender;
 import org.springframework.mock.web.MockHttpServletRequest;
 import org.springframework.mock.web.MockHttpServletResponse;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
+import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
@@ -30,6 +40,7 @@ import vn.ticketbox.platform.security.JwtIssuer;
 @SpringBootTest(
         properties = {
             "ticketbox.ratelimit.otp-request-ip=2",
+            "ticketbox.ratelimit.queue-join-ip=3",
             "ticketbox.ratelimit.queue-join-user=1",
             "ticketbox.ratelimit.default-ip=1",
             "MOCK_PAYMENT_SECRET=test-payment-secret"
@@ -44,6 +55,107 @@ class E12_rateLimitExceeded_returns429IT extends QueueIntegrationFixture {
     @Autowired MeterRegistry metrics;
     @Autowired ObjectMapper json;
     @MockitoBean JavaMailSender mail;
+    @MockitoSpyBean StringRedisTemplate scripts;
+
+    @Test
+    void E12_oneIpBucketAllowsExactlyItsBurstAcross200VirtualThreads() throws Exception {
+        var start = new CountDownLatch(1);
+        var filter = protection.rateLimit();
+        try (var executor = Executors.newVirtualThreadPerTaskExecutor()) {
+            var responses = new ArrayList<Future<Integer>>();
+            for (int i = 0; i < 200; i++) {
+                responses.add(
+                        executor.submit(
+                                () -> {
+                                    start.await();
+                                    var request =
+                                            new MockHttpServletRequest(
+                                                    "POST",
+                                                    "/api/v1/showtimes/"
+                                                            + showtime
+                                                            + "/queue/join");
+                                    request.setRemoteAddr("203.0.113.70");
+                                    var reply = new MockHttpServletResponse();
+                                    filter.doFilter(
+                                            request,
+                                            reply,
+                                            (ignored, response) -> reply.setStatus(204));
+                                    return reply.getStatus();
+                                }));
+            }
+            start.countDown();
+            var statuses = new ArrayList<Integer>();
+            for (var response : responses) statuses.add(response.get(10, TimeUnit.SECONDS));
+            assertThat(statuses).filteredOn(status -> status == 204).hasSize(3);
+            assertThat(statuses).filteredOn(status -> status == 429).hasSize(197);
+        }
+    }
+
+    @Test
+    void E12_rejectedUserDoesNotDebitIpAndJoinChecksBothBucketsInOneScript() throws Exception {
+        configure(Instant.now().minusSeconds(60));
+        UUID user = UUID.randomUUID();
+        join(user, "203.0.113.71", "dev-pass").andExpect(MockMvcResultMatchers.status().isOk());
+        for (int i = 0; i < 3; i++) limited(join(user, "203.0.113.72", "dev-pass"));
+        org.mockito.Mockito.clearInvocations(scripts);
+        UUID next = UUID.randomUUID();
+        join(next, "203.0.113.72", "dev-pass").andExpect(MockMvcResultMatchers.status().isOk());
+        String ipKey = "ratelimit:v2:queue-join:ip:203.0.113.72";
+        String userKey = "ratelimit:v2:queue-join:user:" + next;
+        var limiterCalls =
+                org.mockito.Mockito.mockingDetails(scripts).getInvocations().stream()
+                        .filter(
+                                call ->
+                                        call.getMethod().getName().equals("execute")
+                                                && call.getArgument(0) instanceof RedisScript<?>)
+                        .map(call -> (List<?>) call.getArgument(1))
+                        .filter(keys -> keys.contains(ipKey) || keys.contains(userKey))
+                        .toList();
+        assertThat(limiterCalls)
+                .singleElement()
+                .satisfies(keys -> assertThat(keys).isEqualTo(List.of(ipKey, userKey)));
+        for (int i = 0; i < 2; i++) {
+            join(UUID.randomUUID(), "203.0.113.72", "dev-pass")
+                    .andExpect(MockMvcResultMatchers.status().isOk());
+        }
+        limited(join(UUID.randomUUID(), "203.0.113.72", "dev-pass"));
+    }
+
+    @Test
+    void E12_returnsRoundedRetryAfterAndSetsFullRefillTtl() throws Exception {
+        var filter = protection.rateLimit();
+        var first = new MockHttpServletResponse();
+        var second = new MockHttpServletResponse();
+        filter.doFilter(
+                defaultRequest("203.0.113.73"), first, (request, response) -> first.setStatus(204));
+        filter.doFilter(
+                defaultRequest("203.0.113.73"),
+                second,
+                (request, response) -> second.setStatus(204));
+        assertThat(first.getStatus()).isEqualTo(204);
+        assertThat(second.getStatus()).isEqualTo(429);
+        assertThat(second.getHeader("Retry-After")).isEqualTo("60");
+        assertThat(redis.getExpire("ratelimit:v2:default:ip:203.0.113.73", TimeUnit.MILLISECONDS))
+                .isBetween(59000L, 60000L);
+    }
+
+    @Test
+    void E12_bucketExpiresAfterItsFullRefillPeriod() throws Exception {
+        var script = RedisScript.of(new ClassPathResource("redis/ratelimit.lua"), List.class);
+        String key = "ratelimit:v2:test:" + UUID.randomUUID();
+        assertThat(redis.execute(script, List.of(key), "1", "500", "1", "1"))
+                .containsExactly(1L, 0L, 0L);
+        assertThat(redis.getExpire(key, TimeUnit.MILLISECONDS)).isBetween(250L, 500L);
+        assertThat(redis.execute(script, List.of(key), "1", "500", "1", "1"))
+                .containsExactly(0L, 1L, 1L);
+        var until = Instant.now().plusSeconds(2);
+        while (Boolean.TRUE.equals(redis.hasKey(key)) && Instant.now().isBefore(until)) {
+            Thread.sleep(25);
+        }
+        assertThat(redis.hasKey(key)).isFalse();
+        assertThat(redis.execute(script, List.of(key), "1", "500", "1", "1"))
+                .containsExactly(1L, 0L, 0L);
+    }
 
     @Test
     void limitsOtpByIpAndQueueJoinByUser() throws Exception {
@@ -90,9 +202,9 @@ class E12_rateLimitExceeded_returns429IT extends QueueIntegrationFixture {
     }
 
     @Test
-    void authenticatesAfterIpLimitAndSharesBucketsAcrossFilterInstances() throws Exception {
-        var first = protection.beforeAuthentication();
-        var second = protection.beforeAuthentication();
+    void limitsUnauthenticatedRequestsAndSharesBucketsAcrossFilterInstances() throws Exception {
+        var first = protection.rateLimit();
+        var second = protection.rateLimit();
         var firstResponse = new MockHttpServletResponse();
         var secondResponse = new MockHttpServletResponse();
         first.doFilter(
@@ -125,7 +237,7 @@ class E12_rateLimitExceeded_returns429IT extends QueueIntegrationFixture {
         REDIS.getDockerClient().pauseContainerCmd(REDIS.getContainerId()).exec();
         try {
             protection
-                    .beforeAuthentication()
+                    .rateLimit()
                     .doFilter(
                             defaultRequest("203.0.113.61"),
                             response,
@@ -148,7 +260,7 @@ class E12_rateLimitExceeded_returns429IT extends QueueIntegrationFixture {
                     new org.springframework.mock.web.MockHttpServletRequest(
                             "GET", "/actuator/health");
             protection
-                    .beforeAuthentication()
+                    .rateLimit()
                     .doFilter(request, response, (ignored, reply) -> response.setStatus(204));
             assertThat(response.getStatus()).isEqualTo(204);
             mvc.perform(get("/.well-known/jwks.json"))

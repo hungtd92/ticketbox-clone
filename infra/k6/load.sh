@@ -165,8 +165,40 @@ fs.unlinkSync(path);
 JS
 }
 
+summarize_redis_commands() {
+    local ip_buckets
+    ip_buckets=$(redis --scan --pattern 'ratelimit:v2:queue-status:ip:10.20.*' | awk 'END { print NR }') || return 1
+    node - "$results/$LOAD_RUN_ID" "$1" "$2" "${SINGLE_IP:-false}" "$ip_buckets" <<'JS'
+const fs = require('node:fs');
+const [base, start, end, singleIp, ipBuckets] = process.argv.slice(2);
+const path = `${base}.json`;
+const summary = JSON.parse(fs.readFileSync(path, 'utf8'));
+const snapshot = JSON.parse(fs.readFileSync(`${base}-prometheus.json`, 'utf8'));
+const counters = snapshot.data.result.filter(({ metric }) =>
+  metric.job === 'ticketbox-loadtest' && metric.__name__ === 'lettuce_command_completion_seconds_count');
+const byCommand = {};
+for (const { metric, values } of counters) {
+  const first = values.findLast(([time]) => time <= Number(start));
+  const last = values.at(-1);
+  if (!last || last[0] <= Number(start)) continue;
+  byCommand[metric.command] = (byCommand[metric.command] || 0) + Number(last[1]) - Number(first?.[1] || 0);
+}
+const requests = summary.metrics.http_reqs?.values.count;
+const total = Object.values(byCommand).reduce((sum, count) => sum + count, 0);
+summary.redisCommands = {
+  windowStart: Number(start), windowEnd: Number(end), singleIp: singleIp === 'true',
+  activeSyntheticStatusIpBuckets: Number(ipBuckets),
+  byCommand,
+  perSecond: counters.length ? total / (Number(end) - Number(start)) : null,
+  evalPerRequest: counters.length && requests ? (byCommand.EVAL || 0) / requests : null,
+  evalshaPerRequest: counters.length && requests ? (byCommand.EVALSHA || 0) / requests : null,
+};
+fs.writeFileSync(path, JSON.stringify(summary, null, 2) + '\n');
+JS
+}
+
 k6() {
-    GRAFANA_ADMIN_PASSWORD="${GRAFANA_ADMIN_PASSWORD:-unused-for-k6}" "${obs[@]}" run --rm --no-deps         --user "$(id -u):$(id -g)" -e PROFILE -e MOCK_PAYMENT_SECRET -e LOAD_RUN_ID         -e LOAD_SUMMARY -e CHAOS_START_EPOCH -e CHAOS_MODE k6 "$@"
+    GRAFANA_ADMIN_PASSWORD="${GRAFANA_ADMIN_PASSWORD:-unused-for-k6}" "${obs[@]}" run --rm --no-deps         --user "$(id -u):$(id -g)" -e PROFILE -e MOCK_PAYMENT_SECRET -e LOAD_RUN_ID         -e LOAD_SUMMARY -e CHAOS_START_EPOCH -e CHAOS_MODE -e SINGLE_IP k6 "$@"
 }
 
 wait_until() {
@@ -264,6 +296,7 @@ run() {
     export_keys
     export PROFILE="$profile"
     local run_name=$scenario
+    if [[ "$scenario" == spike && "${SINGLE_IP:-false}" == true ]]; then run_name=spike-single-ip; fi
     if [[ "$scenario" == chaos && "$chaos_mode" == flush ]]; then run_name=chaos-flush; fi
     export LOAD_RUN_ID="$run_name-$profile-$(date -u +%Y%m%dT%H%M%SZ)"
     export LOAD_SUMMARY="/results/$LOAD_RUN_ID.json"
@@ -282,7 +315,11 @@ run() {
         save_spike_error_samples || echo 'Spike error samples unavailable' >&2
         # Allow the backend's final counters to be scraped at 5 s resolution.
         wait_until "$((end + 5))"
-        capture_spike_diagnostics "$start" "$((end + 5))" || echo 'Spike diagnostics snapshot unavailable' >&2
+        if capture_spike_diagnostics "$start" "$((end + 5))"; then
+            summarize_redis_commands "$start" "$((end + 5))" || echo 'Redis command summary unavailable' >&2
+        else
+            echo 'Spike diagnostics snapshot unavailable' >&2
+        fi
     else
         k6 run --out experimental-prometheus-rw "/scripts/$script.js" || code=1
     fi

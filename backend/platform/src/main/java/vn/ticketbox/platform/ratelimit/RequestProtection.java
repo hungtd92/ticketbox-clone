@@ -7,6 +7,7 @@ import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import java.io.IOException;
 import java.time.Duration;
+import java.util.ArrayList;
 import java.util.regex.Pattern;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
@@ -17,6 +18,7 @@ import org.springframework.security.oauth2.server.resource.authentication.JwtAut
 import org.springframework.web.util.UrlPathHelper;
 import vn.ticketbox.platform.observability.MetricNames;
 import vn.ticketbox.platform.ratelimit.RateLimitProperties.Rule;
+import vn.ticketbox.platform.ratelimit.RedisRateLimiter.Bucket;
 
 public final class RequestProtection {
     private static final String OTP_REQUEST = "/api/v1/auth/otp/request";
@@ -66,14 +68,37 @@ public final class RequestProtection {
         this.metrics = metrics;
     }
 
-    public Filter beforeAuthentication() {
+    public Filter rateLimit() {
         return (request, response, chain) -> {
-            var http = (HttpServletRequest) request;
-            var rule = ipRule(http.getMethod(), path(http));
-            if (rule == null || allow((HttpServletResponse) response, rule, ips.resolve(http))) {
+            if (allow((HttpServletRequest) request, (HttpServletResponse) response)) {
                 chain.doFilter(request, response);
             }
         };
+    }
+
+    public boolean allow(HttpServletRequest request, HttpServletResponse response)
+            throws IOException {
+        String method = request.getMethod();
+        String path = path(request);
+        Rule ip = ipRule(method, path);
+        Rule user = userRule(method, path);
+        var buckets = new ArrayList<Bucket>(2);
+        if (ip != null) buckets.add(new Bucket(ip, ips.resolve(request)));
+        if (user != null
+                && SecurityContextHolder.getContext().getAuthentication()
+                        instanceof JwtAuthenticationToken jwt) {
+            buckets.add(new Bucket(user, jwt.getToken().getSubject()));
+        }
+        if (buckets.isEmpty()) return true;
+        var rejection = limiter.consume(buckets);
+        if (rejection == null) return true;
+        metrics.counter(MetricNames.RATE_LIMIT, "rule", rejection.rule().name()).increment();
+        write(
+                response,
+                HttpStatus.TOO_MANY_REQUESTS,
+                "rate_limited",
+                rejection.retryAfterSeconds());
+        return false;
     }
 
     public Filter afterAuthorization() {
@@ -81,11 +106,6 @@ public final class RequestProtection {
             var http = (HttpServletRequest) request;
             var reply = (HttpServletResponse) response;
             String path = path(http);
-            Rule rule = userRule(http.getMethod(), path);
-            var authentication = SecurityContextHolder.getContext().getAuthentication();
-            if (rule != null
-                    && authentication instanceof JwtAuthenticationToken jwt
-                    && !allow(reply, rule, jwt.getToken().getSubject())) return;
             if (http.getMethod().equals("POST")
                     && (path.equals(OTP_REQUEST) || QUEUE_JOIN.matcher(path).matches())
                     && !turnstile.verify(http.getHeader("X-Turnstile-Token"))) {
@@ -123,15 +143,6 @@ public final class RequestProtection {
 
     private static String path(HttpServletRequest request) {
         return UrlPathHelper.defaultInstance.getPathWithinApplication(request);
-    }
-
-    private boolean allow(HttpServletResponse response, Rule rule, String identity)
-            throws IOException {
-        long seconds = limiter.retryAfter(rule, identity);
-        if (seconds == 0) return true;
-        metrics.counter(MetricNames.RATE_LIMIT, "rule", rule.name()).increment();
-        write(response, HttpStatus.TOO_MANY_REQUESTS, "rate_limited", seconds);
-        return false;
     }
 
     private void write(HttpServletResponse response, HttpStatus status, String code, long seconds)

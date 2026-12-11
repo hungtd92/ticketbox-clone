@@ -54,7 +54,7 @@
 | Thanh toán | Mock gateway + VNPay sandbox (V2) | |
 | File / ảnh | MinIO (AWS SDK v2) | |
 | Email | Spring Mail + Mailpit (dev), Resend (prod) | |
-| Chống bot / rate limit | Cloudflare Turnstile + Bucket4j (Redis) | |
+| Chống bot / rate limit | Cloudflare Turnstile + token bucket nguyên tử bằng Redis Lua | ADR-011 |
 | QR vé | Ed25519 (JCA, Java 15+) | Tương thích `crypto/ed25519` của Go |
 | Observability | Actuator + Micrometer + OpenTelemetry Java agent → Grafana, Prometheus, Loki, Tempo | |
 | Load test | k6 | |
@@ -131,7 +131,7 @@ ticketbox-clone/
 ## 5. Luồng mua vé (kỹ thuật)
 
 1. Trang sự kiện phục vụ từ cache/ISR.
-2. `POST /api/v1/showtimes/{showtimeId}/queue/join` → Redis `ZADD` với số thứ tự từ `INCR`. Turnstile và Bucket4j được bổ sung ở M4.2.
+2. `POST /api/v1/showtimes/{showtimeId}/queue/join` → Redis `ZADD` với số thứ tự từ `INCR`. Turnstile và rate limit Redis bảo vệ route (ADR-009, ADR-011).
 3. Scheduler của Queue mỗi giây cho N người đầu hàng vào cửa (cấu hình được, ví dụ 200/giây), cấp `queueToken` (JWT, hạn 10 phút).
    Queue lưu cấu hình từng suất trong PostgreSQL (`queue.showtime_queue_config`). Tác vụ đối soát mỗi 30 giây dùng lease Redis theo ADR-008 để dựng lại cấu hình và tập suất cho scheduler. Vị trí chờ chỉ có trong Redis và có thể mất. Web xin vị trí mới sau `404 queue_not_found` với lượt xác minh Turnstile mới. JWT đã cấp vẫn dùng được trong thời hạn hiệu lực.
 4. `POST /holds` (kèm token) → `InventoryPort.hold(HoldRequest)`:
@@ -241,7 +241,7 @@ RETURNING id;  -- 0 dòng trả về = hết vé
 | Webhook | Công khai cho cổng thanh toán. Mock dùng HMAC-SHA256 trên timestamp và raw body, lệch tối đa 5 phút, idempotent theo `provider_txn_id` |
 | QR vé | Payload JWS ký Ed25519 gồm `ticketId`, `showtimeId`, `version`. Private key chỉ nằm ở backend; PWA chỉ có public key |
 | Manifest check-in | Chỉ staff của đúng Organizer tải được; chứa `ticketId` + trạng thái, không chứa thông tin cá nhân |
-| Chống bot | Turnstile ở `queue/join`, OTP request; Bucket4j theo IP và userId |
+| Chống bot | Turnstile ở `queue/join`, OTP request; một lần chạy Lua cho các bucket IP và userId áp dụng cho request |
 | Dữ liệu cá nhân | Không log email/số điện thoại đầy đủ; che bớt trong log |
 | Secrets | Chỉ qua biến môi trường; `.env` không commit; có `.env.example` |
 | Admin | Endpoint `/admin/**` chỉ role admin; mọi hành động duyệt/khoá ghi audit log |

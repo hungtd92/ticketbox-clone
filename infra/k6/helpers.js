@@ -92,8 +92,11 @@ export function observe(step, response, ok, countServerError = true) {
 }
 
 export function request(method, path, buyer, body, step, headers = {}, timeout = '8s') {
+  // Ten buyers share a test IP. Keep the client address stable across join and poll.
+  const group = __ENV.SINGLE_IP === 'true' ? 0 : Math.floor((buyer ?? 0) / 10);
   return http.asyncRequest(method, api + path, body == null ? null : JSON.stringify(body), {
     headers: {
+      ...(buyer == null ? {} : { 'X-Forwarded-For': `10.20.${Math.floor(group / 254)}.${group % 254 + 1}` }),
       ...(buyer == null ? {} : { Authorization: `Bearer ${tokens[buyer]}` }),
       ...(body == null ? {} : { 'Content-Type': 'application/json' }),
       ...headers,

@@ -57,7 +57,8 @@ ticketbox-clone/
 │  ├─ redis/                          # Lua dùng chung cho Java và Go
 │  │  ├─ hold.lua
 │  │  ├─ release.lua
-│  │  └─ queue_admit.lua
+│  │  ├─ queue_admit.lua
+│  │  └─ ratelimit.lua                # token bucket nguyên tử cho nhiều khoá
 │  └─ dev/                            # gen-keys.sh, progress.sh, otel-agent.sh, management-address.sh
 │
 ├─ docs/
@@ -166,7 +167,7 @@ platform/src/main/java/vn/ticketbox/platform/
 ├─ error/         # ProblemDetailsAdvice (RFC 9457), BusinessException, ErrorCode
 ├─ idempotency/   # IdempotencyFilter (header Idempotency-Key, lưu Redis)
 ├─ redis/         # RedisConfig, LuaScriptLoader (đọc scripts/redis/*.lua)
-├─ ratelimit/     # Bucket4j + Turnstile verifier
+├─ ratelimit/     # Redis Lua token bucket + Turnstile verifier
 ├─ jobs/          # cấu hình JobRunr
 ├─ crypto/        # Ed25519Signer (QR), KeyProvider
 ├─ observability/ # cấu hình Micrometer/OTel, che PII trong log
@@ -386,7 +387,7 @@ services/inventory-go/
 |---|---|
 | `Taskfile.yml` | `infra:up/down/ps` (docker compose), `obs:up/down/smoke` (observability), `dev` (infra:up + bootRun + next dev), `gen` (buf generate + openapi-generator + openapi-typescript), `lint`, `test:unit` (không cần Docker), `test:integration` (Testcontainers), `test`, `seed`, `load` |
 | `.env.example` | `DB_URL`, `REDIS_URL`, `JWT_PRIVATE_KEY_PATH`, `QR_SIGNING_KEY_PATH`, `GOOGLE_CLIENT_ID`, `TURNSTILE_SECRET`, `MOCK_PAYMENT_SECRET`, `MEILI_MASTER_KEY`, `S3_*`, `SMTP_*`, `GRAFANA_ADMIN_PASSWORD`, `TICKETBOX_OTEL_ENABLED`, `TICKETBOX_MANAGEMENT_ADDRESS`, `OTEL_EXPORTER_OTLP_ENDPOINT` |
-| `backend/gradle/libs.versions.toml` | Spring Boot, Spring Modulith, jOOQ, Flyway, JobRunr, Bucket4j, protobuf, grpc, Testcontainers, ArchUnit |
+| `backend/gradle/libs.versions.toml` | Spring Boot, Spring Modulith, jOOQ, Flyway, JobRunr, protobuf, grpc, Testcontainers, ArchUnit |
 | `buf.yaml` | lint và breaking check cho `proto/`. Java sinh local bằng plugin Gradle |
 | `pnpm-workspace.yaml` | `apps/*`, `packages/*` |
 | `infra/docker-compose.yml` | postgres:16, redis:7, mailpit, meilisearch, minio |
