@@ -252,8 +252,12 @@ Thứ tự: Queue → Inventory → Check-in. Mỗi core lặp lại các bướ
 
 _(Agent ghi vào đây khi gặp điểm không rõ hoặc cần vượt phạm vi. Mỗi dòng: ngày · milestone · câu hỏi.)_
 
+- 2026-12-11 · M4.4 · Spike laptop ghi 635 phản hồi 5xx. Summary và snapshot hiện tại thiếu mã HTTP cụ thể và nội dung Problem. Cần xác nhận có HTTP 500 thiếu mô tả trước khi tiếp tục bốn lượt laptop và năm lượt full. Snapshot cũng thiếu độ dài hàng đợi và độ trễ API phía server.
+
 
 ## Nhật ký
+
+- 2026-12-11 · M4.4 · Spike laptop, SHA `31b2ba42d93d1226020c748d2c476f5c3bdc09a9`, AC10 FAIL với p95 join 8.000,71 ms và lỗi join 33,09%. Lỡ 192.270 mốc poll, dropped iterations 0. `task load:verify` PASS, user dev 93 → 93. Giữ `[~]`, chờ phân loại 635 phản hồi 5xx trước khi chạy tiếp.
 
 - 2026-12-11 · M4.4 · Queue lưu cấu hình phòng chờ trong PostgreSQL và tự phục hồi sau FLUSHDB. Buf lint, gen, lint và unit pass, Vitest xác nhận tự join sau xác minh mới, integration 95/95 pass. Smoke flush cấp queueId mới sau 24,041 giây, hold dùng token cũ trả 201, tồn kho khớp sau 20 giây, `task load:verify` pass, user dev 93 → 93. Giữ `[~]` chờ baseline full.
 

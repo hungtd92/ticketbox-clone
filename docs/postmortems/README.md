@@ -19,6 +19,7 @@ Mỗi lỗi đáng kể phát hiện qua test, CI, load test hoặc khi chạy t
 | [PM-006](PM-006-maven-central-429.md) | Maven Central trả 429 trên CI | CI contracts | Thấp | Đã sửa (chạy lại) |
 | [PM-007](PM-007-redis-down-hold-500.md) | Redis dừng thì `POST /holds` treo 7,7 giây rồi trả 500 | Chaos smoke M4.4 | Cao | Đã sửa |
 | [PM-008](PM-008-queue-config-lost-on-flush.md) | Redis mất dữ liệu thì phòng chờ đóng bán vô thời hạn | Chaos flush M4.4 | Cao | Đã sửa |
+| [PM-009](PM-009-spike-laptop-5xx.md) | Spike laptop ghi 635 phản hồi 5xx chưa phân loại | Baseline spike M4.4 | Trung bình | Đang sửa |
 
 Mức độ: **Cao** = chặn bán vé, mất dữ liệu hoặc oversell nếu ra production · **Trung bình** = suy giảm khi tải cao · **Thấp** = chỉ ảnh hưởng dev/CI hoặc hiển thị.
 
