@@ -107,6 +107,8 @@ tasks:
 
   dev:backend:
     internal: true
+    vars:
+      APP_PROFILE: '{{.APP_PROFILE | default "dev"}}'
     cmds:
       - |
           export JWT_PRIVATE_KEY_PATH="${JWT_PRIVATE_KEY_PATH:-{{.ROOT_DIR}}/.cache/auth/jwt-private.pem}"
@@ -122,6 +124,11 @@ tasks:
               echo "Run task deps to install the OpenTelemetry Java agent." >&2
               exit 1
             fi
+            if [ "{{.APP_PROFILE}}" = loadtest ]; then
+              export LOADTEST_BIND_ADDRESS="${LOADTEST_BIND_ADDRESS:-$TICKETBOX_MANAGEMENT_ADDRESS}"
+              LOADTEST_INVENTORY_DIVISOR=$(cat '{{.ROOT_DIR}}/test-results/load/inventory-divisor') || exit 1
+              export LOADTEST_INVENTORY_DIVISOR
+            fi
             export OTEL_SERVICE_NAME=ticketbox-backend
             export OTEL_TRACES_EXPORTER=otlp OTEL_LOGS_EXPORTER=otlp OTEL_METRICS_EXPORTER=none
             export OTEL_EXPORTER_OTLP_PROTOCOL=http/protobuf
@@ -130,7 +137,7 @@ tasks:
             export OTEL_INSTRUMENTATION_LOGBACK_MDC_ENABLED=true
             export OTEL_INSTRUMENTATION_METHODS_INCLUDE="${OTEL_INSTRUMENTATION_METHODS_INCLUDE:+${OTEL_INSTRUMENTATION_METHODS_INCLUDE};}vn.ticketbox.inventory.internal.InventoryJobs[reconcile,sweepExpiredHolds]"
           fi
-          {{.GRADLE}} :app:bootRun --args=--spring.profiles.active=dev
+          {{.GRADLE}} :app:bootRun --args=--spring.profiles.active={{.APP_PROFILE}}
 
   dev:mock-payment:
     internal: true
@@ -220,8 +227,66 @@ tasks:
     cmds:
       - '{{.GRADLE}} :app:seed'
 
-  load:
-    desc: Chạy k6 (Phase 4)
+  load:reset:
+    desc: Tạo lại ticketbox_load và chỉ xoá Redis DB 1
     cmds:
-      - 'echo "Kịch bản k6 sẽ được bổ sung ở Phase 4." >&2'
-      - exit 1
+      - bash infra/k6/load.sh reset
+
+  load:prepare:
+    desc: Migrate và seed profile loadtest, sau đó ký token
+    env:
+      PROFILE: '{{.PROFILE | default "smoke"}}'
+    cmds:
+      - bash infra/k6/load.sh prepare
+
+  load:up:
+    desc: Chạy backend và mock-payment riêng cho loadtest
+    cmds:
+      - bash scripts/dev/gen-keys.sh
+      - task: load:servers
+
+  load:servers:
+    internal: true
+    deps: [load:backend, load:mock-payment]
+
+  load:backend:
+    internal: true
+    env:
+      TICKETBOX_OTEL_ENABLED: 'true'
+      OTEL_TRACES_SAMPLER: parentbased_traceidratio
+      OTEL_TRACES_SAMPLER_ARG: '0.10'
+    cmds:
+      - task: dev:backend
+        vars: { APP_PROFILE: loadtest }
+
+  load:mock-payment:
+    internal: true
+    cmds:
+      - |
+          export MOCK_PAYMENT_SECRET="${MOCK_PAYMENT_SECRET:-$(cat '{{.ROOT_DIR}}/.cache/auth/mock-payment-hmac.key')}"
+          export TICKETBOX_OTEL_ENABLED=true
+          address=$(bash scripts/dev/management-address.sh) || exit 1
+          export LOADTEST_BIND_ADDRESS="${LOADTEST_BIND_ADDRESS:-$address}"
+          export MOCK_PAYMENT_WEBHOOK_URL="http://$LOADTEST_BIND_ADDRESS:8180/api/v1/payments/mock/webhook"
+          {{.GRADLE}} :mock-payment:bootRun --args=--spring.profiles.active=loadtest
+
+  load:
+    desc: Chạy k6 theo SCENARIO và PROFILE, lưu summary và đẩy metric sang Prometheus
+    env:
+      SCENARIO: '{{.SCENARIO | default "spike"}}'
+      PROFILE: '{{.PROFILE | default "smoke"}}'
+    cmds:
+      - bash infra/k6/load.sh run
+
+  load:chaos:
+    desc: Chạy booking dưới tải và restart Redis giữa chừng
+    env:
+      PROFILE: '{{.PROFILE | default "full"}}'
+      SCENARIO: chaos
+    cmds:
+      - bash infra/k6/load.sh run
+
+  load:verify:
+    desc: Kiểm tra bất biến ticketbox_load và số user trên DB dev
+    cmds:
+      - bash infra/k6/load.sh verify

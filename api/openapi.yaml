@@ -155,6 +155,8 @@ paths:
           schema: {type: string, format: uuid}
         - $ref: '#/components/parameters/IdempotencyKey'
       responses:
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
         '429':
           $ref: '#/components/responses/RateLimited'
         '403':
@@ -179,6 +181,8 @@ paths:
       parameters:
         - $ref: '#/components/parameters/QueueId'
       responses:
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
         '429':
           $ref: '#/components/responses/RateLimited'
         '200':
@@ -225,6 +229,8 @@ paths:
           application/json:
             schema: {$ref: '#/components/schemas/CreateHoldRequest'}
       responses:
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
         '429':
           $ref: '#/components/responses/RateLimited'
         '201':
@@ -257,6 +263,8 @@ paths:
       parameters:
         - $ref: '#/components/parameters/ResourceId'
       responses:
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
         '429':
           $ref: '#/components/responses/RateLimited'
         '200':
@@ -281,6 +289,8 @@ paths:
       parameters:
         - $ref: '#/components/parameters/ResourceId'
       responses:
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
         '429':
           $ref: '#/components/responses/RateLimited'
         '204':
@@ -317,6 +327,8 @@ paths:
       parameters:
         - $ref: '#/components/parameters/ResourceId'
       responses:
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
         '429':
           $ref: '#/components/responses/RateLimited'
         '200':
@@ -649,6 +661,8 @@ paths:
             schema:
               $ref: '#/components/schemas/OtpRequest'
       responses:
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
         '403':
           $ref: '#/components/responses/CaptchaFailed'
         '202':
@@ -688,6 +702,8 @@ paths:
             schema:
               $ref: '#/components/schemas/OtpVerify'
       responses:
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
         '200':
           description: Signed in.
           headers:
@@ -1619,6 +1635,15 @@ components:
       scheme: bearer
       bearerFormat: JWT
   responses:
+    ServiceUnavailable:
+      description: service_unavailable
+      headers:
+        Retry-After:
+          description: Seconds to wait before retrying.
+          schema: {type: integer, minimum: 1}
+      content:
+        application/problem+json:
+          schema: {$ref: '#/components/schemas/RetryProblem'}
     CaptchaFailed:
       description: captcha_failed
       content:

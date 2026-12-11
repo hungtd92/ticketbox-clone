@@ -1,0 +1,244 @@
+#!/usr/bin/env bash
+set -euo pipefail
+cd "$(dirname "$0")/../.."
+
+compose=(docker compose -f infra/docker-compose.yml)
+obs=(docker compose -f infra/docker-compose.observability.yml)
+results=test-results/load
+queued=019b76da-a800-7000-8100-00000000000a
+profile=${PROFILE:-smoke}
+scenario=${SCENARIO:-spike}
+
+case "$profile" in
+    smoke|full) divisor=1; capacity=5000 ;;
+    laptop) divisor=4; capacity=1250 ;;
+    *) echo "PROFILE must be smoke, laptop or full" >&2; exit 2 ;;
+esac
+
+db() {
+    local name=$1
+    shift
+    "${compose[@]}" exec -T postgres psql -X -v ON_ERROR_STOP=1 -At -F '|'         -U "${POSTGRES_USER:-ticketbox}" -d "$name" "$@"
+}
+
+redis() {
+    "${compose[@]}" exec -T redis redis-cli -n 1 --raw "$@"
+}
+
+dev_count() {
+    db ticketbox -c "SELECT CASE WHEN to_regclass('app.users') IS NULL THEN 'SELECT ''absent''' ELSE 'SELECT count(*) FROM app.users' END" |
+        db ticketbox
+}
+
+export_keys() {
+    bash scripts/dev/gen-keys.sh
+    export JWT_PRIVATE_KEY_PATH="${JWT_PRIVATE_KEY_PATH:-$PWD/.cache/auth/jwt-private.pem}"
+    export JWT_PUBLIC_KEY_PATH="${JWT_PUBLIC_KEY_PATH:-$PWD/.cache/auth/jwt-public.pem}"
+    export MOCK_PAYMENT_SECRET="${MOCK_PAYMENT_SECRET:-$(cat .cache/auth/mock-payment-hmac.key)}"
+}
+
+check_capacity() {
+    local actual
+    actual=$(db ticketbox_load -c "SELECT sum(total_qty) FROM inventory.ticket_types WHERE showtime_id = '$queued'")
+    if [[ "$actual" != "$capacity" ]]; then
+        echo "Expected $capacity queued tickets, found $actual. Stop load:up, run load:reset and prepare with PROFILE=$profile." >&2
+        return 1
+    fi
+}
+
+verify() {
+    local rows before after name count attempt ok
+    for attempt in {1..15}; do
+        rows=$(db ticketbox_load < infra/k6/verify.sql) || return 1
+        ok=1
+        while IFS='|' read -r name count; do
+            if [[ "$count" != 0 ]]; then ok=0; fi
+        done <<< "$rows"
+        if (( ok || attempt == 15 )); then break; fi
+        sleep 2
+    done
+    while IFS='|' read -r name count; do
+        if [[ "$count" == 0 ]]; then
+            printf 'PASS %s (%s)\n' "$name" "$count"
+        else
+            printf 'FAIL %s (%s)\n' "$name" "$count"
+        fi
+    done <<< "$rows"
+    before=$(cat "$results/dev-user-count.before") || return 1
+    after=$(dev_count) || return 1
+    if [[ "$before" == "$after" && -n "$before" ]]; then
+        printf 'PASS dev user count (%s => %s)\n' "$before" "$after"
+    else
+        printf 'FAIL dev user count (%s => %s)\n' "$before" "$after"
+        ok=0
+    fi
+    (( ok ))
+}
+
+latest_evidence() {
+    find "$results" -maxdepth 1 -type f -name "$1" \
+        -newer "$results/dev-user-count.before" | LC_ALL=C sort -t- -k3 | tail -n 1
+}
+
+verify_evidence() {
+    local storm recovery ok=0
+    storm=$(latest_evidence 'webhook-*.json') || return 1
+    if [[ -z "$storm" ]]; then
+        echo 'SKIP invalid-signature HTTP evidence (webhook storm not run for this database)'
+    elif node - "$storm" <<'JS'
+const { metrics } = JSON.parse(require('node:fs').readFileSync(process.argv[2], 'utf8'));
+const rejected = metrics.invalid_webhook_rejected?.values;
+const attempted = metrics.invalid_webhook_count?.values.count;
+if (!attempted || rejected?.rate !== 1 || rejected.passes !== attempted) process.exit(1);
+console.log(`PASS invalid webhook rejected (${rejected.passes}/${attempted})`);
+JS
+    then
+        :
+    else
+        echo 'FAIL invalid webhook rejection evidence'
+        ok=1
+    fi
+
+    recovery=$(latest_evidence 'chaos-*-recovery.txt') || return 1
+    if [[ -z "$recovery" ]]; then
+        echo 'SKIP Redis recovery evidence (chaos not run for this database)'
+    elif ! grep '^PASS Redis inventory matches PostgreSQL after [0-9][0-9]* s$' "$recovery"; then
+        echo 'FAIL Redis recovery evidence'
+        ok=1
+    fi
+    return "$ok"
+}
+
+capture_observability() {
+    local metrics='hikaricp_connections_active|hikaricp_connections_pending|hikaricp_connections_max|process_cpu_usage|system_cpu_usage|ticketbox_queue_admitted_total|ticketbox_ratelimit_failopen_total|k6_chaos_queue_outcomes_total|k6_chaos_hold_probes_total'
+    docker info --format '{{.NCPU}} CPUs / {{.MemTotal}} bytes RAM' > "$results/docker-resources.txt"
+    curl --fail --silent --show-error --max-time 10 --get http://127.0.0.1:9090/api/v1/query \
+        --data-urlencode "query={__name__=~\"$metrics\"}[15m]" > "$results/observability.json"
+}
+
+k6() {
+    GRAFANA_ADMIN_PASSWORD="${GRAFANA_ADMIN_PASSWORD:-unused-for-k6}" "${obs[@]}" run --rm --no-deps         --user "$(id -u):$(id -g)" -e PROFILE -e MOCK_PAYMENT_SECRET -e LOAD_RUN_ID         -e LOAD_SUMMARY -e CHAOS_START_EPOCH k6 "$@"
+}
+
+wait_until() {
+    local due=$1
+    while (( $(date +%s) < due )); do sleep 1; done
+}
+
+inventory_snapshot() {
+    db ticketbox_load -c "SELECT 'inventory:{' || showtime_id || '}:remaining:' || id,
+            total_qty - sold_qty - held_qty FROM inventory.ticket_types ORDER BY id"
+}
+
+check_recovery() {
+    local started=$1 snapshot after cached expected key count
+    while (( $(date +%s) - started <= 120 )); do
+        snapshot=$(inventory_snapshot) || return 1
+        local keys=()
+        expected=
+        while IFS='|' read -r key count; do
+            keys+=("$key")
+            expected+="${expected:+$'\n'}$count"
+        done <<< "$snapshot"
+        if cached=$(redis MGET "${keys[@]}") && after=$(inventory_snapshot) &&
+            [[ "$snapshot" == "$after" && "$expected" == "$cached" ]] &&
+            (( $(date +%s) - started <= 120 )); then
+            printf 'PASS Redis inventory matches PostgreSQL after %s s\n' "$(( $(date +%s) - started ))"
+            return 0
+        fi
+        sleep 2
+    done
+    echo 'FAIL Redis inventory did not match PostgreSQL within 120 s'
+    return 1
+}
+
+fail_open_count() {
+    local address
+    address=$(TICKETBOX_OTEL_ENABLED=true bash scripts/dev/management-address.sh) || return 1
+    curl --fail --silent --show-error --max-time 5 "http://$address:8190/actuator/prometheus" |
+        awk '$1 == "ticketbox_ratelimit_failopen_total" { print $2; found=1 } END { if (!found) exit 1 }'
+}
+
+chaos() {
+    local pid stop_after=60 outage=30 stopped_at restarted_at fail_open_before fail_open_after
+    fail_open_before=$(fail_open_count) || return 1
+    if [[ "$profile" == smoke ]]; then stop_after=6; outage=8; fi
+    # Allow time for container startup and setup before the shared test clock starts.
+    export CHAOS_START_EPOCH=$(( $(date +%s) + 15 ))
+    k6 run --out experimental-prometheus-rw /scripts/chaos-redis.js &
+    pid=$!
+    wait_until "$(( CHAOS_START_EPOCH + stop_after ))"
+    if ! kill -0 "$pid" 2>/dev/null; then wait "$pid"; return 1; fi
+    trap '"${compose[@]}" start redis >/dev/null' EXIT
+    "${compose[@]}" stop redis
+    stopped_at=$(date +%s)
+    wait_until "$(( stopped_at + outage ))"
+    restarted_at=$(date +%s)
+    "${compose[@]}" start redis
+    trap - EXIT
+    local status=0
+    check_recovery "$restarted_at" | tee "$results/$LOAD_RUN_ID-recovery.txt" || status=1
+    wait "$pid" || status=1
+    if fail_open_after=$(fail_open_count) && awk -v before="$fail_open_before" -v after="$fail_open_after" 'BEGIN { exit !(after > before) }'; then
+        printf 'PASS Redis rate-limit fail-open counter (%s => %s)\n' "$fail_open_before" "$fail_open_after"
+    else
+        echo 'FAIL Redis rate-limit fail-open counter did not increase'
+        status=1
+    fi
+    return "$status"
+}
+
+run() {
+    local script code=0 other
+    case "$scenario" in
+        spike|booking) script=$scenario ;;
+        webhook) script=webhook-storm ;;
+        chaos) script=chaos-redis ;;
+        *) echo 'SCENARIO must be spike, booking, webhook or chaos' >&2; return 2 ;;
+    esac
+    check_capacity
+    export_keys
+    export PROFILE="$profile"
+    export LOAD_RUN_ID="$scenario-$profile-$(date -u +%Y%m%dT%H%M%SZ)"
+    export LOAD_SUMMARY="/results/$LOAD_RUN_ID.json"
+    for other in spike booking webhook-storm chaos-redis; do
+        k6 inspect "/scripts/$other.js" >/dev/null
+        printf 'PASS k6 inspect %s\n' "$other"
+    done
+    if [[ "$scenario" == chaos ]]; then
+        chaos || code=1
+    else
+        k6 run --out experimental-prometheus-rw "/scripts/$script.js" || code=1
+    fi
+    verify | tee "$results/$LOAD_RUN_ID-verify.txt" || code=1
+    printf 'Summary %s/%s.json\n' "$results" "$LOAD_RUN_ID"
+    return "$code"
+}
+
+case "${1:-}" in
+    reset)
+        mkdir -p "$results"
+        before=$(dev_count)
+        printf '%s\n' "$before" > "$results/dev-user-count.before"
+        # No FORCE: active connections are a cue to stop load:up before wiping the DB.
+        db postgres -c 'DROP DATABASE IF EXISTS ticketbox_load'
+        db postgres -c 'CREATE DATABASE ticketbox_load'
+        redis FLUSHDB
+        ;;
+    prepare)
+        export_keys
+        export LOADTEST_INVENTORY_DIVISOR="$divisor"
+        ./backend/gradlew --project-dir backend :app:prepareLoadDatabase :app:mintLoadTokens
+        check_capacity
+        printf '%s\n' "$divisor" > "$results/inventory-divisor"
+        ;;
+    verify)
+        result=0
+        verify || result=1
+        verify_evidence || result=1
+        capture_observability || echo 'Observability snapshot unavailable' >&2
+        exit "$result"
+        ;;
+    run) run ;;
+    *) echo 'Use a Taskfile load command' >&2; exit 2 ;;
+esac

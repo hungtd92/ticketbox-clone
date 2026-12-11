@@ -215,8 +215,8 @@
 - [x] OpenTelemetry Java agent; Prometheus, Loki, Tempo, Grafana trong compose; dashboard: RPS, độ dài hàng đợi, tồn kho còn lại, lỗi theo endpoint.
 - **Kiểm tra:** SPEC AC13.
 
-### [ ] M4.4 Load test
-- [ ] `infra/k6`: kịch bản spike, booking (20% bỏ ngang), webhook storm, chaos (kill Redis).
+### [~] M4.4 Load test
+- [x] `infra/k6`: kịch bản spike, booking (20% bỏ ngang), webhook storm, chaos (kill Redis).
 - [ ] Lưu kết quả vào `docs/loadtest/baseline.md` (dùng lại ở Phase 6).
 - **Kiểm tra:** SPEC AC7, AC10, AC11, AC12.
 
@@ -252,7 +252,14 @@ Thứ tự: Queue → Inventory → Check-in. Mỗi core lặp lại các bướ
 
 _(Agent ghi vào đây khi gặp điểm không rõ hoặc cần vượt phạm vi. Mỗi dòng: ngày · milestone · câu hỏi.)_
 
+
 ## Nhật ký
+
+- 2026-12-11 · M4.4 · Sửa phản hồi Redis outage thành 503 Problem `service_unavailable`, retry sau 5 giây. `task lint`, `task test:unit` và `task test:integration` (94/94, gồm AC12 pause Redis) pass. Smoke chaos pass 3/3 probe hold, p95 1,81 giây. Redis khớp PostgreSQL sau 1 giây, `task load:verify` pass, user dev 93 → 93. Giữ `[~]` chờ baseline full.
+
+- 2026-12-10 · M4.4 · Chốt tải theo SPEC (20.000 người/60 giây, 5.000 vé), mô phỏng theo request, ngưỡng theo SPEC + bất biến.
+
+- 2026-12-10 · M4.4 · Lint, unit, gen không tạo diff contract và k6 inspect 4/4 pass. Smoke spike, booking, webhook pass. Chaos AC12 pass, Redis khớp PostgreSQL sau 1 giây và rate-limit fail-open hoạt động. Probe hold trả HTTP 500 thiếu Problem có mô tả, nên smoke chaos fail. `task load:verify` pass, 4/4 chữ ký sai bị từ chối, user dev 93 → 93. Giữ `[~]` chờ số liệu full và xử lý kết quả kiểm tra Problem.
 
 - 2026-12-10 · M4.3 · Compose config, `task lint`, `task test:unit` (75 Java, 99 Vitest) và `task test:integration` (93/93, gồm AC13) pass. `task gen` không tạo diff contract. `task deps` xác nhận SHA-256 của agent 2.33.0. `task infra:up`, `task obs:up`, `task seed`, `task dev` với agent bật, `task smoke`, `task obs:smoke` và `task e2e` (F1–F4) pass. Prometheus báo target UP, Grafana trả dashboard Ticketbox qua API và log JSON có `trace_id`, `span_id`.
 

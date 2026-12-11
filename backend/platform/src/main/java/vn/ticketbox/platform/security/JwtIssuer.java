@@ -4,12 +4,18 @@ import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.security.GeneralSecurityException;
+import java.security.KeyFactory;
 import java.security.MessageDigest;
 import java.security.PrivateKey;
 import java.security.PublicKey;
 import java.security.Signature;
+import java.security.spec.PKCS8EncodedKeySpec;
+import java.security.spec.X509EncodedKeySpec;
 import java.time.Clock;
+import java.time.Duration;
 import java.time.Instant;
 import java.util.Arrays;
 import java.util.Base64;
@@ -34,6 +40,7 @@ public final class JwtIssuer {
     private final Clock clock;
     private final String issuer;
     private final String audience;
+    private final long loadTokenSeconds;
     private final String publicCoordinate;
     private final String kid;
 
@@ -45,6 +52,19 @@ public final class JwtIssuer {
             String issuer,
             String audience)
             throws GeneralSecurityException {
+        this(privateKey, publicKey, json, clock, issuer, audience, Duration.ZERO);
+    }
+
+    JwtIssuer(
+            PrivateKey privateKey,
+            PublicKey publicKey,
+            ObjectMapper json,
+            Clock clock,
+            String issuer,
+            String audience,
+            Duration loadTokenLifetime)
+            throws GeneralSecurityException {
+        this.loadTokenSeconds = loadTokenLifetime.toSeconds();
         this.privateKey = privateKey;
         this.publicKey = publicKey;
         this.json = json;
@@ -61,7 +81,52 @@ public final class JwtIssuer {
         }
     }
 
+    public static JwtIssuer fromPem(
+            Path privatePath,
+            Path publicPath,
+            ObjectMapper json,
+            Clock clock,
+            String issuer,
+            String audience,
+            Duration loadTokenLifetime)
+            throws GeneralSecurityException, IOException {
+        var factory = KeyFactory.getInstance("Ed25519");
+        return new JwtIssuer(
+                factory.generatePrivate(
+                        new PKCS8EncodedKeySpec(readPem(privatePath, "PRIVATE KEY"))),
+                factory.generatePublic(new X509EncodedKeySpec(readPem(publicPath, "PUBLIC KEY"))),
+                json,
+                clock,
+                issuer,
+                audience,
+                loadTokenLifetime);
+    }
+
+    private static byte[] readPem(Path path, String label) throws IOException {
+        String pem = Files.readString(path).strip();
+        String start = "-----BEGIN " + label + "-----";
+        String end = "-----END " + label + "-----";
+        if (!pem.startsWith(start) || !pem.endsWith(end)) {
+            throw new IOException("Invalid JWT key PEM");
+        }
+        return Base64.getDecoder()
+                .decode(
+                        pem.substring(start.length(), pem.length() - end.length())
+                                .replaceAll("\\s", ""));
+    }
+
     public String issue(UUID id, String role) {
+        return issue(id, role, EXPIRES_IN);
+    }
+
+    public String issueLoadBuyer(UUID id) {
+        if (loadTokenSeconds <= 0) {
+            throw new IllegalStateException("Loadtest token signing is disabled");
+        }
+        return issue(id, "buyer", loadTokenSeconds);
+    }
+
+    private String issue(UUID id, String role, long lifetimeSeconds) {
         long now = clock.instant().getEpochSecond();
         try {
             String input =
@@ -80,7 +145,7 @@ public final class JwtIssuer {
                                             "iat",
                                             now,
                                             "exp",
-                                            now + EXPIRES_IN));
+                                            now + lifetimeSeconds));
             return input + "." + ENCODE.encodeToString(sign(input));
         } catch (IOException | GeneralSecurityException e) {
             throw new IllegalStateException("Cannot sign access token", e);
@@ -138,7 +203,10 @@ public final class JwtIssuer {
             Instant now = clock.instant();
             if (!now.isBefore(expires)
                     || issued.isAfter(now)
-                    || !expires.equals(issued.plusSeconds(EXPIRES_IN))) {
+                    || !(expires.equals(issued.plusSeconds(EXPIRES_IN))
+                            || (loadTokenSeconds > 0
+                                    && "buyer".equals(role)
+                                    && expires.equals(issued.plusSeconds(loadTokenSeconds))))) {
                 throw invalid();
             }
             return Jwt.withTokenValue(token)

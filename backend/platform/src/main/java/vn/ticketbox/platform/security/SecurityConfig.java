@@ -2,18 +2,16 @@ package vn.ticketbox.platform.security;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import java.io.IOException;
-import java.nio.file.Files;
 import java.nio.file.Path;
 import java.security.GeneralSecurityException;
-import java.security.KeyFactory;
-import java.security.spec.PKCS8EncodedKeySpec;
-import java.security.spec.X509EncodedKeySpec;
 import java.time.Clock;
-import java.util.Base64;
+import java.time.Duration;
 import java.util.List;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.core.env.Environment;
+import org.springframework.core.env.Profiles;
 import org.springframework.http.HttpMethod;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
@@ -37,30 +35,16 @@ class SecurityConfig {
             @Value("${ticketbox.auth.private-key}") Path privatePath,
             @Value("${ticketbox.auth.public-key}") Path publicPath,
             @Value("${ticketbox.auth.issuer}") String issuer,
-            @Value("${ticketbox.auth.audience}") String audience)
+            @Value("${ticketbox.auth.audience}") String audience,
+            Environment environment)
             throws GeneralSecurityException, IOException {
-        var factory = KeyFactory.getInstance("Ed25519");
-        return new JwtIssuer(
-                factory.generatePrivate(
-                        new PKCS8EncodedKeySpec(readPem(privatePath, "PRIVATE KEY"))),
-                factory.generatePublic(new X509EncodedKeySpec(readPem(publicPath, "PUBLIC KEY"))),
-                json,
-                Clock.systemUTC(),
-                issuer,
-                audience);
-    }
-
-    private static byte[] readPem(Path path, String label) throws IOException {
-        String pem = Files.readString(path).strip();
-        String start = "-----BEGIN " + label + "-----";
-        String end = "-----END " + label + "-----";
-        if (!pem.startsWith(start) || !pem.endsWith(end)) {
-            throw new IOException("Invalid JWT key PEM");
-        }
-        return Base64.getDecoder()
-                .decode(
-                        pem.substring(start.length(), pem.length() - end.length())
-                                .replaceAll("\\s", ""));
+        Duration loadLifetime =
+                environment.acceptsProfiles(Profiles.of("loadtest"))
+                        ? environment.getRequiredProperty(
+                                "ticketbox.auth.load-token-lifetime", Duration.class)
+                        : Duration.ZERO;
+        return JwtIssuer.fromPem(
+                privatePath, publicPath, json, Clock.systemUTC(), issuer, audience, loadLifetime);
     }
 
     @Bean

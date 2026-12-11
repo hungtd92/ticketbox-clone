@@ -23,8 +23,8 @@ spring:
   data:
     redis:
       url: ${REDIS_URL}
-      connect-timeout: 2s
-      timeout: 2s
+      connect-timeout: ${REDIS_CONNECT_TIMEOUT:1s}
+      timeout: ${REDIS_TIMEOUT:400ms}
   mail:
     host: ${SMTP_HOST}
     port: ${SMTP_PORT}

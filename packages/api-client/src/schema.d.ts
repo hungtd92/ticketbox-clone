@@ -1284,6 +1284,17 @@ export interface components {
         };
     };
     responses: {
+        /** @description service_unavailable */
+        ServiceUnavailable: {
+            headers: {
+                /** @description Seconds to wait before retrying. */
+                "Retry-After"?: number;
+                [name: string]: unknown;
+            };
+            content: {
+                "application/problem+json": components["schemas"]["RetryProblem"];
+            };
+        };
         /** @description captcha_failed */
         CaptchaFailed: {
             headers: {
@@ -1579,6 +1590,7 @@ export interface operations {
                 };
             };
             429: components["responses"]["RateLimited"];
+            503: components["responses"]["ServiceUnavailable"];
         };
     };
     getQueueStatus: {
@@ -1616,6 +1628,7 @@ export interface operations {
                 content?: never;
             };
             429: components["responses"]["RateLimited"];
+            503: components["responses"]["ServiceUnavailable"];
         };
     };
     admitDevQueue: {
@@ -1715,6 +1728,7 @@ export interface operations {
                 };
             };
             429: components["responses"]["RateLimited"];
+            503: components["responses"]["ServiceUnavailable"];
         };
     };
     getHold: {
@@ -1755,6 +1769,7 @@ export interface operations {
                 };
             };
             429: components["responses"]["RateLimited"];
+            503: components["responses"]["ServiceUnavailable"];
         };
     };
     releaseHold: {
@@ -1792,6 +1807,7 @@ export interface operations {
                 };
             };
             429: components["responses"]["RateLimited"];
+            503: components["responses"]["ServiceUnavailable"];
         };
     };
     getPublicEventForShowtime: {
@@ -1846,6 +1862,7 @@ export interface operations {
                 };
             };
             429: components["responses"]["RateLimited"];
+            503: components["responses"]["ServiceUnavailable"];
         };
     };
     getOrgShowtimeStats: {
@@ -2321,6 +2338,7 @@ export interface operations {
                     "application/problem+json": components["schemas"]["RetryProblem"];
                 };
             };
+            503: components["responses"]["ServiceUnavailable"];
         };
     };
     verifyOtp: {
@@ -2377,6 +2395,7 @@ export interface operations {
                     "application/problem+json": components["schemas"]["RetryProblem"];
                 };
             };
+            503: components["responses"]["ServiceUnavailable"];
         };
     };
     refreshSession: {

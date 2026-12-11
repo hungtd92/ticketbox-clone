@@ -30,8 +30,13 @@ const messages: Record<string, string> = {
 
 export class ApiProblem extends Error {
   constructor(problem?: { code?: string; retryAfterSeconds?: number; holdId?: string }) {
-    super(problem?.code === "rate_limited" && problem.retryAfterSeconds
-      ? `Bạn thao tác quá nhanh, vui lòng thử lại sau ${problem.retryAfterSeconds} giây`
+    const retryMessage = problem?.code === "service_unavailable"
+      ? "Hệ thống đang bận"
+      : problem?.code === "rate_limited"
+        ? "Bạn thao tác quá nhanh"
+        : undefined;
+    super(retryMessage && problem?.retryAfterSeconds
+      ? `${retryMessage}, vui lòng thử lại sau ${problem.retryAfterSeconds} giây`
       : messages[problem?.code ?? ""] ?? "Có lỗi xảy ra. Vui lòng thử lại.");
     this.holdId = problem?.holdId;
     this.code = problem?.code;

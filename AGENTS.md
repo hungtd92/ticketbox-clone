@@ -38,7 +38,12 @@ task obs:down           # dừng stack observability, giữ dữ liệu
 task obs:smoke          # kiểm tra Prometheus target và readiness của Grafana, Tempo, Loki
 task dev                # infra:up + backend + web
 task seed               # seed dữ liệu mẫu (cần Postgres)
-task load               # chạy k6 (Phase 4)
+task load:reset         # tạo lại ticketbox_load và FLUSHDB Redis DB 1
+task load:prepare       # migrate và seed ticketbox_load, ký token buyer
+task load:up            # backend và mock-payment profile loadtest
+task load               # chạy k6 theo SCENARIO và PROFILE
+task load:chaos         # chạy booking và restart Redis
+task load:verify        # kiểm tra bất biến loadtest và đếm user DB dev
 task e2e                # Playwright luồng mua vé trên môi trường dev (M2.6)
 task e2e:screens        # Playwright chụp màn hình các route ở 1280px và 375px vào test-results/screens/ (M2.8)
 pnpm exec playwright install   # tải trình duyệt cho E2E, một lần (M2.6)

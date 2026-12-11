@@ -803,6 +803,55 @@ FROM app.showtimes WHERE id = ?
     }
 
     @Test
+    void AC12_pausedRedisRejectsHoldQuicklyAndRecoversWithoutOversell() throws Exception {
+        String type = ticket(100_000, 1, 1);
+        String requestKey = key();
+        String payload =
+                """
+                {"showtimeId":"%s","items":[{"ticketTypeId":"%s","qty":1}]}
+                """
+                        .formatted(showtime, type);
+
+        var docker = REDIS.getDockerClient();
+        docker.pauseContainerCmd(REDIS.getContainerId()).exec();
+        try {
+            long started = System.nanoTime();
+            var response = send(buyer, "POST", "/holds", requestKey, payload);
+            assertThat(Duration.ofNanos(System.nanoTime() - started))
+                    .isLessThan(Duration.ofSeconds(2));
+            problem(response, 503, "service_unavailable");
+            assertThat(response.headers().firstValue("Content-Type").orElseThrow())
+                    .startsWith("application/problem+json");
+            assertThat(response.headers().firstValue("Retry-After")).contains("5");
+            assertThat(body(response, 503).path("retryAfterSeconds").asInt()).isEqualTo(5);
+            assertThat(
+                            jdbc.queryForObject(
+                                    "SELECT count(*) FROM inventory.holds WHERE showtime_id = ?",
+                                    Long.class,
+                                    showtime))
+                    .isZero();
+        } finally {
+            docker.unpauseContainerCmd(REDIS.getContainerId()).exec();
+        }
+
+        assertThat(
+                        body(send(buyer, "POST", "/holds", requestKey, payload), 201)
+                                .path("holdId")
+                                .asText())
+                .isNotBlank();
+        problem(send(UUID.randomUUID(), "POST", "/holds", key(), payload), 409, "sold_out");
+        assertThat(
+                        jdbc.queryForObject(
+                                """
+                                SELECT count(*) FROM inventory.ticket_types
+                                WHERE showtime_id = ? AND sold_qty + held_qty > total_qty
+                                """,
+                                Long.class,
+                                showtime))
+                .isZero();
+    }
+
+    @Test
     void holdDetailsArePrivateAndActiveConflictReturnsOwnedHoldId() throws Exception {
         String type = ticket(100_000, 10);
         String id = hold(buyer, type, 2).path("holdId").asText();
@@ -1703,6 +1752,10 @@ SELECT EXISTS (
     }
 
     private String ticket(long price, int max) {
+        return ticket(price, max, 10);
+    }
+
+    private String ticket(long price, int max, int total) {
         var now = Instant.now();
         var result =
                 inventory.createTicketType(
@@ -1713,7 +1766,7 @@ SELECT EXISTS (
                                         TicketTypeSettings.newBuilder()
                                                 .setName("Standard")
                                                 .setPrice(price)
-                                                .setTotalQty(10)
+                                                .setTotalQty(total)
                                                 .setMaxPerOrder(max)
                                                 .setSaleStartsAt(
                                                         com.google.protobuf.Timestamp.newBuilder()
