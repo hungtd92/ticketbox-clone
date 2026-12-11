@@ -215,14 +215,20 @@
 - [x] OpenTelemetry Java agent; Prometheus, Loki, Tempo, Grafana trong compose; dashboard: RPS, độ dài hàng đợi, tồn kho còn lại, lỗi theo endpoint.
 - **Kiểm tra:** SPEC AC13.
 
-### [~] M4.4 Load test
-- [x] `infra/k6`: kịch bản spike, booking (20% bỏ ngang), webhook storm, chaos (kill Redis).
-- [ ] Lưu kết quả vào `docs/loadtest/baseline.md` (dùng lại ở Phase 6).
-- **Kiểm tra:** SPEC AC7, AC10, AC11, AC12.
+### [x] M4.4 Load test
+- [x] `infra/k6` có spike, booking (20% bỏ ngang), webhook storm, chaos restart và chaos flush.
+- [x] Lưu kết quả đã đo và hướng dẫn bàn giao trong [baseline tải](docs/loadtest/baseline.md).
+- **Phạm vi đóng** gồm bốn kịch bản spike, booking, webhook và chaos restart cùng biến thể chaos flush đã chạy smoke, `load:verify` PASS. Spike laptop nhiều IP và một IP PASS AC10 trên SHA đo cuối `816b5d60c803542036fbd8b2eba6a6a7c0591ad8`. Công cụ `load:*`, Redis diagnostics và snapshot Prometheus hoàn chỉnh tại SHA `ba7d17b228529275e93e538c28089fec159a420d`. PM-007, PM-008 và PM-009 đã sửa. PM-010 ở trạng thái **Chấp nhận (theo dõi)**.
+
+### [ ] M4.5 Baseline tải đầy đủ (laptop + full)
+- [ ] Laptop: booking, webhook, chaos restart và chaos flush. Full: spike, spike `SINGLE_IP=true`, booking, webhook, chaos restart và chaos flush.
+- [ ] Điền đủ [baseline.md](docs/loadtest/baseline.md#cách-tiếp-tục-m45), đánh giá AC7, AC10, AC11 và AC12 ở full, kết luận điểm bão hòa.
+- **Bắt buộc xong trước Phase 6** để có mốc so sánh khi tách core sang Go.
+- **Kiểm tra** đạt mọi tiêu chí PASS/FAIL bắt buộc ở full, hoặc có phân tích và quyết định của người dùng cho từng tiêu chí FAIL.
 
 ---
 
-## Phase 5 — V2/V3 (chỉ làm khi Phase 0–4 xong)
+## Phase 5 — V2/V3 (sau khi hoàn thành Phase 0–4 đến M4.4)
 
 - [ ] M5.1 Seatmap + SSE (khoá ghế Redis `NX EX`, optimistic lock DB)
 - [ ] M5.2 Voucher
@@ -238,6 +244,8 @@
 
 ## Phase 6 — Tách core nóng sang Go
 
+Điều kiện bắt đầu là hoàn tất M4.5.
+
 Thứ tự: Queue → Inventory → Check-in. Mỗi core lặp lại các bước:
 
 - [ ] M6.1 `services/queue-go`: Gin (HTTP) + grpc-go (implement `queue.proto`) + go-redis (nạp cùng file Lua); verify JWT bằng JWKS.
@@ -252,10 +260,11 @@ Thứ tự: Queue → Inventory → Check-in. Mỗi core lặp lại các bướ
 
 _(Agent ghi vào đây khi gặp điểm không rõ hoặc cần vượt phạm vi. Mỗi dòng: ngày · milestone · câu hỏi.)_
 
-- 2026-12-11 · M4.4 · Vì sao đường Redis timeout trong spike laptop một IP khi EVAL/request bằng 0? Cần phân biệt nghẽn Redis, đường kết nối Lettuce và CPU dùng chung trước khi tiếp tục baseline. [PM-010](docs/postmortems/PM-010-spike-single-ip-redis-timeout.md)
-
+- 2026-12-12 · M4.5 (chuyển từ M4.4) · Nguyên nhân gốc của đợt Redis timeout PM-010 còn chưa xác định. Tiếp tục baseline theo quy tắc theo dõi đã chốt. Nếu có lại 503 cùng Redis server latency từ 100 ms trở lên hoặc khi CPU máy chưa bão hòa, giữ bằng chứng và mở lại PM-010. [PM-010](docs/postmortems/PM-010-spike-single-ip-redis-timeout.md)
 
 ## Nhật ký
+
+- 2026-12-12 · M4.4 · Đóng theo phạm vi; baseline đầy đủ chuyển sang M4.5 (người dùng tạm dừng để làm deployment).
 
 - 2026-12-11 · M4.4 · Baseline laptop và full, SHA `f230df0344db18df851063df91c70d7097a4632e`, dừng sau hai lượt spike laptop. Cả hai PASS AC10 và `task load:verify`, user dev 93 → 93. Lượt một IP FAIL ngưỡng `unexpected_5xx` với 1.049 HTTP 503 ở poll. Các kịch bản còn lại và full chưa đo. `task lint` PASS. Giữ `[~]`. [PM-010](docs/postmortems/PM-010-spike-single-ip-redis-timeout.md)
 

@@ -1,12 +1,21 @@
-# Baseline tải M4.4
+# Baseline tải M4.4–M4.5
 
 Dùng cùng cấu hình và cách tính dưới đây khi so sánh với Phase 6. Smoke xác nhận đường đi và bất biến trên bộ tải nhỏ.
+
+## Trạng thái
+
+**2026-12-12.** M4.4 đã đóng theo phạm vi đạt được. Baseline đầy đủ tạm dừng và chuyển sang M4.5. M4.5 bắt buộc hoàn tất trước Phase 6.
+
+- **SHA đo cuối** `816b5d60c803542036fbd8b2eba6a6a7c0591ad8`. Đã có số liệu smoke cho spike, booking, webhook, chaos restart và chaos flush. Hai lượt spike laptop nhiều IP và một IP đã đo trên SHA này, PASS AC10 và `load:verify`.
+- **SHA công cụ tại thời điểm đóng** `ba7d17b228529275e93e538c28089fec159a420d`. Diff từ SHA đo cuối gồm `Taskfile.yml`, `infra/k6/load.sh`, `infra/k6/redis-diagnostics.sh` và tài liệu baseline.
+- **Còn thiếu** laptop booking, webhook, chaos restart, chaos flush. Full còn cả sáu lượt, gồm spike nhiều IP và một IP, booking, webhook, chaos restart, chaos flush.
+- **PM-010 · Chấp nhận (theo dõi).** Hai lượt spike laptop cuối không tái hiện 503. Giữ điều kiện mở lại khi tiếp tục M4.5. [PM-010](../postmortems/PM-010-spike-single-ip-redis-timeout.md)
 
 ## Tóm tắt
 
 Hai lượt spike laptop trên SHA `816b5d60c803542036fbd8b2eba6a6a7c0591ad8` PASS AC10. P95 join nhiều IP và một IP lần lượt 10,45 ms và 7,38 ms. Lỗi join, HTTP 500 và HTTP 503 đều 0.
 Cả hai lượt PASS `task load:verify`. AC7 có 0 dòng oversell, kiểm tra paid và vé trùng đều 0 vi phạm. DB dev có 93 user trước và sau khi đo.
-Các lượt còn lại chờ SHA đã commit phần công cụ đo. AC7, AC10, AC11, AC12 và các bất biến ở full chưa có kết luận.
+Các lượt còn lại chuyển sang M4.5. AC7, AC10, AC11, AC12 và các bất biến ở full chưa có kết luận.
 
 ## Máy và cấu hình
 
@@ -40,11 +49,7 @@ Các mốc smoke, đối chứng PM-009 và spike dẫn đến PM-010 ở SHA `f
 
 ## Cách chạy và ghi nhận
 
-Hai lượt spike laptop đã đo trên SHA `816b5d60c803542036fbd8b2eba6a6a7c0591ad8`. Booking, webhook, chaos restart và chaos flush laptop, cùng toàn bộ profile full, sẽ đo trên SHA mới sau khi commit thay đổi công cụ. Ngoài bản ghi baseline này, diff giữa hai SHA dự kiến gồm `Taskfile.yml`, `infra/k6/load.sh` và `infra/k6/redis-diagnostics.sh`. Backend, kịch bản k6, ngưỡng và cấu hình loadtest giữ nguyên.
-
-Công cụ mới bật Redis diagnostics mặc định trong `task load` và `task load:chaos`. Mỗi lượt lưu và đối chiếu đủ ba cấu hình Redis trước và sau. Chaos restart lưu epoch stop/start và lúc bật lại diagnostics. Chaos flush lưu mốc FLUSHDB và thời điểm quan sát thấy tồn kho khớp để đối chiếu với mốc mở lại phòng chờ từ k6.
-
-Chạy `task infra:up` và `task obs:up`. Trước mỗi phép đo độc lập, dừng `task load:up` đang chạy, rồi chạy `task load:reset` và `task load:prepare PROFILE=<profile>`. Khởi động `task load:up` ở terminal khác, đợi backend và mock-payment sẵn sàng. Sau phép đo chạy `task load:verify`. Có thể chạy liên tiếp các smoke trên cùng fixture để kiểm tra nhanh, nhưng phải reset trước mỗi phép đo baseline.
+Redis diagnostics bật mặc định trong `task load` và `task load:chaos`. Mỗi lượt lưu và đối chiếu đủ ba thiết lập Redis trước và sau. Chaos restart lưu epoch stop/start và lúc bật lại diagnostics. Chaos flush lưu mốc FLUSHDB và thời điểm quan sát thấy tồn kho khớp để đối chiếu với mốc mở lại phòng chờ từ k6.
 
 | Profile | Buyer dùng trong queue | Vé suất (a) | Vé suất (b) | Join / poll |
 | --- | ---: | ---: | ---: | --- |
@@ -54,20 +59,55 @@ Chạy `task infra:up` và `task obs:up`. Trước mỗi phép đo độc lập,
 
 Executor `ramping-arrival-rate` khởi chạy 400 nhóm trong 60 giây ở full. Mỗi nhóm gồm 50 buyer. VU giãn các lượt join trong nhóm, tương đương khoảng 333 request join/giây trước khi bão hòa. Từng buyer có JWT và lịch poll riêng, cách 3 giây giữa các mốc. Spike tiếp tục poll sau khi được cấp lượt. Booking thay poll bằng giữ chỗ và thanh toán khi buyer được cấp lượt. k6 tái sử dụng kết nối và cùng tài nguyên máy với backend, do đó mô phỏng lưu lượng request theo người dùng, không đo chi phí duy trì 20.000 kết nối riêng. Khi máy bão hòa, ghi VU tối đa, request/giây, `dropped_iterations` và số mốc poll bị lỡ. Giữ cấu hình profile ở mức đã công bố.
 
-```bash
-task load SCENARIO=spike PROFILE=full
-task load SCENARIO=booking PROFILE=full
-task load SCENARIO=webhook PROFILE=full
-task load:chaos PROFILE=full
-```
-
-Thay `full` bằng `laptop` để đo ở mức tải 1/4. Webhook storm tạo 500 đơn ở full, 120 ở laptop và 10 ở smoke. Kịch bản gửi 3–5 bản giống nhau đồng thời cho mỗi đơn, thêm số webhook sai chữ ký bằng 10% số lượt gửi hợp lệ. Chaos dùng luồng booking, dừng Redis ở giây 60 và bật lại sau 30 giây. Smoke dùng mốc 6 và 8 giây để kiểm tra đường đi. Redis Compose lưu AOF nên cần ghi nhận kết quả poll sau restart để xác định trạng thái hàng đợi còn hay mất.
+Webhook storm tạo 500 đơn ở full, 120 ở laptop và 10 ở smoke. Kịch bản gửi 3–5 bản giống nhau đồng thời cho mỗi đơn, thêm số webhook sai chữ ký bằng 10% số lượt gửi hợp lệ. Chaos dùng luồng booking, dừng Redis ở giây 60 và bật lại sau 30 giây. Smoke dùng mốc 6 và 8 giây để kiểm tra đường đi. Redis Compose lưu AOF nên cần ghi nhận kết quả poll sau restart để xác định trạng thái hàng đợi còn hay mất.
 
 Các summary JSON, kết quả SQL và snapshot Prometheus nằm trong `test-results/load/`. Smoke ban đầu chạy ngày 2026-12-10 từ 23:49 đến 23:55 (UTC+7). Chaos được đo lại ngày 2026-12-11 lúc 00:18 (UTC+7). Các số thời gian trong bảng dùng ms. VU là đỉnh mẫu k6 nếu có, riêng storm ghi số VU đã chạy vì đợt tải kết thúc trước mẫu gauge định kỳ. `med` là p50. Khoảng từ thanh toán tới có vé tính từ lúc gửi request thanh toán đến lần poll đầu thấy đủ vé, gồm độ phân giải poll 3 giây. Tỷ lệ lỗi theo bước ghi cả lỗi nghiệp vụ như hết vé. Chỉ ngưỡng join và hold lấy từ SPEC. Spike còn có yêu cầu không 5xx. Kiểm tra bất biến tách khỏi các phép đo độ trễ.
 
-Dừng toàn bộ nếu có HTTP 500, có 503 thiếu Problem có mô tả, hoặc `load:verify` FAIL. Với `503 service_unavailable` ngoài cửa sổ chaos, đối chiếu SLOWLOG/LATENCY và độ trễ Lettuce cùng khung giờ. Ghi bão hòa môi trường đo khi Redis server dưới 100 ms và CPU máy đã bão hòa. Nếu Redis từ 100 ms hoặc CPU chưa bão hòa, dừng và mở lại PM-010. Giữ cấu hình tải khi gặp lỗi ngưỡng SPEC.
+## Cách tiếp tục (M4.5)
 
-Cửa sổ chaos restart tính từ lúc stop Redis đến 15 giây sau khi Redis start lại. Cửa sổ chaos flush tính từ khi FLUSHDB cho đến khi tồn kho và cấu hình phòng chờ đã đối soát, tối đa 30 giây. Ghi riêng 503 có Problem `service_unavailable` trên endpoint phụ thuộc Redis trong các cửa sổ này. Ghi `404 queue_not_found` sau flush là kết quả dự kiến.
+### Chuẩn bị
+
+- Đọc `AGENTS.md`, xác nhận SHA bằng `git rev-parse HEAD` và working tree sạch bằng `git status --short`. Dừng nếu có thay đổi code hoặc cấu hình chưa commit. Ghi SHA, thời gian và tài nguyên Docker Desktop thực tế. Mốc tham chiếu đang có là 12 vCPU và 10 GiB RAM cấu hình (Docker Engine báo khoảng 9,70 GiB).
+- Dừng `task dev` vì Redis dùng chung với loadtest. Kiểm tra hạ tầng bằng `task infra:ps`, xin chạy `task infra:up` nếu hạ tầng chưa chạy, sau đó xin chạy `task obs:up`. Ghi số user `ticketbox.app.users` trước phép đo đầu bằng số baseline do `task load:reset` lưu.
+- Đo bốn lượt laptop còn thiếu trước, rồi đo cả sáu lượt full. Dùng nhiều IP mặc định, trừ lượt spike full có `SINGLE_IP=true`. Xin duyệt từng lệnh nhóm B2 theo `AGENTS.md`.
+
+### Mỗi lượt dùng một fixture
+
+1. Dừng phiên `task load:up` trước đó.
+2. Chạy `task load:reset`, sau đó `task load:prepare PROFILE=<profile>`.
+3. Chạy `task load:up` ở terminal riêng. Đợi backend và mock-payment sẵn sàng.
+4. Chạy đúng lệnh ở hàng tương ứng. Mỗi hàng lệnh là một lượt độc lập.
+5. Chạy `task load:verify`, lưu output riêng và đối chiếu trạng thái Redis trước/sau của lượt đó.
+
+| Profile | Lệnh cho từng lượt còn thiếu |
+| --- | --- |
+| Laptop | `task load SCENARIO=booking PROFILE=laptop` |
+| Laptop | `task load SCENARIO=webhook PROFILE=laptop` |
+| Laptop | `task load:chaos PROFILE=laptop` |
+| Laptop | `task load:chaos MODE=flush PROFILE=laptop` |
+| Full | `task load SCENARIO=spike PROFILE=full` |
+| Full, một IP | `task load SCENARIO=spike PROFILE=full SINGLE_IP=true` |
+| Full | `task load SCENARIO=booking PROFILE=full` |
+| Full | `task load SCENARIO=webhook PROFILE=full` |
+| Full | `task load:chaos PROFILE=full` |
+| Full | `task load:chaos MODE=flush PROFILE=full` |
+
+### Quy tắc dừng và phân loại
+
+- Dừng toàn bộ nếu có HTTP 500, HTTP 503 thiếu Problem có mô tả, hoặc `load:verify` FAIL. Giữ hiện vật và mở postmortem trạng thái **Đang sửa** cho lỗi mới. Mở lại PM-010 khi đạt điều kiện bên dưới.
+- Ngoài cửa sổ chaos, đối chiếu `503 service_unavailable` và thời điểm timeout với SLOWLOG/LATENCY, độ trễ Lettuce, CPU hệ thống và backend. Redis server dưới 100 ms cùng CPU máy bão hòa thì ghi số lượng vào cột **503 (môi trường)** và tiếp tục. Redis server từ 100 ms hoặc CPU chưa bão hòa thì dừng và mở lại PM-010. Nếu thiếu dữ liệu cùng khung giờ, giữ hiện vật và làm rõ trước khi phân loại.
+- Cửa sổ chaos restart tính từ lúc stop Redis đến 15 giây sau khi Redis start lại. Cửa sổ chaos flush tính từ FLUSHDB đến khi tồn kho khớp và cấu hình phòng chờ đã phục hồi, tối đa 30 giây. Chỉ ghi `503 service_unavailable` có Problem mô tả ở endpoint phụ thuộc Redis trong hai cửa sổ vào cột **503 (chaos dự kiến)**. Ghi `404 queue_not_found` sau flush là dự kiến. Ngoài cửa sổ áp dụng quy tắc PM-010.
+- Ngưỡng SPEC FAIL được ghi vào bảng. Khi máy bão hòa hoặc container bị kill khiến lượt đo dở dang, ghi **không hoàn thành**, lưu bằng chứng và chuẩn bị lại fixture cho kịch bản kế tiếp. Giữ nguyên tải, kịch bản và ngưỡng. Luôn ưu tiên điều kiện dừng toàn bộ.
+
+### Hiện vật và kết luận
+
+- Lưu summary k6, kết quả `load:verify`, snapshot Prometheus theo cửa sổ, timestamp chaos và mẫu lỗi đã lọc trong `test-results/load/` với tiền tố run ID. Giữ thư mục `<run>-redis/` chứa SLOWLOG/LATENCY, INFO, CPU Docker và cấu hình Redis trước/sau. Đối chiếu đủ ba tham số đã khôi phục, kể cả khi lượt lỗi hoặc bị ngắt. Sao chép snapshot dùng tên chung sang tên theo run ID trước lượt tiếp theo.
+- Điền các hàng chưa đo. Ghi p50/p95/p99 theo bước, RPS/VU đỉnh, tỉ lệ lỗi, status/code, timeout, dropped iterations, EVAL/request, tốc độ cấp lượt và kết quả bất biến. Đối chiếu Hikari, CPU, lệnh Redis/s, fail-open, hàng đợi và p95 theo URI để kết luận điểm bão hòa, so sánh laptop/full và ghi ảnh hưởng của k6 chạy cùng máy.
+- Xác nhận số user dev cuối bằng số đầu. Tổng hợp PASS/FAIL ở full cho AC7, AC10, AC11, AC12 và các bất biến thanh toán, vé, chữ ký webhook, phục hồi tồn kho trong 120 giây và mở lại phòng chờ sau flush trong 30 giây. Nếu có FAIL, ghi phân tích và chờ quyết định của người dùng trước khi đóng M4.5.
+
+### Prompt bàn giao
+
+> Tiếp tục M4.5 theo `docs/loadtest/baseline.md`, mục “Cách tiếp tục (M4.5)”. Xác nhận SHA và working tree sạch, dừng `task dev`, xin từng lệnh nhóm B2. Đo bốn lượt laptop còn thiếu rồi sáu lượt full theo bảng, dùng fixture mới và chạy `load:verify` sau mỗi lượt. Áp dụng các cửa sổ chaos và quy tắc dừng PM-010, lưu hiện vật theo run ID. Điền baseline, kết luận điểm bão hòa và các tiêu chí full, xác nhận số user dev trước/sau. Không đổi code, cấu hình, kịch bản k6 hay ngưỡng. Chạy `task lint` và in lệnh commit gợi ý. Không commit.
 
 ## Spike
 
@@ -104,7 +144,7 @@ Thời điểm kết thúc bao gồm 5 giây để Prometheus scrape counter cu�
 
 ## Booking
 
-Các hàng chưa đo sẽ được điền sau khi commit công cụ thu số liệu.
+Các hàng chưa đo thuộc M4.5.
 
 | Profile | VU tối đa / RPS | p50 / p95 / p99 hold, order, payment và phát hành | Lỗi theo bước | AC11 / load:verify (AC7–AC9) | 503 (môi trường) | 503 (chaos dự kiến) |
 | --- | --- | --- | --- | --- | --- | --- |

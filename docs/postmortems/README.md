@@ -16,7 +16,7 @@ Mỗi lỗi đáng kể phát hiện qua test, CI, load test hoặc khi chạy t
 | [PM-003](PM-003-shortid-uuidv7-prefix.md) | Mã rút gọn `ORD-`/`HLD-` trùng do lấy đầu UUIDv7 | Ảnh `e2e:screens` | Thấp | Đã sửa |
 | [PM-004](PM-004-jdbc-stream-leak.md) | Rò kết nối JDBC do `JdbcClient.stream()` không đóng | `task dev` cạn pool | Cao | Đã sửa |
 | [PM-005](PM-005-slow-io-in-transaction.md) | Transaction giữ kết nối DB trong lúc gọi SMTP, MinIO, Meilisearch | Rà soát sau PM-004 | Trung bình | Đã sửa |
-| [PM-006](PM-006-maven-central-429.md) | Maven Central trả 429 trên CI | CI contracts | Thấp | Đã sửa (chạy lại) |
+| [PM-006](PM-006-maven-central-429.md) | Maven Central trả 429 trên CI | CI contracts | Thấp | Đã sửa (chạy lại), có phương án dự phòng |
 | [PM-007](PM-007-redis-down-hold-500.md) | Redis dừng thì `POST /holds` treo 7,7 giây rồi trả 500 | Chaos smoke M4.4 | Cao | Đã sửa |
 | [PM-008](PM-008-queue-config-lost-on-flush.md) | Redis mất dữ liệu thì phòng chờ đóng bán vô thời hạn | Chaos flush M4.4 | Cao | Đã sửa |
 | [PM-009](PM-009-spike-laptop-5xx.md) | Tranh chấp Bucket4j CAS gây quá tải Redis và HTTP 503 ở spike laptop | Baseline spike M4.4 | Trung bình | Đã sửa |
