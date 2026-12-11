@@ -255,6 +255,8 @@ _(Agent ghi vào đây khi gặp điểm không rõ hoặc cần vượt phạm 
 
 ## Nhật ký
 
+- 2026-12-11 · M4.4 · Queue lưu cấu hình phòng chờ trong PostgreSQL và tự phục hồi sau FLUSHDB. Buf lint, gen, lint và unit pass, Vitest xác nhận tự join sau xác minh mới, integration 95/95 pass. Smoke flush cấp queueId mới sau 24,041 giây, hold dùng token cũ trả 201, tồn kho khớp sau 20 giây, `task load:verify` pass, user dev 93 → 93. Giữ `[~]` chờ baseline full.
+
 - 2026-12-11 · M4.4 · Sửa phản hồi Redis outage thành 503 Problem `service_unavailable`, retry sau 5 giây. `task lint`, `task test:unit` và `task test:integration` (94/94, gồm AC12 pause Redis) pass. Smoke chaos pass 3/3 probe hold, p95 1,81 giây. Redis khớp PostgreSQL sau 1 giây, `task load:verify` pass, user dev 93 → 93. Giữ `[~]` chờ baseline full.
 
 - 2026-12-10 · M4.4 · Chốt tải theo SPEC (20.000 người/60 giây, 5.000 vé), mô phỏng theo request, ngưỡng theo SPEC + bất biến.

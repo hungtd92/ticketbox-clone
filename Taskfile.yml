@@ -279,10 +279,11 @@ tasks:
       - bash infra/k6/load.sh run
 
   load:chaos:
-    desc: Chạy booking dưới tải và restart Redis giữa chừng
+    desc: Chạy booking dưới tải rồi restart Redis hoặc xoá riêng DB 1
     env:
       PROFILE: '{{.PROFILE | default "full"}}'
       SCENARIO: chaos
+      CHAOS_MODE: '{{.MODE | default "restart"}}'
     cmds:
       - bash infra/k6/load.sh run
 

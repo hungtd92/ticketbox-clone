@@ -42,7 +42,7 @@ task load:reset         # tạo lại ticketbox_load và FLUSHDB Redis DB 1
 task load:prepare       # migrate và seed ticketbox_load, ký token buyer
 task load:up            # backend và mock-payment profile loadtest
 task load               # chạy k6 theo SCENARIO và PROFILE
-task load:chaos         # chạy booking và restart Redis
+task load:chaos         # chạy booking và restart Redis (MODE=flush chỉ xoá Redis DB 1)
 task load:verify        # kiểm tra bất biến loadtest và đếm user DB dev
 task e2e                # Playwright luồng mua vé trên môi trường dev (M2.6)
 task e2e:screens        # Playwright chụp màn hình các route ở 1280px và 375px vào test-results/screens/ (M2.8)
@@ -116,6 +116,9 @@ Dự án chạy Codex ở chế độ `--sandbox workspace-write --ask-for-appro
 - [ ] Không thêm tính năng ngoài phạm vi milestone.
 - [ ] Cập nhật `IMPLEMENTATION_PLAN.md`: đánh dấu `[x]`, thêm một dòng vào "Nhật ký".
 - [ ] Nếu có quyết định kiến trúc mới: thêm file ADR ngắn trong `docs/adr/` (ADR-001 ghi quyết định dùng Spring modular monolith và kế hoạch tách core nóng sang Go).
+- [ ] Nếu đã sửa một lỗi phát hiện qua test, CI, load test hoặc chạy thử (không phải lỗi trong lúc đang viết milestone):
+    thêm `docs/postmortems/PM-<số tiếp theo>-<mô-tả>.md` theo mẫu trong `docs/postmortems/README.md` và cập nhật mục lục.
+    Lỗi đang sửa dở thì để trạng thái `Đang sửa`.
 - [ ] **Không tự commit.** In ra lệnh commit gợi ý theo Conventional Commits để người dùng chạy, ví dụ:
   ```bash
   git add -A && git commit -m "feat(inventory): M2.1 hold with redis lua and db guard"

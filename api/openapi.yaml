@@ -193,7 +193,10 @@ paths:
         '401':
           description: Authentication required
         '404':
-          description: Entry does not exist or belongs to another buyer
+          description: queue_not_found (entry does not exist or belongs to another buyer)
+          content:
+            application/problem+json:
+              schema: {$ref: '#/components/schemas/Problem'}
   /api/v1/dev/queue/{queueId}/admit:
     post:
       tags: [DevQueue]

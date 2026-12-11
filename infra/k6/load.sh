@@ -8,6 +8,7 @@ results=test-results/load
 queued=019b76da-a800-7000-8100-00000000000a
 profile=${PROFILE:-smoke}
 scenario=${SCENARIO:-spike}
+chaos_mode=${CHAOS_MODE:-restart}
 
 case "$profile" in
     smoke|full) divisor=1; capacity=5000 ;;
@@ -77,7 +78,8 @@ verify() {
 
 latest_evidence() {
     find "$results" -maxdepth 1 -type f -name "$1" \
-        -newer "$results/dev-user-count.before" | LC_ALL=C sort -t- -k3 | tail -n 1
+        -newer "$results/dev-user-count.before" | awk -F- '{ for (i = 1; i <= NF; i++) if ($i ~ /^[0-9]+T[0-9]+Z/) print $i, $0 }' |
+        LC_ALL=C sort | tail -n 1 | cut -d ' ' -f 2-
 }
 
 verify_evidence() {
@@ -117,7 +119,7 @@ capture_observability() {
 }
 
 k6() {
-    GRAFANA_ADMIN_PASSWORD="${GRAFANA_ADMIN_PASSWORD:-unused-for-k6}" "${obs[@]}" run --rm --no-deps         --user "$(id -u):$(id -g)" -e PROFILE -e MOCK_PAYMENT_SECRET -e LOAD_RUN_ID         -e LOAD_SUMMARY -e CHAOS_START_EPOCH k6 "$@"
+    GRAFANA_ADMIN_PASSWORD="${GRAFANA_ADMIN_PASSWORD:-unused-for-k6}" "${obs[@]}" run --rm --no-deps         --user "$(id -u):$(id -g)" -e PROFILE -e MOCK_PAYMENT_SECRET -e LOAD_RUN_ID         -e LOAD_SUMMARY -e CHAOS_START_EPOCH -e CHAOS_MODE k6 "$@"
 }
 
 wait_until() {
@@ -161,7 +163,7 @@ fail_open_count() {
 
 chaos() {
     local pid stop_after=60 outage=30 stopped_at restarted_at fail_open_before fail_open_after
-    fail_open_before=$(fail_open_count) || return 1
+    if [[ "$chaos_mode" == restart ]]; then fail_open_before=$(fail_open_count) || return 1; fi
     if [[ "$profile" == smoke ]]; then stop_after=6; outage=8; fi
     # Allow time for container startup and setup before the shared test clock starts.
     export CHAOS_START_EPOCH=$(( $(date +%s) + 15 ))
@@ -169,16 +171,24 @@ chaos() {
     pid=$!
     wait_until "$(( CHAOS_START_EPOCH + stop_after ))"
     if ! kill -0 "$pid" 2>/dev/null; then wait "$pid"; return 1; fi
-    trap '"${compose[@]}" start redis >/dev/null' EXIT
-    "${compose[@]}" stop redis
-    stopped_at=$(date +%s)
-    wait_until "$(( stopped_at + outage ))"
-    restarted_at=$(date +%s)
-    "${compose[@]}" start redis
-    trap - EXIT
+    if [[ "$chaos_mode" == flush ]]; then
+        restarted_at=$(date +%s)
+        local reply
+        reply=$(redis FLUSHDB SYNC) && [[ "$reply" == OK ]] || { wait "$pid"; return 1; }
+        echo 'Flushed Redis DB 1'
+    else
+        trap '"${compose[@]}" start redis >/dev/null' EXIT
+        "${compose[@]}" stop redis || return 1
+        stopped_at=$(date +%s)
+        wait_until "$(( stopped_at + outage ))"
+        restarted_at=$(date +%s)
+        "${compose[@]}" start redis || return 1
+        trap - EXIT
+    fi
     local status=0
     check_recovery "$restarted_at" | tee "$results/$LOAD_RUN_ID-recovery.txt" || status=1
     wait "$pid" || status=1
+    if [[ "$chaos_mode" == flush ]]; then return "$status"; fi
     if fail_open_after=$(fail_open_count) && awk -v before="$fail_open_before" -v after="$fail_open_after" 'BEGIN { exit !(after > before) }'; then
         printf 'PASS Redis rate-limit fail-open counter (%s => %s)\n' "$fail_open_before" "$fail_open_after"
     else
@@ -193,13 +203,22 @@ run() {
     case "$scenario" in
         spike|booking) script=$scenario ;;
         webhook) script=webhook-storm ;;
-        chaos) script=chaos-redis ;;
+        chaos)
+            script=chaos-redis
+            case "$chaos_mode" in
+                restart|flush) ;;
+                *) echo 'MODE must be restart or flush' >&2; return 2 ;;
+            esac
+            export CHAOS_MODE="$chaos_mode"
+            ;;
         *) echo 'SCENARIO must be spike, booking, webhook or chaos' >&2; return 2 ;;
     esac
     check_capacity
     export_keys
     export PROFILE="$profile"
-    export LOAD_RUN_ID="$scenario-$profile-$(date -u +%Y%m%dT%H%M%SZ)"
+    local run_name=$scenario
+    if [[ "$scenario" == chaos && "$chaos_mode" == flush ]]; then run_name=chaos-flush; fi
+    export LOAD_RUN_ID="$run_name-$profile-$(date -u +%Y%m%dT%H%M%SZ)"
     export LOAD_SUMMARY="/results/$LOAD_RUN_ID.json"
     for other in spike booking webhook-storm chaos-redis; do
         k6 inspect "/scripts/$other.js" >/dev/null

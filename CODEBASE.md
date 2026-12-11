@@ -63,6 +63,7 @@ ticketbox-clone/
 ├─ docs/
 │  ├─ adr/
 │  │  └─ ADR-001-modular-monolith-and-go-extraction.md
+│  ├─ postmortems/                    # mỗi lỗi đáng kể một bản ghi ngắn; README.md có mục lục và mẫu
 │  ├─ design/
 │  │  ├─ UI_SPEC.md                   # đặc tả UI đã duyệt (bản CR-002) — nguồn chính
 │  │  ├─ stitch/                      # bản xuất Stitch, chỉ để tham chiếu, không chép code

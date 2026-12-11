@@ -1620,12 +1620,14 @@ export interface operations {
                 };
                 content?: never;
             };
-            /** @description Entry does not exist or belongs to another buyer */
+            /** @description queue_not_found (entry does not exist or belongs to another buyer) */
             404: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
             };
             429: components["responses"]["RateLimited"];
             503: components["responses"]["ServiceUnavailable"];

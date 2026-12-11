@@ -30,6 +30,9 @@ export function WaitingRoom({ showtimeId }: { showtimeId: string }) {
   const token = session.data?.accessToken;
   const [turnstile, setTurnstile] = useState("");
   const [challenge, setChallenge] = useState(0);
+  const [recovering, setRecovering] = useState(false);
+  const [rejoined, setRejoined] = useState(false);
+  const retriedRecovery = useRef(false);
   const event = useShowtimeEvent(showtimeId);
   const showtime = event.data?.showtimes.find((item) => item.id === showtimeId);
   const initial = useRef({ id: "", position: 0 });
@@ -44,7 +47,13 @@ export function WaitingRoom({ showtimeId }: { showtimeId: string }) {
       if (!data) throw new ApiProblem(error);
       return data.queueId;
     },
-    onSuccess: (id) => queueEntry(user!, showtimeId).setId(id),
+    onSuccess: (id) => {
+      queueEntry(user!, showtimeId).setId(id);
+      if (recovering) {
+        setRecovering(false);
+        setRejoined(true);
+      }
+    },
     onSettled: () => {
       setTurnstile("");
       setChallenge((value) => value + 1);
@@ -71,7 +80,7 @@ export function WaitingRoom({ showtimeId }: { showtimeId: string }) {
           retryAfterMs: Number.isFinite(seconds) && seconds > 0 ? seconds * 1000 : 3000,
         };
       }
-      if (response.status === 404) return { status: { state: "expired" as const, position: 0, ahead: 0, etaSeconds: 0 }, start: 0 };
+      if (response.status === 404 && error?.code !== "queue_not_found") return { status: { state: "expired" as const, position: 0, ahead: 0, etaSeconds: 0 }, start: 0 };
       if (!data) throw new ApiProblem(error);
       if (initial.current.id !== queueId || initial.current.position === 0) {
         initial.current = { id: queueId!, position: data.position };
@@ -80,6 +89,40 @@ export function WaitingRoom({ showtimeId }: { showtimeId: string }) {
       return { status: data, start: initial.current.position };
     },
   });
+  const lostEntry = status.error instanceof ApiProblem && status.error.code === "queue_not_found";
+  const submitJoin = join.mutate;
+  const resetJoin = join.reset;
+  const joinError = join.error;
+  useEffect(() => {
+    if (!lostEntry || !user || !queueId || handled.current === queueId) return;
+    handled.current = queueId;
+    const entry = queueEntry(user, showtimeId);
+    entry.setId();
+    entry.setAdmission();
+    retriedRecovery.current = false;
+    queueMicrotask(() => {
+      setRecovering(true);
+      setRejoined(false);
+      setTurnstile("");
+      setChallenge((value) => value + 1);
+      resetJoin();
+    });
+  }, [lostEntry, queueId, resetJoin, showtimeId, user]);
+
+  useEffect(() => {
+    if (recovering && !queueId && turnstile && !join.isPending && !joinError) submitJoin(turnstile);
+  }, [join.isPending, joinError, queueId, recovering, submitJoin, turnstile]);
+
+  useEffect(() => {
+    if (!recovering || retriedRecovery.current ||
+        !(joinError instanceof ApiProblem) || joinError.code !== "queue_not_open") return;
+    const timer = setTimeout(() => {
+      retriedRecovery.current = true;
+      resetJoin();
+    }, 30_000);
+    return () => clearTimeout(timer);
+  }, [joinError, recovering, resetJoin]);
+
   const availability = useQuery({
     queryKey: ["queue-limit", showtimeId],
     queryFn: async ({ signal }) => {
@@ -146,7 +189,7 @@ export function WaitingRoom({ showtimeId }: { showtimeId: string }) {
   }, [createHold, entryStatus, event.data, queueId, router, showtimeId, user]);
 
   const rejected = hold.error instanceof ApiProblem && hold.error.code === "queue_token_invalid";
-  const error = join.error ?? status.error ?? session.error ?? event.error
+  const error = join.error ?? (lostEntry ? null : status.error) ?? session.error ?? event.error
     ?? (rejected && entryStatus?.state !== "admitted" ? null : hold.error)
     ?? simulate.error;
   const saleStart = showtime ? Date.parse(showtime.saleStartsAt) : undefined;
@@ -160,6 +203,10 @@ export function WaitingRoom({ showtimeId }: { showtimeId: string }) {
         <h1 className="text-headline-sm font-bold">{waiting ? "Bạn đang trong hàng đợi" : "Phòng chờ mua vé"}</h1>
         <p className="mx-auto max-w-md text-body-md text-muted">Giữ trang này mở. Khi đến lượt, bạn sẽ được chuyển sang bước chọn vé. Tải lại trang không làm mất chỗ của bạn.</p>
       </div>
+      {(recovering || rejoined) && <p role="status">
+        {rejoined ? "Phòng chờ vừa khởi động lại, bạn đã được xếp lại hàng"
+          : "Phòng chờ vừa khởi động lại. Đang xếp lại hàng…"}
+      </p>}
       {error && <div role="alert" className="space-y-gutter-sm text-danger">
         <p>{queueNotOpen && saleStart !== undefined && showtime?.saleStatus === "upcoming_sale"
           ? `Phòng chờ mở lúc ${eventTime(new Date(saleStart - 15 * 60_000).toISOString())}`
@@ -176,7 +223,8 @@ export function WaitingRoom({ showtimeId }: { showtimeId: string }) {
       </div>}
       {!queueId && token && user && <div className="grid justify-items-center gap-gutter-sm">
         <Turnstile token={turnstile} onToken={setTurnstile} resetKey={challenge} />
-        <Button disabled={!turnstile || join.isPending} onClick={() => join.mutate(turnstile)}>Vào hàng đợi</Button>
+        {!recovering && <Button disabled={!turnstile || join.isPending}
+          onClick={() => join.mutate(turnstile)}>Vào hàng đợi</Button>}
       </div>}
       {!!queueId && !waiting && !error && <p role="status">{entryStatus?.state === "admitted" ? "Đã đến lượt bạn. Đang chuyển tiếp…" : "Đang tải vị trí…"}</p>}
       {waiting && <>

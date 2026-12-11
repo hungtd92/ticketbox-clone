@@ -33,6 +33,7 @@ ticketbox:
   seed:
     load-capacity-divisor: ${LOADTEST_INVENTORY_DIVISOR:1}
     locations:
+      queue: classpath:db/loadtest/queue
       app: classpath:db/loadtest/app
       inventory: classpath:db/loadtest/inventory
 

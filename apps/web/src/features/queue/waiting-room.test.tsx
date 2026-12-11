@@ -123,3 +123,26 @@ test("delays queue polling until Retry-After without displaying an error", async
   await act(async () => vi.advanceTimersByTimeAsync(1000));
   expect(polls).toBe(3);
 });
+
+test("rejoins after queue_not_found with a fresh Turnstile token and displays the recovery notice", async () => {
+  queueEntry("buyer", "show").setId("lost-entry");
+  mocks.get.mockImplementation(async (path: string, options: { params: { path: { queueId?: string } } }) => {
+    if (path.endsWith("/availability")) return { data: { items: [] }, response: { status: 200 } };
+    return options.params.path.queueId === "lost-entry"
+      ? { error: { code: "queue_not_found" }, response: { status: 404 } }
+      : { data: waiting, response: { status: 200 } };
+  });
+  mocks.post.mockResolvedValue({ data: { queueId: "rejoined" } });
+
+  mount();
+  const captcha = await screen.findByRole("checkbox", { name: "Xác minh (dev)" });
+  expect(mocks.post).not.toHaveBeenCalled();
+  fireEvent.click(captcha);
+  await screen.findByText("Phòng chờ vừa khởi động lại, bạn đã được xếp lại hàng");
+  await screen.findByText("#1.284");
+  expect(queueEntry("buyer", "show").id()).toBe("rejoined");
+  expect(mocks.post).toHaveBeenCalledExactlyOnceWith("/api/v1/showtimes/{showtimeId}/queue/join",
+    expect.objectContaining({
+      params: expect.objectContaining({ header: expect.objectContaining({ "X-Turnstile-Token": "dev-pass" }) }),
+    }));
+});

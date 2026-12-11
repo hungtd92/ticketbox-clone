@@ -1,26 +1,31 @@
 package vn.ticketbox;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.awaitility.Awaitility.await;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.google.protobuf.Timestamp;
+import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.web.client.TestRestTemplate;
+import org.springframework.data.redis.core.RedisCallback;
 import org.springframework.http.HttpEntity;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpMethod;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
+import org.springframework.jdbc.core.JdbcTemplate;
 import ticketbox.inventory.v1.CreateTicketTypeRequest;
 import ticketbox.inventory.v1.SetShowtimesBookableRequest;
 import ticketbox.inventory.v1.TicketTypeSettings;
 import vn.ticketbox.inventory.api.InventoryPort;
 import vn.ticketbox.platform.security.JwtIssuer;
+import vn.ticketbox.queue.api.QueueException;
 import vn.ticketbox.queue.internal.QueueAdmitScheduler;
 
 class E7_queueTokenInvalid_holdRejectedIT extends QueueIntegrationFixture {
@@ -28,6 +33,7 @@ class E7_queueTokenInvalid_holdRejectedIT extends QueueIntegrationFixture {
     @Autowired InventoryPort inventory;
     @Autowired TestRestTemplate http;
     @Autowired QueueAdmitScheduler scheduler;
+    @Autowired JdbcTemplate jdbc;
 
     @Test
     void E7_rejectsInvalidTokensAndAcceptsAnAdmissionFromTheQueue() {
@@ -91,7 +97,78 @@ class E7_queueTokenInvalid_holdRejectedIT extends QueueIntegrationFixture {
                 .isEqualTo(HttpStatus.CREATED);
     }
 
+    @Test
+    void AC12_flushRebuildsQueueAndPreservesIssuedTokens() {
+        UUID buyer = UUID.randomUUID();
+        UUID competingBuyer = UUID.randomUUID();
+        UUID tier = ticket(showtime, true, 1);
+        configure(Instant.now().minusSeconds(60));
+        var oldEntry = join(buyer);
+        var competingEntry = join(competingBuyer);
+        await().atMost(Duration.ofSeconds(3))
+                .untilAsserted(
+                        () -> {
+                            scheduler.admit();
+                            assertThat(queue.getStatus(status(buyer, oldEntry)).getQueueToken())
+                                    .isNotBlank();
+                            assertThat(
+                                            queue.getStatus(status(competingBuyer, competingEntry))
+                                                    .getQueueToken())
+                                    .isNotBlank();
+                        });
+        String token = queue.getStatus(status(buyer, oldEntry)).getQueueToken();
+        String competingToken =
+                queue.getStatus(status(competingBuyer, competingEntry)).getQueueToken();
+        assertThat(competingToken).isNotBlank();
+
+        redis.execute(
+                (RedisCallback<Void>)
+                        connection -> {
+                            connection.serverCommands().flushDb();
+                            return null;
+                        });
+        var headers = new HttpHeaders();
+        headers.setBearerAuth(tokens.issue(buyer, "buyer"));
+        var missing =
+                http.exchange(
+                        "/api/v1/queue/" + oldEntry.getQueueId(),
+                        HttpMethod.GET,
+                        new HttpEntity<>(headers),
+                        JsonNode.class);
+        assertThat(missing.getStatusCode()).isEqualTo(HttpStatus.NOT_FOUND);
+        assertThat(missing.getBody().path("code").asText()).isEqualTo("queue_not_found");
+        assertThat(hold(buyer, showtime, tier, token).getStatusCode())
+                .isEqualTo(HttpStatus.CREATED);
+        assertThat(
+                        hold(competingBuyer, showtime, tier, competingToken)
+                                .getBody()
+                                .path("code")
+                                .asText())
+                .isEqualTo("sold_out");
+
+        await().ignoreException(QueueException.class)
+                .pollInterval(Duration.ofMillis(100))
+                .atMost(Duration.ofSeconds(30))
+                .untilAsserted(
+                        () ->
+                                assertThat(join(buyer).getQueueId())
+                                        .isNotEqualTo(oldEntry.getQueueId()));
+        assertThat(
+                        jdbc.queryForObject(
+                                """
+                                SELECT count(*) FROM inventory.ticket_types
+                                WHERE showtime_id = ? AND sold_qty + held_qty > total_qty
+                                """,
+                                Long.class,
+                                showtime))
+                .isZero();
+    }
+
     private UUID ticket(UUID show, boolean required) {
+        return ticket(show, required, 100);
+    }
+
+    private UUID ticket(UUID show, boolean required, int quantity) {
         Instant now = Instant.now();
         var ticket =
                 inventory.createTicketType(
@@ -102,7 +179,7 @@ class E7_queueTokenInvalid_holdRejectedIT extends QueueIntegrationFixture {
                                         TicketTypeSettings.newBuilder()
                                                 .setName("Standard")
                                                 .setPrice(350_000)
-                                                .setTotalQty(100)
+                                                .setTotalQty(quantity)
                                                 .setMaxPerOrder(4)
                                                 .setSaleStartsAt(
                                                         Timestamp.newBuilder()

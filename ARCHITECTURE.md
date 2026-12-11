@@ -133,6 +133,7 @@ ticketbox-clone/
 1. Trang sự kiện phục vụ từ cache/ISR.
 2. `POST /api/v1/showtimes/{showtimeId}/queue/join` → Redis `ZADD` với số thứ tự từ `INCR`. Turnstile và Bucket4j được bổ sung ở M4.2.
 3. Scheduler của Queue mỗi giây cho N người đầu hàng vào cửa (cấu hình được, ví dụ 200/giây), cấp `queueToken` (JWT, hạn 10 phút).
+   Queue lưu cấu hình từng suất trong PostgreSQL (`queue.showtime_queue_config`). Tác vụ đối soát mỗi 30 giây dùng lease Redis theo ADR-008 để dựng lại cấu hình và tập suất cho scheduler. Vị trí chờ chỉ có trong Redis và có thể mất. Web xin vị trí mới sau `404 queue_not_found` với lượt xác minh Turnstile mới. JWT đã cấp vẫn dùng được trong thời hạn hiệu lực.
 4. `POST /holds` (kèm token) → `InventoryPort.hold(HoldRequest)`:
    - Với suất yêu cầu phòng chờ, Inventory xác thực `queueToken` không trạng thái qua JWKS, kể cả khi tách sang Go ở Phase 6. Token thiếu hoặc không hợp lệ trả `403 queue_token_invalid`.
    - Chạy `hold.lua`: kiểm tra và trừ tồn kho atomic trên Redis.

@@ -25,14 +25,13 @@ import vn.ticketbox.queue.api.QueueException;
 
 @Service
 public class QueueService {
-    private static final String OPEN = "queue:open";
-    private static final RedisScript<Long> CONFIGURE = script("configure", Long.class);
     private static final RedisScript<List> ADMIT = script("admit", List.class);
     private static final RedisScript<List> JOIN = script("join", List.class);
     private static final RedisScript<List> STATUS = script("status", List.class);
 
     private final StringRedisTemplate redis;
     private final JwtIssuer issuer;
+    private final QueueConfiguration configuration;
     private final int rate;
     private final MeterRegistry metrics;
     private final MultiGauge waiting;
@@ -40,6 +39,7 @@ public class QueueService {
     QueueService(
             StringRedisTemplate redis,
             JwtIssuer issuer,
+            QueueConfiguration configuration,
             MeterRegistry metrics,
             @Value("${ticketbox.queue-admit-rate:200}") int rate) {
         if (rate < 1) {
@@ -47,6 +47,7 @@ public class QueueService {
         }
         this.redis = redis;
         this.issuer = issuer;
+        this.configuration = configuration;
         this.rate = rate;
         this.metrics = metrics;
         this.waiting = MultiGauge.builder(MetricNames.QUEUE_WAITING).register(metrics);
@@ -126,18 +127,11 @@ public class QueueService {
     }
 
     public void configure(ConfigureShowtimeRequest request) {
-        String showtime = UUID.fromString(request.getShowtimeId()).toString();
-        redis.execute(
-                CONFIGURE,
-                List.of(prefix(showtime) + "config", OPEN),
-                showtime,
-                Boolean.toString(request.getQueueEnabled()),
-                Long.toString(request.getSaleStartsAtEpochMillis()),
-                Long.toString(request.getSaleEndsAtEpochMillis()));
+        configuration.configure(request);
     }
 
     void admit(Runnable renew) {
-        var showtimes = redis.opsForSet().members(OPEN);
+        var showtimes = redis.opsForSet().members(QueueConfiguration.OPEN);
         if (showtimes == null) {
             return;
         }
@@ -147,7 +141,11 @@ public class QueueService {
             var result =
                     redis.execute(
                             ADMIT,
-                            List.of(prefix + "config", prefix + "waiting", prefix + "tick", OPEN),
+                            List.of(
+                                    prefix + "config",
+                                    prefix + "waiting",
+                                    prefix + "tick",
+                                    QueueConfiguration.OPEN),
                             prefix,
                             now(),
                             Integer.toString(rate),
@@ -161,7 +159,7 @@ public class QueueService {
 
     @Scheduled(fixedDelay = 15000)
     void refreshWaiting() {
-        var showtimes = redis.opsForSet().members(OPEN);
+        var showtimes = redis.opsForSet().members(QueueConfiguration.OPEN);
         if (showtimes != null) {
             waiting.register(
                     showtimes.stream()
