@@ -1,0 +1,19 @@
+# Deployment — VéHub (Ticketbox Clone)
+
+> Thiết kế triển khai kết hợp **VPS + AWS**, phục vụ hai mục tiêu: học AWS thực hành (Kubernetes, CI/CD, các chủ đề chính của **AWS Certified Solutions Architect – Associate, SAA-C03**) và có môi trường demo luôn bật với chi phí thấp.
+> Quyết định kiến trúc: `docs/adr/ADR-012-hybrid-vps-aws-deployment.md`. Vị trí file: `CODEBASE.md`.
+
+| File | Nội dung |
+|---|---|
+| [ARCHITECTURE.md](ARCHITECTURE.md) | Sơ đồ kiến trúc, vai trò VPS/AWS, chi tiết từng thành phần |
+| [CICD.md](CICD.md) | Luồng GitOps, workflow GitHub Actions, IAM qua OIDC, secret, migration, rollback |
+| [ROADMAP.md](ROADMAP.md) | Lộ trình D1–D9, đối chiếu miền thi SAA-C03, kiểm soát chi phí |
+
+## Nguyên tắc chính
+
+1. **VPS đóng vai on-premises**, AWS là môi trường học chính. Có cả hai để thực hành hybrid (Site-to-Site VPN), DR và migration như đề thi hỏi.
+2. **Thứ bị gọi nhiều lần trong một request (Postgres, Redis) đặt cạnh ứng dụng**, không vắt qua VPS ↔ AWS (vài chục ms mỗi lượt).
+3. **GitOps:** GitHub Actions chỉ build image và ghi tag vào `deploy/`; Argo CD trong từng cluster kéo về. Actions không giữ kubeconfig.
+4. **Build một lần, promote bằng tag:** staging và prod chạy cùng digest image.
+5. **Không có access key AWS tĩnh trong CI:** GitHub Actions assume IAM role qua OIDC.
+6. **Mọi thứ trên AWS bằng Terraform**, huỷ được bằng một lệnh; các tài nguyên tính tiền theo giờ huỷ sau mỗi buổi lab.

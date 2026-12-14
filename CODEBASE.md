@@ -1,13 +1,13 @@
 # CODEBASE — Ticketbox Clone
 
 > Bản đồ codebase: **file nào nằm ở đâu, thuộc module nào, được phép phụ thuộc vào đâu.**
-> Ký hiệu: `[gen]` = code sinh tự động, không sửa tay · `[P6]` = chỉ có từ Phase 6 · `[V2]` = từ V2.
+> Ký hiệu: `[gen]` = code sinh tự động, không sửa tay · `[P6]` = chỉ có từ Phase 6 · `[V2]` = từ V2 · `[D]` = chỉ có từ Phase D (deployment, xem `docs/deployment/ROADMAP.md`).
 
 ## 0. Hướng dẫn cho AI agent
 
 - **Đây là nguồn sự thật về vị trí file.** Trước khi tạo file mới, tìm đúng chỗ của nó trong mục 1–4. Không tự tạo thư mục cấp cao mới, không đổi tên thư mục đã có.
 - **Chỉ tạo những thư mục thuộc milestone đang làm** (xem bảng ở mục 7). Ví dụ: đang làm M0.2 thì không tạo `modules/queue/internal/QueueScheduler.java`.
-- **Không tạo trước `services/*-go`** khi chưa tới Phase 6.
+- **Không tạo trước `services/*-go`** khi chưa tới Phase 6. **Không tạo trước `deploy/`, `infra/terraform/` và các workflow `[D]`** khi chưa tới milestone D tương ứng.
 - Tên file trong cây thư mục là **gợi ý bắt buộc về vị trí và vai trò**. Được thêm file phụ (helper, test) trong cùng package; không được đặt logic vào package khác.
 - Cần thư mục hoặc module không có trong tài liệu này → ghi vào "Câu hỏi mở" của `IMPLEMENTATION_PLAN.md`, đề xuất vị trí, chờ duyệt rồi cập nhật file này.
 
@@ -63,7 +63,13 @@ ticketbox-clone/
 │
 ├─ docs/
 │  ├─ adr/
-│  │  └─ ADR-001-modular-monolith-and-go-extraction.md
+│  │  ├─ ADR-001-modular-monolith-and-go-extraction.md
+│  │  └─ ADR-012-hybrid-vps-aws-deployment.md   # VPS on-prem + AWS, GitOps
+│  ├─ deployment/                     # thiết kế triển khai VPS + AWS — nguồn chính cho Phase D
+│  │  ├─ README.md                    # mục lục và nguyên tắc
+│  │  ├─ ARCHITECTURE.md              # sơ đồ, vai trò VPS/AWS, chi tiết thành phần, khác biệt môi trường
+│  │  ├─ CICD.md                      # luồng GitOps, workflow, IAM OIDC, secret, migration, rollback
+│  │  └─ ROADMAP.md                   # milestone D1–D9, đối chiếu SAA-C03, kiểm soát chi phí
 │  ├─ postmortems/                    # mỗi lỗi đáng kể một bản ghi ngắn; README.md có mục lục và mẫu
 │  ├─ design/
 │  │  ├─ UI_SPEC.md                   # đặc tả UI đã duyệt (bản CR-002) — nguồn chính
@@ -105,7 +111,22 @@ ticketbox-clone/
 │  ├─ inventory-go/
 │  └─ checkin-go/
 │
+├─ deploy/                            # [D] cấu hình triển khai Kubernetes — Argo CD đọc thư mục này
+│  ├─ charts/ticketbox/               # Helm chart: backend, web, checkin, mock-payment, job migration Flyway
+│  ├─ envs/
+│  │  ├─ staging/                     # values.yaml (tag image do CI ghi), secrets.enc.yaml (SOPS + age) — k3s trên VPS
+│  │  └─ prod/                        # values.yaml (tag chỉ đổi qua promote.yml) — EKS
+│  └─ argocd/                         # Argo CD Application/AppProject cho từng cluster
+│
 ├─ infra/
+│  ├─ terraform/                      # [D] hạ tầng AWS — chỉ tạo tài nguyên AWS qua đây
+│  │  ├─ bootstrap/                   # bucket state, OIDC provider GitHub, role gha-ecr-push/tf-plan/tf-apply, Budgets (D1)
+│  │  ├─ network/                     # VPC 2 AZ, subnet, NAT, VPC endpoint, Flow Logs, VPN gateway (D4, D7)
+│  │  ├─ data/                        # RDS, ElastiCache, S3, SES, SQS/SNS, Secrets Manager, KMS (D5, D8)
+│  │  ├─ eks/                         # cluster, node group, add-on, IRSA/Pod Identity (D6)
+│  │  ├─ edge/                        # Route 53, ACM, CloudFront, WAF (D6)
+│  │  └─ modules/                     # module Terraform dùng chung giữa các stack
+│  ├─ vps/                            # [D] script dựng VPS: k3s, Argo CD, strongSwan, backup Postgres lên S3 (D3, D7)
 │  ├─ docker-compose.yml              # postgres, redis, mailpit, meilisearch, minio
 │  ├─ docker-compose.observability.yml# collector, prometheus, loki, tempo, grafana
 │  ├─ observability/                 # cấu hình Collector, Prometheus, Loki, Tempo và probe
@@ -127,7 +148,12 @@ ticketbox-clone/
    ├─ backend.yml                     # gradle test + architecture-tests
    ├─ contracts.yml                   # buf lint, buf breaking, task gen không tạo diff
    ├─ frontend.yml                    # lint, typecheck, build
-   └─ e2e.yml
+   ├─ e2e.yml
+   ├─ images.yml                      # [D] build multi-arch, Trivy, push ECR (OIDC), ghi tag deploy/envs/staging
+   ├─ smoke.yml                       # [D] E2E smoke trên staging sau khi Argo CD sync
+   ├─ promote.yml                     # [D] environment production có duyệt, ghi cùng tag vào deploy/envs/prod
+   ├─ terraform.yml                   # [D] PR: fmt/validate/tflint/checkov/plan; merge: apply sau duyệt
+   └─ lab-destroy.yml                 # [D] huỷ tài nguyên AWS tính tiền theo giờ (bấm tay hoặc lịch đêm)
 ```
 
 ---
@@ -395,6 +421,8 @@ services/inventory-go/
 | `infra/grafana/dashboards/ticketbox.json` | Dashboard AC13, biến suất diễn và cửa sổ đo |
 | `.codex/config.toml` | Sandbox của Codex: `workspace-write`, `on-request`, `network_access = false` |
 | `.codex/rules/ticketbox.rules` | Nhóm B1 (`gen`, `lint`, `test:unit`, `smoke`, `infra:ps`) chạy không cần duyệt; cấm `git commit/push/reset/rebase` và lệnh Docker xoá dữ liệu |
+| `deploy/envs/<env>/values.yaml` `[D]` | Tag image, replica, host, endpoint DB/Redis/S3/SES theo môi trường. Tag staging do CI ghi, tag prod chỉ đổi qua `promote.yml` |
+| `infra/terraform/<stack>/` `[D]` | Mỗi stack có `backend.tf` (state S3), `variables.tf`, `outputs.tf`; khoá AWS không bao giờ nằm trong repo (CI dùng OIDC) |
 
 ---
 
@@ -428,3 +456,10 @@ services/inventory-go/
 | M3.x | `modules/checkin`, `apps/checkin` |
 | M4.x | `modules/queue`, `platform/ratelimit`, `infra/docker-compose.observability.yml`, `infra/k6`, `docs/loadtest/baseline.md` |
 | M6.x | `services/*-go`, `adapter/grpc/*` trong từng core nóng |
+| D1 | `infra/terraform/bootstrap/` |
+| D2 | `Dockerfile` cạnh mỗi app (`backend/app`, `backend/mock-payment`, `apps/web`, `apps/checkin`), `.github/workflows/images.yml` |
+| D3 | `deploy/charts/ticketbox/`, `deploy/envs/staging/`, `deploy/argocd/`, `infra/vps/`, `.github/workflows/smoke.yml` |
+| D4 | `infra/terraform/network/`, `infra/terraform/modules/`, `.github/workflows/terraform.yml`, `.github/workflows/lab-destroy.yml` |
+| D5 | `infra/terraform/data/` |
+| D6 | `infra/terraform/eks/`, `infra/terraform/edge/`, `deploy/envs/prod/`, `.github/workflows/promote.yml` |
+| D7–D9 | Bổ sung trong các stack Terraform và `infra/vps/` đã có; không tạo thư mục cấp cao mới |
