@@ -35,3 +35,33 @@ prefix_rule(
     decision = "forbidden",
     justification = "Xoá container, volume, image do người dùng tự làm.",
 )
+
+prefix_rule(
+    pattern = ["task", ["tf:fmt", "tf:validate", "deploy:lint"]],
+    decision = "allow",
+    justification = "Phase D: kiểm tra Terraform/Helm cục bộ, không gọi AWS"
+)
+
+prefix_rule(
+    pattern = ["terraform", ["apply", "destroy", "import", "state"]],
+    decision = "forbidden",
+    justification = "Nhóm C: chỉ người dùng chạy"
+)
+
+prefix_rule(
+    pattern = ["aws"],
+    decision = "forbidden",
+    justification = "Agent không gọi AWS trực tiếp"
+)
+
+prefix_rule(
+    pattern = ["kubectl"],
+    decision = "forbidden",
+    justification = "Cluster do Argo CD quản lý"
+)
+
+prefix_rule(
+    pattern = ["ssh"],
+    decision = "forbidden",
+    justification = "VPS do người dùng thao tác"
+)
