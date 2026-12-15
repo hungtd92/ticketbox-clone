@@ -30,3 +30,15 @@ test-results/
 out/
 !**/src/main/**/out/
 !**/src/test/**/out/
+
+# Terraform and deployment secrets
+*.tfstate*
+*.tfvars
+!*.tfvars.example
+*.tfvars.json
+.terraform/
+crash.log
+kubeconfig*
+*.agekey
+*.dec.yaml
+backend.hcl

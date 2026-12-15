@@ -1,0 +1,4 @@
+github_repo  = "example-org/example-repo"
+budget_email = "billing@example.invalid"
+lab_zone_id  = "ZEXAMPLE"
+create_trail = false

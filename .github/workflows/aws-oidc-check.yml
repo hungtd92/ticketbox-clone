@@ -1,0 +1,16 @@
+name: AWS OIDC check
+on:
+  workflow_dispatch:
+permissions:
+  id-token: write
+  contents: read
+jobs:
+  identity:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: aws-actions/configure-aws-credentials@v4.2.1
+        with:
+          role-to-assume: ${{ vars.AWS_PLAN_ROLE_ARN }}
+          aws-region: ap-southeast-1
+          mask-aws-account-id: true
+      - run: aws sts get-caller-identity --query 'length(Arn)' --output text

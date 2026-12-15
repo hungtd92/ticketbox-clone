@@ -70,6 +70,7 @@ ticketbox-clone/
 │  │  ├─ ARCHITECTURE.md              # sơ đồ, vai trò VPS/AWS, chi tiết thành phần, khác biệt môi trường
 │  │  ├─ CICD.md                      # luồng GitOps, workflow, IAM OIDC, secret, migration, rollback
 │  │  ├─ ROADMAP.md                   # milestone D1–D9, quyết định đã chốt, tên host, ngân sách, lịch dự kiến
+│  │  ├─ D1-RUNBOOK.md                # bootstrap, chuyển state và kiểm tra OIDC
 │  │  └─ SAA-C03-NOTES.md             # ghi chú phụ: đối chiếu lab với miền thi SAA-C03
 │  ├─ postmortems/                    # mỗi lỗi đáng kể một bản ghi ngắn; README.md có mục lục và mẫu
 │  ├─ design/
@@ -154,6 +155,7 @@ ticketbox-clone/
    ├─ images.yml                      # [D] build multi-arch, Trivy, push ECR (OIDC), ghi tag deploy/envs/staging
    ├─ smoke.yml                       # [D] E2E smoke trên staging sau khi Argo CD sync
    ├─ promote.yml                     # [D] environment production có duyệt, ghi cùng tag vào deploy/envs/prod
+   ├─ aws-oidc-check.yml              # D1 kiểm tra OIDC thủ công trên main
    ├─ terraform.yml                   # [D] PR: fmt/validate/tflint/checkov/plan; merge: apply sau duyệt
    └─ lab-destroy.yml                 # [D] huỷ tài nguyên AWS tính tiền theo giờ (bấm tay hoặc lịch đêm)
 ```
@@ -458,7 +460,7 @@ services/inventory-go/
 | M3.x | `modules/checkin`, `apps/checkin` |
 | M4.x | `modules/queue`, `platform/ratelimit`, `infra/docker-compose.observability.yml`, `infra/k6`, `docs/loadtest/baseline.md` |
 | M6.x | `services/*-go`, `adapter/grpc/*` trong từng core nóng |
-| D1 | `infra/terraform/bootstrap/` |
+| D1 | `infra/terraform/bootstrap/` (main, storage, iam, variables, outputs, .terraform.lock.hcl, backend.tf, backend.hcl.example, terraform.tfvars.example), `.tflint.hcl`, `.github/workflows/aws-oidc-check.yml`, `docs/deployment/D1-RUNBOOK.md` |
 | D2 | `Dockerfile` cạnh mỗi app (`backend/app`, `backend/mock-payment`, `apps/web`, `apps/checkin`), `.github/workflows/images.yml` |
 | D3 | `deploy/charts/ticketbox/`, `deploy/envs/staging/`, `deploy/argocd/`, `infra/vps/`, `.github/workflows/smoke.yml` |
 | D4 | `infra/terraform/network/`, `infra/terraform/modules/`, `.github/workflows/terraform.yml`, `.github/workflows/lab-destroy.yml` |
