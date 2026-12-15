@@ -7,7 +7,7 @@
 | D1 | Tài khoản AWS an toàn: MFA root, IAM Identity Center, Budgets + cảnh báo, CloudTrail, rà chi phí cũ; Terraform `bootstrap/` (state S3, OIDC provider, 3 role GitHub, **import hosted zone `lab.lukeiscoder.com`**) | Làm trước mọi thứ |
 | D2 | Dockerfile cho backend, web, checkin, mock-payment; `images.yml` push ECR qua OIDC (multi-arch, Trivy) | CI/CD phần 1 |
 | D3 | VPS: k3s, Argo CD, Helm chart `deploy/charts/ticketbox`, `envs/staging`, SOPS; `smoke.yml` | CI/CD phần 2 |
-| D4 | Terraform `network/`: VPC 2 AZ, subnet, NAT instance (NAT Gateway chỉ khi demo), endpoint S3 gateway, Flow Logs | Networking |
+| D4 | Terraform `network/`: VPC 2 AZ, subnet, NAT instance (NAT Gateway chỉ khi demo), endpoint S3 gateway, Flow Logs. TODO thêm `iam:PassedToService` cho `iam:PassRole` của gha-tf-apply | Networking |
 | D5 | Terraform `data/`: RDS (Single-AZ mặc định, Multi-AZ khi demo), ElastiCache (khi demo), S3 + CloudFront OAC, SES, SSM Parameter Store | Thay MinIO, Mailpit |
 | D6 | Terraform `ecs/` (đường chính, rẻ) và `eks/` (bật theo buổi) + `edge/`: ALB, ACM, Route 53, WAF; Argo CD prod trên EKS, `promote.yml` | Kubernetes trên AWS theo buổi |
 | D7 | Hybrid: Site-to-Site VPN, DMS VPS → RDS, Route 53 failover, bài DR | Hybrid, DR, migration |

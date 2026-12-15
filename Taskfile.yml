@@ -9,6 +9,7 @@ vars:
   PNPM: corepack pnpm
 
 env:
+  TF_PLUGIN_CACHE_DIR: "{{.ROOT_DIR}}/.cache/terraform"
   GRADLE_USER_HOME: '{{.ROOT_DIR}}/.cache/gradle'
   npm_config_store_dir: '{{.ROOT_DIR}}/.cache/pnpm'
   COREPACK_HOME: '{{.ROOT_DIR}}/.cache/corepack'
@@ -295,3 +296,54 @@ tasks:
     desc: Kiểm tra bất biến ticketbox_load và số user trên DB dev
     cmds:
       - bash infra/k6/load.sh verify
+
+  tf:fmt:
+    cmds:
+      - mkdir -p "$TF_PLUGIN_CACHE_DIR"
+      - terraform fmt -check -recursive infra/terraform
+
+  tf:validate:
+    cmds:
+      - |
+        set -eu
+        for dir in infra/terraform/*; do
+          [ -d "$dir/.terraform" ] || continue
+          terraform -chdir="$dir" validate
+          tflint --chdir="$dir" --config="$PWD/.tflint.hcl"
+          checkov -d "$dir" --framework terraform --compact --quiet --skip-download
+        done
+
+  tf:init:
+    requires:
+      vars: [STACK]
+    env:
+      TARGET: '{{.STACK}}'
+    cmds:
+      - |
+        set -eu
+        case "$TARGET" in ''|*[!a-z0-9-]*) exit 1;; esac
+        mkdir -p "$TF_PLUGIN_CACHE_DIR"
+        dir="infra/terraform/$TARGET"
+        set --
+        if [ -f "$dir/backend.hcl" ] && [ -f "$dir/backend.tf" ]; then
+          set -- -backend-config=backend.hcl
+        fi
+        terraform -chdir="$dir" init -input=false "$@"
+        tflint --init
+
+  tf:plan:
+    requires:
+      vars: [STACK]
+    env:
+      TARGET: '{{.STACK}}'
+      AWS_PROFILE: vehub-readonly
+    cmds:
+      - |
+        set -eu
+        case "$TARGET" in ''|*[!a-z0-9-]*) exit 1;; esac
+        dir="infra/terraform/$TARGET"
+        set --
+        if [ -f "$dir/terraform.tfvars" ]; then
+          set -- -var-file=terraform.tfvars
+        fi
+        terraform -chdir="$dir" plan -input=false -lock=false "$@"

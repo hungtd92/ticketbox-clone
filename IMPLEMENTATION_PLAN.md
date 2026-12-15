@@ -231,7 +231,7 @@
 > Thiết kế: `docs/deployment/` và ADR-012. Môi trường: dev (máy cá nhân), stg (VPS, luôn bật), prod (AWS, bật khi học).
 > Không commit thông tin bí mật (khoá AWS, IP/SSH key VPS, email Budgets): dùng `terraform.tfvars` (đã ignore), biến môi trường, OIDC.
 
-### [ ] D1 Tài khoản AWS và Terraform bootstrap
+### [~] D1 Tài khoản AWS và Terraform bootstrap
 - [ ] Hướng dẫn thao tác tay (người dùng làm): MFA root, IAM Identity Center + user quản trị, `aws configure sso`, rà Cost Explorer tắt tài nguyên cũ, bật cost allocation tag `project`.
 - [ ] `infra/terraform/bootstrap/`: bucket state (versioning, mã hoá, chặn public, khoá state), OIDC provider GitHub, role `gha-ecr-push` / `gha-tf-plan` / `gha-tf-apply` (trust đúng repo/nhánh/environment), Budgets 5/10/15 USD + forecast 15 USD, CloudTrail, 4 repo ECR (scan on push, lifecycle).
 - [ ] `terraform import` hosted zone `lab.lukeiscoder.com` (đã tạo tay), không tạo zone mới; output 4 nameserver để đối chiếu.
@@ -305,6 +305,10 @@ _(Agent ghi vào đây khi gặp điểm không rõ hoặc cần vượt phạm 
 
 
 ## Nhật ký
+
+- 2026-12-15 · D1 · Sửa IAM, backend và tên bucket state. tf:fmt, tf:init (B2), tf:validate với backend local đạt, TFLint sạch, Checkov 49 đạt và 6 ngoại lệ cũ. tf:plan STACK=bootstrap (B2) lỗi refresh SSO vehub-readonly, đã khôi phục backend.tf. Chờ đăng nhập lại và plan local.
+
+- 2026-12-15 · D1 · tf:fmt, tf:init STACK=bootstrap (B2 đã duyệt), tf:validate và TFLint pass. Checkov 41 pass, 6 ngoại lệ chỉ cho permissions boundary, lý do trong iam.tf. Chờ người dùng tạo terraform.tfvars trước khi xin tf:plan. Chưa apply, import, chuyển state hoặc kiểm tra AWS, DNS, OIDC và email.
 
 - 2026-12-12 · M4.4 · Đóng theo phạm vi; baseline đầy đủ chuyển sang M4.5 (người dùng tạm dừng để làm deployment).
 
