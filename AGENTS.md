@@ -7,6 +7,7 @@
 
 1. Đọc `IMPLEMENTATION_PLAN.md`, xác định **milestone đang làm** (`[~]`, hoặc `[ ]` đầu tiên).
 2. Đọc phần liên quan trong `SPEC.md` (chức năng, edge case, acceptance criteria) và `ARCHITECTURE.md`. Trước khi tạo file mới, tra vị trí đúng trong `CODEBASE.md`.
+   Milestone Phase D (D1–D9): đọc thêm `docs/deployment/` (README, ARCHITECTURE, CICD, ROADMAP) và ADR-012, đồng thời mục 2.1 và 6 của file này.
    Milestone có giao diện: đọc thêm `docs/design/UI_SPEC.md` (token, component, đặc tả màn), xem ảnh trong `docs/design/screens/`, và tham khảo `docs/design/stitch/DESIGN.md` (giá trị chi tiết: cỡ chữ, line-height, bóng đổ). Mâu thuẫn thì theo thứ tự `SPEC.md` > `UI_SPEC.md` > `DESIGN.md` > ảnh.
 3. Chỉ làm đúng phạm vi milestone đó. **Không** làm trước milestone sau, **không** thêm tính năng ngoài `SPEC.md`.
 4. Gặp điều không rõ, mâu thuẫn giữa các tài liệu, hoặc cần vượt phạm vi → dừng lại, ghi vào "Câu hỏi mở" trong `IMPLEMENTATION_PLAN.md`, báo cho người dùng.
@@ -47,7 +48,20 @@ task load:verify        # kiểm tra bất biến loadtest và đếm user DB de
 task e2e                # Playwright luồng mua vé trên môi trường dev (M2.6)
 task e2e:screens        # Playwright chụp màn hình các route ở 1280px và 375px vào test-results/screens/ (M2.8)
 pnpm exec playwright install   # tải trình duyệt cho E2E, một lần (M2.6)
+
+# Phase D — có từ milestone tạo ra task đó (xem docs/deployment/ROADMAP.md)
+# Nhóm A (trong sandbox, không mạng, không AWS):
+task tf:fmt             # terraform fmt -check -recursive infra/terraform
+task deploy:lint        # helm lint + helm template + kubeconform (schema đã cache trong .cache/) cho deploy/
+# Nhóm B1 (ngoài sandbox, không cần duyệt — chỉ khi người dùng đã thêm vào .codex/rules):
+task tf:validate        # terraform validate + tflint + checkov cho mọi stack (cần đã init, không gọi AWS)
+# Nhóm B2 (phải xin duyệt):
+task tf:init STACK=<stack>   # terraform init (tải provider vào .cache/terraform)
+task tf:plan STACK=<stack>   # terraform plan -lock=false với AWS_PROFILE=vehub-readonly (chỉ đọc)
+task images:build            # docker buildx build các image cục bộ (không push)
 ```
+
+**Nhóm C — chỉ người dùng chạy, agent không bao giờ chạy hay xin chạy:** `terraform apply`, `terraform destroy`, `terraform import`, `terraform state ...`, mọi lệnh `aws` có ghi/xoá, `kubectl` vào cluster stg/prod, `ssh`/`scp` tới VPS, chạy script trong `infra/vps/` trên VPS, `argocd ...`, `sops` giải mã. Agent chỉ viết code/cấu hình và in sẵn lệnh để người dùng chạy.
 
 Lệnh nhóm A và B1 được chạy bất cứ lúc nào cần, không phải hỏi. Lệnh nhóm B2 luôn phải xin duyệt.
 
@@ -75,7 +89,8 @@ Dự án chạy Codex ở chế độ `--sandbox workspace-write --ask-for-appro
 
    Khai báo trong `Taskfile.yml` (khối `env:`) và `.env.example`; thư mục `.cache/` nằm trong `.gitignore`. Thêm dependency mới → xin chạy `task deps` trước khi build.
 8. **Git:** agent **không** `git commit`, `git push`, `git reset`, `git rebase` hay tạo branch (các lệnh này bị chặn trong `.codex/rules/ticketbox.rules`). Khi xong milestone, in sẵn câu lệnh commit gợi ý (xem mục 5) để người dùng tự review và chạy.
-9. **Không sửa cấu hình của agent:** không tạo, sửa hay xoá file trong `.codex/` (`config.toml`, `rules/`), kể cả để thêm lệnh vào nhóm B1. Muốn thay đổi thì ghi vào "Câu hỏi mở" để người dùng quyết định.
+9. **AWS và hạ tầng thật:** agent không có và không được tìm cách lấy thông tin đăng nhập AWS, kubeconfig, SSH key, khoá age. Lệnh nhóm B2 `task tf:plan` dùng profile chỉ đọc `vehub-readonly` do người dùng cấu hình; nếu profile chưa đăng nhập (`aws sso login`), dừng và báo người dùng, không thử profile khác.
+10. **Không sửa cấu hình của agent:** không tạo, sửa hay xoá file trong `.codex/` (`config.toml`, `rules/`), kể cả để thêm lệnh vào nhóm B1. Muốn thay đổi thì ghi vào "Câu hỏi mở" để người dùng quyết định.
 
 ## 2. Quy tắc kiến trúc
 
@@ -87,6 +102,17 @@ Dự án chạy Codex ở chế độ `--sandbox workspace-write --ask-for-appro
 6. Side effect (email, phát hành vé, analytics, đồng bộ search) chỉ đi qua domain event + `@ApplicationModuleListener`; việc hẹn giờ dùng JobRunr. **Không** gọi trực tiếp trong transaction.
 7. Không dùng chung transaction giữa các module. Không thêm foreign key giữa các schema. Khi thao tác ở module này cần ghi nhận sang module khác (audit log, thống kê, đồng bộ tìm kiếm…), module sở hữu dữ liệu phát domain event trong transaction của chính nó (được Event Publication Registry lưu cùng transaction), và module kia ghi nhận bằng `@ApplicationModuleListener` idempotent (khoá theo id của event). Không xin ngoại lệ cho quy tắc này.
 8. **Seed dữ liệu dev:** milestone tạo bảng mới thì thêm seed cho bảng đó theo cơ chế của M0.6: file `R__seed_<schema>.sql` trong module sở hữu schema (thư mục `db/seed/<schema>`), UUID cố định, `INSERT ... ON CONFLICT DO NOTHING`, chỉ nạp ở profile `dev`. Seed tham chiếu dữ liệu của module khác chỉ bằng UUID cố định đã seed, không join hay ghi sang schema khác.
+
+## 2.1 Quy tắc hạ tầng (Phase D)
+
+1. **Nguồn sự thật:** tài nguyên AWS chỉ tạo/sửa qua Terraform trong `infra/terraform/<stack>/`; cấu hình Kubernetes chỉ qua `deploy/` (Argo CD đồng bộ). Thao tác tay trên Console chỉ được ghi thành hướng dẫn cho người dùng (ví dụ MFA, Identity Center), và phải ghi lại trong tài liệu milestone.
+2. **Không bí mật trong repo:** không commit `*.tfstate`, `*.tfvars` (chỉ commit `*.tfvars.example`), `.terraform/`, kubeconfig, khoá age, file giải mã SOPS, IP VPS, email cá nhân, Account ID thật trong ví dụ. Secret ứng dụng: SSM Parameter Store (prod) hoặc SOPS + age (stg).
+3. **Terraform:** ghim phiên bản Terraform và provider, commit `.terraform.lock.hcl`; state remote trên S3 (stack `bootstrap` khởi tạo bằng state local rồi chuyển lên S3); mọi tài nguyên có tag `project=vehub`, `env=<stg|prod|shared>`, `stack=<stack>`; chỉ dùng region `ap-southeast-1` (và `us-east-1` cho ACM của CloudFront, dịch vụ toàn cục).
+4. **Chi phí (ngân sách 15 USD/tháng):** mặc định cấu hình "lab nhẹ" trong `docs/deployment/ROADMAP.md`; thành phần đắt (NAT Gateway, RDS Multi-AZ, ElastiCache, VPC endpoint interface, EKS, GuardDuty, Config) phải nằm sau biến bật/tắt, mặc định tắt. Mỗi stack phải `terraform destroy` sạch được (trừ `bootstrap`). Milestone thêm tài nguyên tính giờ phải ghi ước tính chi phí/giờ vào ROADMAP.
+5. **IAM:** least privilege, không gắn `AdministratorAccess` hay `"Action": "*"` cho role của CI hoặc ứng dụng; trust policy OIDC giới hạn đúng repo và nhánh/environment; pod dùng IRSA/Pod Identity, không dùng access key tĩnh.
+6. **DNS:** chỉ tạo bản ghi trong zone `lab.lukeiscoder.com` (Route 53). Không tạo, sửa hay đề xuất thay đổi bản ghi của domain gốc `lukeiscoder.com` (blog, DNS ở Mắt Bão).
+7. **Kubernetes:** mọi container có `requests`/`limits`, `readinessProbe`, `livenessProbe`, chạy user không root; image tham chiếu tag `sha-<7>` hoặc digest, không dùng `latest`; tag `deploy/envs/prod` chỉ đổi qua `promote.yml`.
+8. **CI:** GitHub Actions vào AWS bằng OIDC, không lưu access key trong GitHub Secrets; action bên thứ ba ghim theo phiên bản; workflow chỉnh sửa hạ tầng (`terraform.yml` apply, `lab-destroy.yml`) chạy trong environment có người duyệt.
 
 ## 3. Quy tắc code
 
@@ -119,6 +145,7 @@ Dự án chạy Codex ở chế độ `--sandbox workspace-write --ask-for-appro
 - [ ] Nếu đã sửa một lỗi phát hiện qua test, CI, load test hoặc chạy thử (không phải lỗi trong lúc đang viết milestone):
     thêm `docs/postmortems/PM-<số tiếp theo>-<mô-tả>.md` theo mẫu trong `docs/postmortems/README.md` và cập nhật mục lục.
     Lỗi đang sửa dở thì để trạng thái `Đang sửa`.
+- [ ] Milestone Phase D: `task tf:fmt`, `task tf:validate`, `task deploy:lint` (nếu có `deploy/`) pass; nếu có thay đổi Terraform thì đính kèm tóm tắt `task tf:plan` (số tài nguyên thêm/sửa/xoá, không dán giá trị nhạy cảm) và in sẵn lệnh `terraform apply`/`destroy` cho người dùng; ghi ước tính chi phí nếu thêm tài nguyên tính giờ.
 - [ ] **Không tự commit.** In ra lệnh commit gợi ý theo Conventional Commits để người dùng chạy, ví dụ:
   ```bash
   git add -A && git commit -m "feat(inventory): M2.1 hold with redis lua and db guard"
@@ -132,3 +159,6 @@ Dự án chạy Codex ở chế độ `--sandbox workspace-write --ask-for-appro
 - Không sửa file sinh tự động.
 - Không xoá hoặc làm yếu test có sẵn để CI xanh.
 - Không làm các mục trong "Ngoài phạm vi" của `SPEC.md`.
+- Không chạy hay xin chạy lệnh nhóm C (mục 1): apply/destroy/import Terraform, `aws` có ghi, `kubectl` vào cluster thật, `ssh` tới VPS.
+- Không tạo tài nguyên AWS ngoài Terraform, ngoài region cho phép, hoặc bật mặc định thành phần đắt tiền.
+- Không đụng tới DNS của domain gốc `lukeiscoder.com`.
