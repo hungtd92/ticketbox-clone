@@ -44,20 +44,22 @@ flowchart LR
 | VPS | Staging/demo (k3s), Grafana stack, Postgres nguồn cho bài DR/DMS, đầu VPN, backup lên S3 | Có |
 | AWS | Môi trường "production" để học: VPC, EKS, RDS, ElastiCache, S3, SES, SQS/SNS, edge | Không, bật khi học (Terraform) |
 | GitHub | Code, CI, phê duyệt promote, nguồn cấu hình cho Argo CD | Có |
-| Cloudflare | Turnstile (đã dùng từ M4.2); DNS nếu không chuyển sang Route 53 | Có |
+| Mắt Bão | Đăng ký domain, DNS của `lukeiscoder.com` (blog), 4 bản ghi NS giao `lab` cho Route 53 | Có |
+| Cloudflare | Chỉ dùng Turnstile (từ M4.2) | Có |
 
 ## 3. Chi tiết thành phần
 
 ### 3.1 Edge
-- **Route 53:** hosted zone của domain. Bản ghi failover có health check: chính → ALB EKS, phụ → VPS (bài DR).
-- **ACM:** chứng chỉ cho CloudFront **phải ở `us-east-1`**; chứng chỉ cho ALB ở `ap-southeast-1`.
+- **Route 53:** hosted zone **`lab.lukeiscoder.com`** (được giao từ DNS Mắt Bão bằng 4 bản ghi NS; domain gốc và blog không đổi). Zone nằm trong stack `bootstrap/`, không bị `lab-destroy` huỷ. Bản ghi stg trỏ IP VPS; bản ghi prod là alias tới CloudFront. Bài DR: failover có health check, chính → prod trên AWS, phụ → stg trên VPS.
+- **ACM:** chứng chỉ cho CloudFront **phải ở `us-east-1`**; chứng chỉ cho ALB ở `ap-southeast-1`; xác thực qua DNS trong zone `lab`.
+- **Staging trên VPS:** cert-manager xin chứng chỉ Let's Encrypt wildcard `*.lab.lukeiscoder.com` qua Route 53 (DNS-01, IAM user chỉ được sửa zone `lab`).
 - **CloudFront:** hai origin — ALB cho `/api` và trang động (không cache), S3 cho ảnh qua **OAC** (bucket không public).
 - **WAF:** AWS Managed Rules + rule giới hạn theo IP, chặn sớm trước rate limit của ứng dụng (ADR-009, ADR-011).
 
 ### 3.2 Mạng (VPC `10.20.0.0/16`, 2 AZ)
 - Mỗi AZ: public `/24`, private-app `/20`, private-data `/24`; Internet Gateway.
-- **NAT Gateway:** một cái để tiết kiệm (chấp nhận rủi ro một AZ); bản HA là mỗi AZ một cái. Ghi rõ đánh đổi.
-- **VPC endpoint:** S3 (gateway, miễn phí); ECR api/dkr, Secrets Manager, STS (interface) để giảm phí NAT.
+- **NAT:** mặc định **NAT instance `t4g.nano`** (ngân sách 15 USD); NAT Gateway chỉ dựng trong buổi demo (một cái chấp nhận rủi ro một AZ, bản HA mỗi AZ một cái). Ghi rõ đánh đổi.
+- **VPC endpoint:** S3 (gateway, miễn phí) luôn bật; ECR api/dkr, STS (interface, tính giờ) chỉ trong buổi demo.
 - Security group nối tầng: ALB → app → data, mỗi tầng chỉ nhận từ tầng trước. Bật VPC Flow Logs.
 
 ### 3.3 Tính toán (EKS)
@@ -68,8 +70,8 @@ flowchart LR
 - Học **ECS Fargate một buổi trước EKS** (đề thi hỏi ECS nhiều, dựng nhanh, rẻ).
 
 ### 3.4 Dữ liệu
-- **RDS PostgreSQL Multi-AZ:** mã hoá KMS, backup tự động + PITR, subnet private; read replica tuỳ chọn. Các schema `app`, `queue`, `inventory`, `checkin` giữ nguyên (Flyway).
-- **ElastiCache (Valkey/Redis):** replication group Multi-AZ, automatic failover, TLS + AUTH. Chạy lại IT để xác nhận `hold.lua`, `queue_admit.lua`, `ratelimit.lua` tương thích. Cấu hình phòng chờ đã lưu bền ở DB (PM-008) nên chịu được mất dữ liệu cache.
+- **RDS PostgreSQL** (Single-AZ `db.t4g.micro` mặc định, **Multi-AZ** trong buổi demo failover): mã hoá KMS, backup tự động + PITR, subnet private; read replica tuỳ chọn. Các schema `app`, `queue`, `inventory`, `checkin` giữ nguyên (Flyway).
+- **ElastiCache (Valkey/Redis)** (chỉ trong buổi demo; mặc định Redis chạy trong pod): replication group Multi-AZ, automatic failover, TLS + AUTH. Chạy lại IT để xác nhận `hold.lua`, `queue_admit.lua`, `ratelimit.lua` tương thích. Cấu hình phòng chờ đã lưu bền ở DB (PM-008) nên chịu được mất dữ liệu cache.
 - **Meilisearch:** StatefulSet trên EKS + EBS (OpenSearch quá đắt cho mục đích học).
 
 ### 3.5 Lưu trữ và thông điệp
@@ -79,12 +81,14 @@ flowchart LR
 - **Lambda:** tạo thumbnail khi ảnh tải lên S3.
 
 ### 3.6 Bảo mật và vận hành
-- Secrets Manager (DB credential có rotation), KMS key riêng cho RDS/S3/Secrets.
+- **SSM Parameter Store SecureString** cho secret (miễn phí); Secrets Manager chỉ dùng khi học rotation. KMS dùng khoá AWS quản lý; CMK chỉ tạo khi học key policy.
 - CloudWatch Container Insights; Grafana trên VPS thêm datasource CloudWatch.
-- CloudTrail, GuardDuty, AWS Config; **Budgets** cảnh báo email từ ngày đầu.
+- CloudTrail (trail quản lý mặc định); GuardDuty, AWS Config bật theo buổi D9; **Budgets** 5/10/15 USD từ ngày đầu.
 
 ### 3.7 Phía VPS
-- k3s, Argo CD, Postgres/Redis/Meilisearch bản staging, Grafana stack (đã có ở M4.3).
+- **OVHcloud VPS-3**, 6 vCPU / 12 GB / 100 GB, Singapore, Ubuntu 24.04 LTS.
+- k3s, Argo CD (tối giản), Postgres/Redis/Meilisearch bản staging, Grafana stack bản nhẹ (giữ dữ liệu 3 ngày). Mọi pod có `requests`/`limits`; backend `-XX:MaxRAMPercentage=60`; swap 2–4 GB.
+- Grafana không công khai: SSH tunnel hoặc VPN.
 - strongSwan làm đầu VPN; backup Postgres hằng đêm lên S3 bằng IAM user chỉ ghi prefix backup.
 
 ### 3.8 Hybrid
@@ -94,9 +98,10 @@ flowchart LR
 
 ## 4. Khác biệt giữa môi trường
 
-| | Dev (máy cá nhân) | Staging (VPS) | Prod-lab (AWS) |
+| | dev (máy cá nhân) | stg (VPS, luôn bật) | prod (AWS, bật theo buổi, ngân sách 15 USD/tháng) |
 |---|---|---|---|
 | Chạy app | `task dev` | k3s + Argo CD | EKS + Argo CD |
+| URL web | `localhost:3000` | `vehub-stg.lab.lukeiscoder.com` | `vehub.lab.lukeiscoder.com` |
 | Postgres / Redis | Docker Compose | Pod trong k3s | RDS / ElastiCache |
 | Ảnh | MinIO | Bucket S3 staging | Bucket S3 prod + CloudFront |
 | Email | Mailpit | SES sandbox | SES production |

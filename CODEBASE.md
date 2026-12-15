@@ -69,7 +69,8 @@ ticketbox-clone/
 │  │  ├─ README.md                    # mục lục và nguyên tắc
 │  │  ├─ ARCHITECTURE.md              # sơ đồ, vai trò VPS/AWS, chi tiết thành phần, khác biệt môi trường
 │  │  ├─ CICD.md                      # luồng GitOps, workflow, IAM OIDC, secret, migration, rollback
-│  │  └─ ROADMAP.md                   # milestone D1–D9, đối chiếu SAA-C03, kiểm soát chi phí
+│  │  ├─ ROADMAP.md                   # milestone D1–D9, quyết định đã chốt, tên host, ngân sách, lịch dự kiến
+│  │  └─ SAA-C03-NOTES.md             # ghi chú phụ: đối chiếu lab với miền thi SAA-C03
 │  ├─ postmortems/                    # mỗi lỗi đáng kể một bản ghi ngắn; README.md có mục lục và mẫu
 │  ├─ design/
 │  │  ├─ UI_SPEC.md                   # đặc tả UI đã duyệt (bản CR-002) — nguồn chính
@@ -122,8 +123,9 @@ ticketbox-clone/
 │  ├─ terraform/                      # [D] hạ tầng AWS — chỉ tạo tài nguyên AWS qua đây
 │  │  ├─ bootstrap/                   # bucket state, OIDC provider GitHub, role gha-ecr-push/tf-plan/tf-apply, Budgets (D1)
 │  │  ├─ network/                     # VPC 2 AZ, subnet, NAT, VPC endpoint, Flow Logs, VPN gateway (D4, D7)
-│  │  ├─ data/                        # RDS, ElastiCache, S3, SES, SQS/SNS, Secrets Manager, KMS (D5, D8)
-│  │  ├─ eks/                         # cluster, node group, add-on, IRSA/Pod Identity (D6)
+│  │  ├─ data/                        # RDS, ElastiCache (tuỳ chọn), S3, SES, SQS/SNS, SSM Parameter Store (D5, D8)
+│  │  ├─ ecs/                         # ECS Fargate — đường triển khai prod rẻ, mặc định (D6)
+│  │  ├─ eks/                         # cluster, node group, add-on, IRSA/Pod Identity — chỉ bật theo buổi (D6)
 │  │  ├─ edge/                        # Route 53, ACM, CloudFront, WAF (D6)
 │  │  └─ modules/                     # module Terraform dùng chung giữa các stack
 │  ├─ vps/                            # [D] script dựng VPS: k3s, Argo CD, strongSwan, backup Postgres lên S3 (D3, D7)
@@ -461,5 +463,5 @@ services/inventory-go/
 | D3 | `deploy/charts/ticketbox/`, `deploy/envs/staging/`, `deploy/argocd/`, `infra/vps/`, `.github/workflows/smoke.yml` |
 | D4 | `infra/terraform/network/`, `infra/terraform/modules/`, `.github/workflows/terraform.yml`, `.github/workflows/lab-destroy.yml` |
 | D5 | `infra/terraform/data/` |
-| D6 | `infra/terraform/eks/`, `infra/terraform/edge/`, `deploy/envs/prod/`, `.github/workflows/promote.yml` |
+| D6 | `infra/terraform/ecs/`, `infra/terraform/eks/`, `infra/terraform/edge/`, `deploy/envs/prod/`, `.github/workflows/promote.yml` |
 | D7–D9 | Bổ sung trong các stack Terraform và `infra/vps/` đã có; không tạo thư mục cấp cao mới |

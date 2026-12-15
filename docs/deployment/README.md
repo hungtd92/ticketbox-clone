@@ -7,7 +7,8 @@
 |---|---|
 | [ARCHITECTURE.md](ARCHITECTURE.md) | Sơ đồ kiến trúc, vai trò VPS/AWS, chi tiết từng thành phần |
 | [CICD.md](CICD.md) | Luồng GitOps, workflow GitHub Actions, IAM qua OIDC, secret, migration, rollback |
-| [ROADMAP.md](ROADMAP.md) | Lộ trình D1–D9, đối chiếu miền thi SAA-C03, kiểm soát chi phí |
+| [ROADMAP.md](ROADMAP.md) | Lộ trình D1–D9, quyết định đã chốt, tên host, ngân sách và lịch dự kiến |
+| [SAA-C03-NOTES.md](SAA-C03-NOTES.md) | Ghi chú phụ: đối chiếu lab với miền thi SAA-C03, các cặp so sánh, lịch ôn song song |
 
 ## Nguyên tắc chính
 
