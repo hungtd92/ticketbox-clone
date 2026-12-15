@@ -228,6 +228,51 @@
 
 ---
 
+## Phase D — Triển khai VPS + AWS
+
+> Thiết kế: `docs/deployment/` và ADR-012. Môi trường: dev (máy cá nhân), stg (VPS, luôn bật), prod (AWS, bật khi học).
+> Không commit thông tin bí mật (khoá AWS, IP/SSH key VPS, email Budgets): dùng `terraform.tfvars` (đã ignore), biến môi trường, OIDC.
+
+### [ ] D1 Tài khoản AWS và Terraform bootstrap
+- [ ] Hướng dẫn thao tác tay (người dùng làm): MFA root, IAM Identity Center + user quản trị, `aws configure sso`, rà Cost Explorer tắt tài nguyên cũ, bật cost allocation tag `project`.
+- [ ] `infra/terraform/bootstrap/`: bucket state (versioning, mã hoá, chặn public, khoá state), OIDC provider GitHub, role `gha-ecr-push` / `gha-tf-plan` / `gha-tf-apply` (trust đúng repo/nhánh/environment), Budgets 5/10/15 USD + forecast 15 USD, CloudTrail, 4 repo ECR (scan on push, lifecycle).
+- [ ] `terraform import` hosted zone `lab.lukeiscoder.com` (đã tạo tay), không tạo zone mới; output 4 nameserver để đối chiếu.
+- **Kiểm tra:** `terraform plan` sau apply không còn thay đổi; `dig NS lab.lukeiscoder.com` khớp output; role OIDC assume được từ một workflow thử; Budgets gửi được email thử.
+
+### [ ] D2 Container và pipeline image
+- [ ] Dockerfile cho backend, mock-payment, web, checkin (multi-stage, user không root, multi-arch amd64/arm64).
+- [ ] `.github/workflows/images.yml`: build, Trivy (chặn CRITICAL), push ECR tag `sha-<7>` qua OIDC.
+- **Kiểm tra:** 4 image trên ECR, chạy được bằng `docker run` cục bộ với `.env` dev; CI không dùng access key tĩnh.
+
+### [ ] D3 Staging trên VPS (k3s + Argo CD)
+- [ ] `infra/vps/`: script hardening (SSH key, ufw, unattended-upgrades, fail2ban, swap), cài k3s, cert-manager (DNS-01 Route 53, wildcard `*.lab.lukeiscoder.com`), Argo CD tối giản, CronJob làm mới token ECR.
+- [ ] `deploy/charts/ticketbox`, `deploy/envs/staging` (SOPS + age), `deploy/argocd`; ingress định tuyến `/api` và `/.well-known/jwks.json` sang backend.
+- [ ] `images.yml` ghi tag vào `deploy/envs/staging`; `.github/workflows/smoke.yml`.
+- **Kiểm tra:** merge `main` → stg tự cập nhật; `https://vehub-stg.lab.lukeiscoder.com` mua được vé (F1); blog `lukeiscoder.com` không đổi.
+
+### [ ] D4 Mạng AWS
+- [ ] `infra/terraform/network/`: VPC 2 AZ, subnet public/private-app/private-data, NAT instance `t4g.nano` (biến bật NAT Gateway khi demo), endpoint S3 gateway, Flow Logs. `terraform.yml`, `lab-destroy.yml` (lịch mỗi đêm).
+- **Kiểm tra:** plan/apply/destroy sạch; chi phí theo giờ của từng cấu hình (lab nhẹ, lab EKS, demo HA) ghi vào ROADMAP; tổng tháng nằm trong 15 USD.
+
+### [ ] D5 Dữ liệu AWS
+- [ ] `infra/terraform/data/`: RDS Single-AZ (biến bật Multi-AZ khi demo), ElastiCache tuỳ chọn (biến bật khi demo), S3 + CloudFront OAC, SES, SSM Parameter Store.
+- **Kiểm tra:** IT chạy được với ElastiCache (Lua tương thích); backup/PITR RDS bật.
+
+### [ ] D6 ECS/EKS và prod
+- [ ] `infra/terraform/ecs/` (đường chính, rẻ), `eks/` (bật theo buổi), `edge/`: EKS 2 AZ (Spot, Graviton), add-on, IRSA/Pod Identity, ALB, ACM, Route 53 `vehub.lab…`, WAF; Argo CD prod; `deploy/envs/prod`; `promote.yml`.
+- **Kiểm tra:** promote cùng digest từ stg lên prod; rollback bằng `git revert`; destroy xong không còn tài nguyên tính giờ.
+
+### [ ] D7 Hybrid và DR
+- [ ] Site-to-Site VPN VPS ↔ VPC; DMS Postgres VPS → RDS; Route 53 failover; đo RPO/RTO.
+
+### [ ] D8 Event-driven
+- [ ] SNS/SQS + DLQ cho phát vé/email (M5.6, `@Externalized`); Lambda thumbnail.
+
+### [ ] D9 Vận hành
+- [ ] Container Insights, GuardDuty, Config; chạy M4.5 trên AWS với k6 trên EC2 riêng.
+
+---
+
 ## Phase 5 — V2/V3 (sau khi hoàn thành Phase 0–4 đến M4.4)
 
 - [ ] M5.1 Seatmap + SSE (khoá ghế Redis `NX EX`, optimistic lock DB)
