@@ -15,8 +15,8 @@ function flush() {
 /^## Phase/ { flush(); section = "phase"; print ""; print $0; next }
 /^## Câu hỏi mở/ { flush(); section = "q"; next }
 /^## / { flush(); section = "other"; next }
-# Dòng milestone: "### [x] M0.1 ..." hoặc "- [ ] M5.1 ..."
-/^(### |- )\[.\] M[0-9]+\.[0-9]+[a-z]? / {
+# Dòng milestone: "### [x] M0.1 ...", "### [ ] D1 ..." hoặc "- [ ] M5.1 ..."
+/^(### |- )\[.\] (M[0-9]+\.[0-9]+[a-z]?|D[0-9]+) / {
   flush()
   line = $0
   sub(/^(### |- )\[/, "", line)
@@ -40,7 +40,7 @@ END {
   if (current != "")         printf ">> Đang làm  : %s\n", current
   else if (first_todo != "") printf ">> Tiếp theo : %s\n", first_todo
   else                       print  ">> Đã xong tất cả milestone."
-  if (blocked != "")         printf ">> Bị chặn   :%s\n", blocked
+  if (blocked != "")         printf ">> Bị chặn/hoãn:%s\n", blocked
   if (q > 0)                 printf ">> Câu hỏi mở (%d):%s\n", q, questions
 }
 ' "$PLAN"
