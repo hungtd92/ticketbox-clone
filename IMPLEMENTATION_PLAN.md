@@ -220,11 +220,9 @@
 - [x] Lưu kết quả đã đo và hướng dẫn bàn giao trong [baseline tải](docs/loadtest/baseline.md).
 - **Phạm vi đóng** gồm bốn kịch bản spike, booking, webhook và chaos restart cùng biến thể chaos flush đã chạy smoke, `load:verify` PASS. Spike laptop nhiều IP và một IP PASS AC10 trên SHA đo cuối `816b5d60c803542036fbd8b2eba6a6a7c0591ad8`. Công cụ `load:*`, Redis diagnostics và snapshot Prometheus hoàn chỉnh tại SHA `ba7d17b228529275e93e538c28089fec159a420d`. PM-007, PM-008 và PM-009 đã sửa. PM-010 ở trạng thái **Chấp nhận (theo dõi)**.
 
-### [ ] M4.5 Baseline tải đầy đủ (laptop + full)
-- [ ] Laptop: booking, webhook, chaos restart và chaos flush. Full: spike, spike `SINGLE_IP=true`, booking, webhook, chaos restart và chaos flush.
-- [ ] Điền đủ [baseline.md](docs/loadtest/baseline.md#cách-tiếp-tục-m45), đánh giá AC7, AC10, AC11 và AC12 ở full, kết luận điểm bão hòa.
-- **Bắt buộc xong trước Phase 6** để có mốc so sánh khi tách core sang Go.
-- **Kiểm tra** đạt mọi tiêu chí PASS/FAIL bắt buộc ở full, hoặc có phân tích và quyết định của người dùng cho từng tiêu chí FAIL.
+### [!] M4.5 Baseline tải đầy đủ (laptop + full)
+- **Hoãn (2026-12-15):** chạy ở D9 trên AWS với k6 trên EC2 riêng (tránh k6 dùng chung CPU với backend như PM-010). Vẫn bắt buộc xong trước Phase 6.
+- **Theo dõi PM-010:** nếu có lại 503 cùng Redis server latency ≥ 100 ms, hoặc 503 khi CPU máy chưa bão hoà, giữ bằng chứng và mở lại PM-010.
 
 ---
 
@@ -305,7 +303,6 @@ Thứ tự: Queue → Inventory → Check-in. Mỗi core lặp lại các bướ
 
 _(Agent ghi vào đây khi gặp điểm không rõ hoặc cần vượt phạm vi. Mỗi dòng: ngày · milestone · câu hỏi.)_
 
-- 2026-12-12 · M4.5 (chuyển từ M4.4) · Nguyên nhân gốc của đợt Redis timeout PM-010 còn chưa xác định. Tiếp tục baseline theo quy tắc theo dõi đã chốt. Nếu có lại 503 cùng Redis server latency từ 100 ms trở lên hoặc khi CPU máy chưa bão hòa, giữ bằng chứng và mở lại PM-010. [PM-010](docs/postmortems/PM-010-spike-single-ip-redis-timeout.md)
 
 ## Nhật ký
 
