@@ -31,11 +31,11 @@ Commit đổi tag của bot không được kích hoạt lại `images.yml` (l�
 
 | Role | Quyền | Trust (claim `sub`) |
 |---|---|---|
-| `gha-ecr-push` | Push vào đúng 4 repo ECR của dự án | `repo:<owner>/ticketbox:ref:refs/heads/main` |
-| `gha-tf-plan` | ReadOnly + đọc state | PR của repo |
-| `gha-tf-apply` | Tạo/sửa hạ tầng trong phạm vi dự án | `repo:<owner>/ticketbox:environment:production` |
+| `gha-ecr-push` | Push vào đúng 4 repo ECR của dự án | `<prefix>:ref:refs/heads/main` |
+| `gha-tf-plan` | ReadOnly + đọc state | `<prefix>:pull_request` hoặc `<prefix>:ref:refs/heads/main` |
+| `gha-tf-apply` | Tạo/sửa hạ tầng trong phạm vi dự án | `<prefix>:environment:production` |
 
-Không lưu access key AWS trong GitHub Secrets.
+`<prefix>` là `github_sub_prefix` lấy từ [API GitHub](D1-RUNBOOK.md), gồm cả ID chủ sở hữu và ID repo. Không lưu access key AWS trong GitHub Secrets.
 
 ## 4. Triển khai trong cluster
 

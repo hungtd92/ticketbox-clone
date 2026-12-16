@@ -6,7 +6,7 @@ Chỉ admin vận hành bootstrap, không đưa stack này vào CI. Người qu�
 
 1. Bật MFA cho root, cất phương thức khôi phục an toàn. Trong IAM Identity Center tạo user quản trị có MFA, gán quyền quản trị và quyền chỉ đọc qua hai permission set. Cấu hình profile tương ứng bên dưới. Profile chỉ đọc cần đọc state S3 và thông tin Budgets.
 2. Rà Billing và Cost Explorer theo dịch vụ và region. Xử lý tài nguyên cũ sau khi xác nhận chủ sở hữu. Kiểm tra trail quản lý đã có để tránh ghi trùng tính phí. Xác nhận tài khoản có đúng public zone lab.lukeiscoder.com và chưa có OIDC provider GitHub dùng chung.
-3. Dùng Terraform đúng phiên bản trong main.tf, Task, TFLint và Checkov. Điền repo đúng chữ hoa thường, hộp thư nhận cảnh báo và ID public zone vào bản local. Đặt create_trail=true nếu cần tạo trail quản lý đa region đầu tiên. Log lưu 90 ngày. Ngân sách 15 USD/tháng chỉ cảnh báo, không tự dừng dịch vụ.
+3. Dùng Terraform đúng phiên bản trong main.tf, Task, TFLint và Checkov. Điền github_sub_prefix theo hướng dẫn bên dưới, hộp thư nhận cảnh báo và ID public zone vào bản local. Đặt create_trail=true nếu cần tạo trail quản lý đa region đầu tiên. Log lưu 90 ngày. Ngân sách 15 USD/tháng chỉ cảnh báo, không tự dừng dịch vụ.
 
 ```bash
 aws configure sso --profile vehub-admin
@@ -70,3 +70,25 @@ Trong Billing → Cost allocation tags, bật tag project khi xuất hiện. Tro
 - SSO hết hạn thì đăng nhập lại đúng profile. OIDC bị từ chối thì kiểm tra repo, nhánh main, quyền id-token, biến và audience. Nếu provider GitHub đã tồn tại, dừng để quản trị viên đánh giá quyền sở hữu trước khi đưa vào state.
 - Apply dở dang thì giữ state hiện hành, sửa nguyên nhân và xem lại plan. Không chạy import thủ công cho zone. Nếu migration gián đoạn, đối chiếu bản local và phiên bản S3 theo lineage và serial trong môi trường bảo mật. Chỉ thử lại migration khi đích trống và local là nguồn đúng. Nếu S3 đã đúng, dùng init -reconfigure -backend-config=backend.hcl trong thư mục stack. Không ghi đè khi hai bản phân kỳ.
 - Với khoá còn sót, xác minh tiến trình giữ khoá đã dừng trước khi quản trị viên xử lý. Không bỏ khoá khi apply. Bucket giữ phiên bản cũ 30 ngày. Khi cần phục hồi, sao lưu bản hiện tại trước và kiểm tra plan sau phục hồi. Không destroy bootstrap, xoá zone, xoá bucket hoặc tắt trail để xử lý lỗi init.
+
+### Not authorized to perform sts:AssumeRoleWithWebIdentity
+
+1. Thay hai phần giữ chỗ bằng tên chủ sở hữu và repo. Lấy nguyên giá trị trả về làm `github_sub_prefix` trong `infra/terraform/bootstrap/terraform.tfvars`, bỏ biến cũ `github_repo`.
+
+   ```bash
+   gh api repos/<owner>/<repo>/actions/oidc/customization/sub -q .sub_claim_prefix
+   ```
+
+   Giá trị phải có dạng `repo:<owner>@<owner_id>/<repo>@<repo_id>`. Nếu thiếu ID, kiểm tra cấu hình immutable subject của repo trước khi tiếp tục.
+
+2. Tìm lần gọi STS bị từ chối trong CloudTrail ở region xử lý yêu cầu. Kiểm tra thêm us-east-1 nếu dùng STS global endpoint.
+
+   ```bash
+   aws cloudtrail lookup-events --profile vehub-readonly --region ap-southeast-1 \
+     --lookup-attributes AttributeKey=EventName,AttributeValue=AssumeRoleWithWebIdentity \
+     --query 'Events[].CloudTrailEvent' --output json |
+     jq '.[] | fromjson | {eventTime, errorCode, role: .requestParameters.roleArn, principal: .userIdentity.principalId, sub: .responseElements.subjectFromWebIdentityToken}'
+   ```
+
+3. Đối chiếu thời điểm, role và subject trong `principal` hoặc `sub` với [bảng trust](CICD.md). Sự kiện bị từ chối có thể thiếu `sub`. Kiểm tra hậu tố theo trigger và environment, giữ nguyên `StringEquals`. Không in JWT.
+4. Với thay đổi này, kiểm tra `task tf:plan STACK=bootstrap` chỉ sửa `assume_role_policy` của ba role. Sau khi quản trị viên áp dụng, chạy lại AWS OIDC check trên main.

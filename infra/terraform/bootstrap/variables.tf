@@ -1,8 +1,8 @@
-variable "github_repo" {
+variable "github_sub_prefix" {
   type = string
   validation {
-    condition     = can(regex("^[A-Za-z0-9-]+/[A-Za-z0-9_.-]+$", var.github_repo))
-    error_message = "Dùng owner/repo."
+    condition     = can(regex("^repo:[A-Za-z0-9-]+@[0-9]+/[A-Za-z0-9_.-]+@[0-9]+$", var.github_sub_prefix))
+    error_message = "Dùng repo:<owner>@<owner_id>/<repo>@<repo_id> với cả hai ID dạng số."
   }
 }
 variable "budget_email" {

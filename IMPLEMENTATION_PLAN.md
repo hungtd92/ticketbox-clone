@@ -305,6 +305,7 @@ _(Agent ghi vào đây khi gặp điểm không rõ hoặc cần vượt phạm 
 
 
 ## Nhật ký
+- 2026-12-16 · D1 · PM-011 chuyển trust sang immutable subject. tf:fmt và tf:validate đạt, Checkov 49 đạt và 6 bỏ qua. tf:plan STACK=bootstrap (B2 đã duyệt) dừng ở validation vì tfvars local còn <owner_id>. Sau khi cập nhật prefix, chạy lại plan (B2 đã duyệt) đạt 0 thêm, 3 sửa, 0 xoá, chỉ đổi sub trong assume_role_policy của ba role CI. Chờ apply và kiểm tra OIDC.
 
 - 2026-12-15 · D1 · Sửa IAM, backend và tên bucket state. tf:fmt, tf:init (B2), tf:validate với backend local đạt, TFLint sạch, Checkov 49 đạt và 6 ngoại lệ cũ. tf:plan STACK=bootstrap (B2) lỗi refresh SSO vehub-readonly, đã khôi phục backend.tf. Chờ đăng nhập lại và plan local.
 
