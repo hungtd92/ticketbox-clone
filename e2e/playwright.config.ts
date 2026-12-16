@@ -3,8 +3,14 @@ import { defineConfig } from "@playwright/test";
 export const checkinUrl = "http://127.0.0.1:3002";
 export const checkinServer = {
   // Keep production files and traffic isolated while task dev uses port 3001.
-  command: "corepack pnpm --filter checkin build && corepack pnpm --filter checkin start --hostname 127.0.0.1 --port 3002",
-  env: { CHECKIN_DIST_DIR: ".next-e2e" },
+  command: [
+    "corepack pnpm --filter checkin build",
+    "cd ../apps/checkin",
+    "cp -R public .next-e2e/standalone/apps/checkin/",
+    "cp -R .next-e2e/static .next-e2e/standalone/apps/checkin/.next-e2e/",
+    "HOSTNAME=127.0.0.1 PORT=3002 node .next-e2e/standalone/apps/checkin/server.js",
+  ].join(" && "),
+  env: { LOCAL_API_PROXY: "true", CHECKIN_DIST_DIR: ".next-e2e" },
   url: `${checkinUrl}/login`,
   timeout: 120_000,
 };

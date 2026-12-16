@@ -231,20 +231,21 @@
 > Thiết kế: `docs/deployment/` và ADR-012. Môi trường: dev (máy cá nhân), stg (VPS, luôn bật), prod (AWS, bật khi học).
 > Không commit thông tin bí mật (khoá AWS, IP/SSH key VPS, email Budgets): dùng `terraform.tfvars` (đã ignore), biến môi trường, OIDC.
 
-### [~] D1 Tài khoản AWS và Terraform bootstrap
+### [x] D1 Tài khoản AWS và Terraform bootstrap
 - [ ] Hướng dẫn thao tác tay (người dùng làm): MFA root, IAM Identity Center + user quản trị, `aws configure sso`, rà Cost Explorer tắt tài nguyên cũ, bật cost allocation tag `project`.
 - [ ] `infra/terraform/bootstrap/`: bucket state (versioning, mã hoá, chặn public, khoá state), OIDC provider GitHub, role `gha-ecr-push` / `gha-tf-plan` / `gha-tf-apply` (trust đúng repo/nhánh/environment), Budgets 5/10/15 USD + forecast 15 USD, CloudTrail, 4 repo ECR (scan on push, lifecycle).
 - [ ] `terraform import` hosted zone `lab.lukeiscoder.com` (đã tạo tay), không tạo zone mới; output 4 nameserver để đối chiếu.
 - **Kiểm tra:** `terraform plan` sau apply không còn thay đổi; `dig NS lab.lukeiscoder.com` khớp output; role OIDC assume được từ một workflow thử; Budgets gửi được email thử.
 
-### [ ] D2 Container và pipeline image
-- [ ] Dockerfile cho backend, mock-payment, web, checkin (multi-stage, user không root, multi-arch amd64/arm64).
-- [ ] `.github/workflows/images.yml`: build, Trivy (chặn CRITICAL), push ECR tag `sha-<7>` qua OIDC.
+### [~] D2 Container và pipeline image
+- [x] Dockerfile cho backend, mock-payment, web, checkin (multi-stage, user không root, multi-arch amd64/arm64).
+- [x] `.github/workflows/images.yml`: build, Trivy (chặn CRITICAL), push ECR tag `sha-<7>` qua OIDC.
 - **Kiểm tra:** 4 image trên ECR, chạy được bằng `docker run` cục bộ với `.env` dev; CI không dùng access key tĩnh.
 
 ### [ ] D3 Staging trên VPS (k3s + Argo CD)
 - [ ] `infra/vps/`: script hardening (SSH key, ufw, unattended-upgrades, fail2ban, swap), cài k3s, cert-manager (DNS-01 Route 53, wildcard `*.lab.lukeiscoder.com`), Argo CD tối giản, CronJob làm mới token ECR.
 - [ ] `deploy/charts/ticketbox`, `deploy/envs/staging` (SOPS + age), `deploy/argocd`; ingress định tuyến `/api` và `/.well-known/jwks.json` sang backend.
+- [ ] Kiểm tra IP rate limit sau ingress. Giữ `forward-headers-strategy: none`, cấu hình `TICKETBOX_RATELIMIT_TRUSTED_PROXIES` theo IP hop thực tế (resolver chỉ hỗ trợ IP cụ thể). Ingress phải chuẩn hoá X-Forwarded-For, bảo vệ đường tới backend, kiểm thử hai client khác IP và header giả, kể cả khi pod đổi IP. Ánh xạ riêng `/api/healthz` sang `/healthz`.
 - [ ] `images.yml` ghi tag vào `deploy/envs/staging`; `.github/workflows/smoke.yml`.
 - **Kiểm tra:** merge `main` → stg tự cập nhật; `https://vehub-stg.lab.lukeiscoder.com` mua được vé (F1); blog `lukeiscoder.com` không đổi.
 
@@ -305,6 +306,11 @@ _(Agent ghi vào đây khi gặp điểm không rõ hoặc cần vượt phạm 
 
 
 ## Nhật ký
+- 2026-12-16 · D2 review · Giới hạn proxy local, sửa buffering do nén Next, cập nhật Turnstile CI và TODO ingress D3. task lint, 104 Vitest và task e2e -- proxy.spec.ts (B2 đã duyệt, checkin standalone) pass. Sau review, task images:build và task images:run từng app (B2 đã duyệt) pass trên arm64. Cả 4 /healthz trả 200 đúng SHA 072041f, web /, checkin /login và cả hai /api/healthz với LOCAL_API_PROXY=true đều trả 200. Đã dừng 4 container ứng dụng.
+- 2026-12-16 · D2 · lint, test:unit (78 Java, 102 Vitest), gen sạch, tf:fmt, tf:validate và deploy:lint (hadolint 2.14.0) pass. B2 đã duyệt deps, test:integration, images:build và images:run từng app đều pass. Bốn image arm64 chạy read-only, /healthz 200 cùng X-App-Version 072041f, hai proxy 200. Giữ [~] chờ chủ hạ tầng plan/apply DescribeImages và CI xác nhận Trivy, SBOM, push và digest 4 index ECR.
+
+- 2026-12-16 · D1 · Hoàn tất: bootstrap apply, state trên S3, OIDC check xanh sau khi sửa immutable subject (PM-011)
+
 - 2026-12-16 · D1 · PM-011 chuyển trust sang immutable subject. tf:fmt và tf:validate đạt, Checkov 49 đạt và 6 bỏ qua. tf:plan STACK=bootstrap (B2 đã duyệt) dừng ở validation vì tfvars local còn <owner_id>. Sau khi cập nhật prefix, chạy lại plan (B2 đã duyệt) đạt 0 thêm, 3 sửa, 0 xoá, chỉ đổi sub trong assume_role_policy của ba role CI. Chờ apply và kiểm tra OIDC.
 
 - 2026-12-15 · D1 · Sửa IAM, backend và tên bucket state. tf:fmt, tf:init (B2), tf:validate với backend local đạt, TFLint sạch, Checkov 49 đạt và 6 ngoại lệ cũ. tf:plan STACK=bootstrap (B2) lỗi refresh SSO vehub-readonly, đã khôi phục backend.tf. Chờ đăng nhập lại và plan local.

@@ -27,6 +27,7 @@ tasks:
       - '{{.GRADLE}} resolveDependencies'
       - '{{.PNPM}} install'
       - bash scripts/dev/otel-agent.sh
+      - bash scripts/dev/hadolint.sh
 
   smoke:
     desc: Kiểm tra health contract, Actuator và rewrite của web và check-in local
@@ -194,12 +195,12 @@ tasks:
   e2e:
     desc: Chạy Playwright với môi trường dev đã seed (xem lệnh khởi động trong ADR-009)
     cmds:
-      - 'NEXT_PUBLIC_TURNSTILE_MODE=fake {{.PNPM}} exec playwright test --config=e2e/playwright.config.ts'
+      - 'WEB_TURNSTILE_MODE=fake {{.PNPM}} exec playwright test --config=e2e/playwright.config.ts {{.CLI_ARGS}}'
 
   e2e:screens:
     desc: Chụp web ở 1280×800 và 375×812, check-in ở 390×844, lưu trong test-results/screens/
     cmds:
-      - 'NEXT_PUBLIC_TURNSTILE_MODE=fake {{.PNPM}} exec playwright test --config=e2e/visual/playwright.config.ts'
+      - 'WEB_TURNSTILE_MODE=fake {{.PNPM}} exec playwright test --config=e2e/visual/playwright.config.ts'
 
   test:integration:
     desc: Chạy integration test backend với Testcontainers
@@ -347,3 +348,41 @@ tasks:
           set -- -var-file=terraform.tfvars
         fi
         terraform -chdir="$dir" plan -input=false -lock=false "$@"
+
+  deploy:lint:
+    desc: Lint tất cả Dockerfile bằng hadolint 2.14.0 (offline)
+    cmds:
+      - |
+        set -eu
+        lint=hadolint
+        if [ -x .cache/hadolint ]; then lint=.cache/hadolint; fi
+        "$lint" --version | grep -E '(^| )v?2\.14\.0( |$)'
+        find . \( -name .git -o -name .cache -o -name node_modules -o -name build -o -name .next \) -prune -o \
+          -type f \( -name Dockerfile -o -name '*.Dockerfile' -o -name 'Dockerfile.*' ! -name '*.dockerignore' \) -exec "$lint" {} +
+
+  images:build:
+    desc: Build và load bốn image cho nền máy hiện tại
+    cmds:
+      - |
+        set -eu
+        sha=$(git rev-parse HEAD)
+        created=$(git show -s --format=%cI HEAD)
+        for app in backend mock-payment web checkin; do
+          case "$app" in
+            backend) dir=backend/app ;;
+            mock-payment) dir=backend/mock-payment ;;
+            *) dir=apps/$app ;;
+          esac
+          docker buildx build --load --build-arg GIT_SHA="$sha" --build-arg CREATED="$created" \
+            -f "$dir/Dockerfile" -t "vehub/$app:dev" .
+          docker image inspect "vehub/$app:dev" --format '{{"{{.Size}} bytes, user {{.Config.User}}, {{.Architecture}}"}}'
+        done
+
+  images:run:
+    desc: Chạy image dev trên network Compose và kiểm tra SHA
+    requires:
+      vars:
+        - name: APP
+          enum: [backend, mock-payment, web, checkin]
+    cmds:
+      - bash scripts/dev/run-image.sh "{{.APP}}"

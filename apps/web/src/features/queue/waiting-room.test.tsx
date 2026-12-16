@@ -34,7 +34,6 @@ async function joinQueue() {
 
 beforeEach(() => {
   vi.resetAllMocks();
-  vi.stubEnv("NEXT_PUBLIC_TURNSTILE_MODE", "fake");
   sessionStorage.clear();
   mocks.get.mockImplementation(async (path: string) => path.endsWith("/availability")
     ? { data: { items: [{ maxPerOrder: 4 }] }, response: { status: 200 } }
