@@ -1,4 +1,5 @@
-github_repo  = "example-org/example-repo"
-budget_email = "billing@example.invalid"
-lab_zone_id  = "ZEXAMPLE"
-create_trail = false
+# gh api repos/<owner>/<repo>/actions/oidc/customization/sub -q .sub_claim_prefix
+github_sub_prefix = "repo:example-org@123456/example-repo@789012"
+budget_email     = "billing@example.invalid"
+lab_zone_id      = "ZEXAMPLE"
+create_trail     = false

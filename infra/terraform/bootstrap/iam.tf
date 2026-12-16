@@ -1,11 +1,10 @@
 locals {
   github = "token.actions.githubusercontent.com"
-  repo   = "repo:${var.github_repo}"
-  main   = "${local.repo}:ref:refs/heads/main"
+  main   = "${var.github_sub_prefix}:ref:refs/heads/main"
   subjects = {
     gha-ecr-push = [local.main]
-    gha-tf-plan  = ["${local.repo}:pull_request", local.main]
-    gha-tf-apply = ["${local.repo}:environment:production"]
+    gha-tf-plan  = ["${var.github_sub_prefix}:pull_request", local.main]
+    gha-tf-apply = ["${var.github_sub_prefix}:environment:production"]
   }
   roles     = "arn:aws:iam::${local.account}:role/vehub/*"
   policies  = "arn:aws:iam::${local.account}:policy/vehub/*"
