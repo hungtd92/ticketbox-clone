@@ -272,6 +272,14 @@
 
 ---
 
+## CR-004 sau Phase D · Nâng Spring Boot 4 trước demo production
+
+- [ ] Nâng Spring Boot 4 và Spring Framework 7 lên bản OSS còn hỗ trợ. Framework 6.2 đã hết bản vá OSS cho hai CVE của PM-012. Xóa ngoại lệ Trivy trước 2027-02-28 hoặc tạm dừng phát hành nếu chưa hoàn tất.
+- [ ] Xoá hai override PM-012 cho backend và mock-payment trong `backend/gradle/libs.versions.toml` và `backend/build.gradle.kts` khi nâng Boot 4. Bỏ Netty BOM `4.1.142.Final` và constraints Tomcat embedded `10.1.63` (core, el, websocket). Xác nhận BOM của Boot quản lý các phiên bản đã vá và quét lại hai image.
+- [ ] Kiểm tra Jackson 3 (JSON, DTO, chữ ký webhook), Modulith (biên module và event registry), jOOQ (codegen, dialect, transaction) và JobRunr (starter, schema, job đã lưu). Chạy lại contract, concurrency IT, F1–F4 và scan đủ bốn image.
+
+---
+
 ## Phase 5 — V2/V3 (sau khi hoàn thành Phase 0–4 đến M4.4)
 
 - [ ] M5.1 Seatmap + SSE (khoá ghế Redis `NX EX`, optimistic lock DB)
@@ -306,6 +314,12 @@ _(Agent ghi vào đây khi gặp điểm không rõ hoặc cần vượt phạm 
 
 
 ## Nhật ký
+- 2026-12-16 · D2 PM-012 · Thay bản vá cross-spawn trong npm bằng cách xoá npm, npx, Corepack và Yarn khỏi runtime web/checkin. CR-004 ghi việc gỡ override Tomcat và Netty. deploy:lint pass, images:build 4/4 arm64 và images:run web/checkin đã duyệt. Hai /healthz trả 200 đúng SHA 5bb4f49, web / và checkin /login trả 200. Đã dừng hai container thử nghiệm.
+
+- 2026-12-16 · D2 PM-013 · F4 --repeat-each=3 với checkout 072041f tách riêng bằng git archive (Taskfile chỉ thêm chuyển tiếp CLI, dùng chung dịch vụ dev) qua đăng nhập 3/3, pass 2/3 vì AC4 431,2 ms lượt đầu. D2 trước sửa thiếu checkbox staff 3/3. Sau sửa 2/3 rồi chạm hạn mức OTP buyer. Chờ hồi token và chạy lại nguyên bộ pass 3/3 (272,9 / 169,4 / 137,0 ms).
+
+- 2026-12-16 · D2 sau merge 90abf5c · PM-012 đối chiếu 18 phát hiện CRITICAL (9 CVE) của Images. Nâng Tomcat 10.1.63, Netty 4.1.142.Final, cross-spawn 7.1.2 trong npm. Hai ngoại lệ spring-webmvc 6.2.19 hết hạn 2027-02-28. Đã duyệt gh run list/view, task deps, dev, test:integration, images:build và E2E. Lint, deploy:lint, smoke, 78 unit Java, 104 Vitest, 99 IT, 4 image arm64 và proxy.spec.ts pass. Giữ [~] chờ Trivy amd64 và ECR trên CI. F3 flaky ở queue.spec.ts:21, theo dõi riêng.
+
 - 2026-12-16 · D2 review · Giới hạn proxy local, sửa buffering do nén Next, cập nhật Turnstile CI và TODO ingress D3. task lint, 104 Vitest và task e2e -- proxy.spec.ts (B2 đã duyệt, checkin standalone) pass. Sau review, task images:build và task images:run từng app (B2 đã duyệt) pass trên arm64. Cả 4 /healthz trả 200 đúng SHA 072041f, web /, checkin /login và cả hai /api/healthz với LOCAL_API_PROXY=true đều trả 200. Đã dừng 4 container ứng dụng.
 - 2026-12-16 · D2 · lint, test:unit (78 Java, 102 Vitest), gen sạch, tf:fmt, tf:validate và deploy:lint (hadolint 2.14.0) pass. B2 đã duyệt deps, test:integration, images:build và images:run từng app đều pass. Bốn image arm64 chạy read-only, /healthz 200 cùng X-App-Version 072041f, hai proxy 200. Giữ [~] chờ chủ hạ tầng plan/apply DescribeImages và CI xác nhận Trivy, SBOM, push và digest 4 index ECR.
 

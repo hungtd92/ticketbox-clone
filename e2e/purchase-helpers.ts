@@ -32,6 +32,8 @@ export async function login(
   const subject = "Mã đăng nhập VéHub";
   const existing = await matchingMessageIds(request, email, subject);
   await page.getByLabel("Email", { exact: true }).fill(email);
+  // Fail at the missing challenge instead of leaving an OTP waiter pending until teardown.
+  await expect(page.getByRole("checkbox", { name: "Xác minh (dev)" })).toBeVisible();
   const otpRequest = page.waitForResponse((response) =>
     new URL(response.url()).pathname === "/api/v1/auth/otp/request" && response.request().method() === "POST");
   await page.getByRole("checkbox", { name: "Xác minh (dev)" }).check();

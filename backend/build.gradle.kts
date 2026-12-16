@@ -6,6 +6,9 @@ plugins {
     alias(libs.plugins.spotless) apply false
 }
 
+val nettyVersion = libs.versions.netty.get()
+val tomcatVersion = libs.versions.tomcat.get()
+
 subprojects {
     // :modules groups the hot cores and has no sources of its own.
     if (path == ":modules") return@subprojects
@@ -32,6 +35,13 @@ subprojects {
 
     val springBootBom = rootProject.libs.spring.boot.bom
     dependencies {
+        // PM-012: override vá CVE — xoá khi nâng Spring Boot 4 (CR-004).
+        add("implementation", platform("io.netty:netty-bom:$nettyVersion"))
+        constraints {
+            for (module in listOf("core", "el", "websocket")) {
+                add("implementation", "org.apache.tomcat.embed:tomcat-embed-$module:$tomcatVersion")
+            }
+        }
         add("implementation", platform(springBootBom))
         add("testImplementation", platform(springBootBom))
     }

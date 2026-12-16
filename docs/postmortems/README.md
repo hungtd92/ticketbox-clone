@@ -22,6 +22,8 @@ Mỗi lỗi đáng kể phát hiện qua test, CI, load test hoặc khi chạy t
 | [PM-009](PM-009-spike-laptop-5xx.md) | Tranh chấp Bucket4j CAS gây quá tải Redis và HTTP 503 ở spike laptop | Baseline spike M4.4 | Trung bình | Đã sửa |
 | [PM-010](PM-010-spike-single-ip-redis-timeout.md) | Spike laptop một IP trả 1.049 HTTP 503 cùng đợt Redis timeout | Baseline spike M4.4 | Trung bình | Chấp nhận (theo dõi) |
 | [PM-011](PM-011-oidc-immutable-subject.md) | GitHub OIDC bị từ chối khi subject chứa ID | GitHub Actions D1 | Thấp | Đang sửa |
+| [PM-012](PM-012-trivy-critical-images.md) | Trivy chặn cả bốn image sau merge D2 | CI Images | Thấp | Đang sửa |
+| [PM-013](PM-013-checkin-turnstile-runtime.md) | Checkin thiếu cấu hình Turnstile runtime | Purchase E2E F4 | Cao | Đã sửa |
 
 Mức độ: **Cao** = chặn bán vé, mất dữ liệu hoặc oversell nếu ra production · **Trung bình** = suy giảm khi tải cao · **Thấp** = chỉ ảnh hưởng dev/CI hoặc hiển thị.
 
