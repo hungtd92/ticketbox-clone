@@ -1,0 +1,11 @@
+vulnerabilities:
+  - id: CVE-2026-47884
+    purls:
+      - "pkg:maven/org.springframework/spring-webmvc@6.2.19"
+    statement: "PM-012: Neither Java service uses XsltView or an implicit view name from a catch-all MVC mapping."
+    expired_at: 2027-02-28
+  - id: CVE-2026-47890
+    purls:
+      - "pkg:maven/org.springframework/spring-webmvc@6.2.19"
+    statement: "PM-012: Neither Java service streams view fragments over SSE. Queue clients poll JSON."
+    expired_at: 2027-02-28
