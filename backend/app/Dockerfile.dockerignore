@@ -1,0 +1,16 @@
+**
+!backend
+!proto
+!api
+!scripts/redis
+**/.git
+**/.env*
+**/.cache
+**/.gradle
+**/node_modules
+**/build
+**/.next*
+**/out
+**/test-results
+**/*.pem
+**/*.key

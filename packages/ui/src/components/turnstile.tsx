@@ -1,6 +1,10 @@
 "use client";
 
-import { useEffect, useRef } from "react";
+import { createContext, useContext, useEffect, useRef } from "react";
+
+export const TurnstileConfig = createContext<{ mode?: string; siteKey?: string }>({
+  mode: process.env.NODE_ENV === "production" ? undefined : "fake",
+});
 
 type Widget = {
   render(element: HTMLElement, options: {
@@ -34,8 +38,7 @@ export function Turnstile({ token, onToken, resetKey }: {
   resetKey: number;
 }) {
   const container = useRef<HTMLDivElement>(null);
-  const mode = process.env.NEXT_PUBLIC_TURNSTILE_MODE ?? (process.env.NODE_ENV === "production" ? undefined : "fake");
-  const siteKey = process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY;
+  const { mode, siteKey } = useContext(TurnstileConfig);
 
   useEffect(() => {
     const element = container.current;

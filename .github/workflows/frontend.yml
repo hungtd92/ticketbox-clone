@@ -3,15 +3,6 @@ name: Frontend
 on:
   pull_request:
     branches: [main]
-    paths:
-      - 'apps/web/**'
-      - 'packages/**'
-      - 'package.json'
-      - 'pnpm-lock.yaml'
-      - 'pnpm-workspace.yaml'
-      - '.npmrc'
-      - 'Taskfile.yml'
-      - '.github/workflows/frontend.yml'
   push:
     branches: [main]
     paths:
@@ -28,31 +19,39 @@ permissions:
   contents: read
 
 jobs:
+  changes:
+    uses: ./.github/workflows/app-changes.yml
   frontend:
+    needs: changes
     runs-on: ubuntu-latest
     env:
       COREPACK_HOME: ${{ github.workspace }}/.cache/corepack
     steps:
+      - name: No application changes
+        if: needs.changes.outputs.run == 'false'
+        run: echo "Skipping application checks"
       - uses: actions/checkout@v4
+        if: needs.changes.outputs.run == 'true'
       - name: Check for web app
+        if: needs.changes.outputs.run == 'true'
         id: web
         run: |
           if test -f apps/web/package.json; then
             echo 'exists=true' >> "$GITHUB_OUTPUT"
           fi
       - uses: actions/setup-node@v4
-        if: steps.web.outputs.exists == 'true'
+        if: needs.changes.outputs.run == 'true' && steps.web.outputs.exists == 'true'
         with:
           node-version: '22'
       - uses: arduino/setup-task@v2
-        if: steps.web.outputs.exists == 'true'
+        if: needs.changes.outputs.run == 'true' && steps.web.outputs.exists == 'true'
         with:
           repo-token: ${{ secrets.GITHUB_TOKEN }}
       - run: corepack pnpm install --frozen-lockfile
-        if: steps.web.outputs.exists == 'true'
+        if: needs.changes.outputs.run == 'true' && steps.web.outputs.exists == 'true'
       - run: task lint:fe
-        if: steps.web.outputs.exists == 'true'
+        if: needs.changes.outputs.run == 'true' && steps.web.outputs.exists == 'true'
       - run: task test:fe
-        if: steps.web.outputs.exists == 'true'
+        if: needs.changes.outputs.run == 'true' && steps.web.outputs.exists == 'true'
       - run: corepack pnpm --filter web build
-        if: steps.web.outputs.exists == 'true'
+        if: needs.changes.outputs.run == 'true' && steps.web.outputs.exists == 'true'

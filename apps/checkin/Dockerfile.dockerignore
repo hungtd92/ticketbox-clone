@@ -1,0 +1,17 @@
+**
+!apps/checkin
+!packages
+!pnpm-lock.yaml
+!pnpm-workspace.yaml
+!package.json
+**/.git
+**/.env*
+**/.cache
+**/.gradle
+**/node_modules
+**/build
+**/.next*
+**/out
+**/test-results
+**/*.pem
+**/*.key

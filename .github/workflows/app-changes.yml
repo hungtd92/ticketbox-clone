@@ -1,0 +1,34 @@
+name: App changes
+on:
+  workflow_call:
+    outputs:
+      run:
+        value: ${{ jobs.filter.outputs.run }}
+permissions:
+  contents: read
+jobs:
+  filter:
+    runs-on: ubuntu-latest
+    outputs:
+      run: ${{ steps.diff.outputs.run }}
+    steps:
+      - uses: actions/checkout@v4
+        if: github.event_name == 'pull_request'
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - id: diff
+        env:
+          BASE: ${{ github.event.pull_request.base.sha }}
+          HEAD: ${{ github.event.pull_request.head.sha }}
+        run: |
+          run=true
+          if [[ "$GITHUB_EVENT_NAME" == pull_request ]]; then
+            if git diff --no-renames --quiet "$BASE...$HEAD" -- . \
+              ':!docs/**' ':!infra/**' ':!deploy/**' ':!.github/workflows/aws-oidc-check.yml'; then
+              run=false
+            else
+              [[ $? == 1 ]] || exit 1
+            fi
+          fi
+          echo "run=$run" >> "$GITHUB_OUTPUT"

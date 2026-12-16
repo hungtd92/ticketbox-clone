@@ -4,6 +4,7 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -22,9 +23,13 @@ class HealthControllerTest {
 
     @Test
     void returnsEmpty200WhenActuatorIsUp() throws Exception {
+        var version = System.getenv().getOrDefault("APP_VERSION", "dev");
         when(actuator.health()).thenReturn(Health.up().build());
 
-        mvc.perform(get("/healthz")).andExpect(status().isOk()).andExpect(content().string(""));
+        mvc.perform(get("/healthz"))
+                .andExpect(status().isOk())
+                .andExpect(header().string("X-App-Version", version))
+                .andExpect(content().string(""));
     }
 
     @Test

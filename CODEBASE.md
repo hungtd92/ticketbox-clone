@@ -152,7 +152,7 @@ ticketbox-clone/
    ├─ contracts.yml                   # buf lint, buf breaking, task gen không tạo diff
    ├─ frontend.yml                    # lint, typecheck, build
    ├─ e2e.yml
-   ├─ images.yml                      # [D] build multi-arch, Trivy, push ECR (OIDC), ghi tag deploy/envs/staging
+   ├─ images.yml                      # [D] build multi-arch, Trivy, push ECR (OIDC), từ D3 ghi tag deploy/envs/staging
    ├─ smoke.yml                       # [D] E2E smoke trên staging sau khi Argo CD sync
    ├─ promote.yml                     # [D] environment production có duyệt, ghi cùng tag vào deploy/envs/prod
    ├─ aws-oidc-check.yml              # D1 kiểm tra OIDC thủ công trên main
@@ -461,7 +461,7 @@ services/inventory-go/
 | M4.x | `modules/queue`, `platform/ratelimit`, `infra/docker-compose.observability.yml`, `infra/k6`, `docs/loadtest/baseline.md` |
 | M6.x | `services/*-go`, `adapter/grpc/*` trong từng core nóng |
 | D1 | `infra/terraform/bootstrap/` (main, storage, iam, variables, outputs, .terraform.lock.hcl, backend.tf, backend.hcl.example, terraform.tfvars.example), `.tflint.hcl`, `.github/workflows/aws-oidc-check.yml`, `docs/deployment/D1-RUNBOOK.md` |
-| D2 | `Dockerfile` cạnh mỗi app (`backend/app`, `backend/mock-payment`, `apps/web`, `apps/checkin`), `.github/workflows/images.yml` |
+| D2 | `Dockerfile`, `Dockerfile.dockerignore` và liên kết `.dockerignore` cạnh mỗi app (`backend/app`, `backend/mock-payment`, `apps/web`, `apps/checkin`), `.github/workflows/{images,app-changes}.yml`, `scripts/dev/{run-image,hadolint}.sh`, `docs/deployment/D2-RUNBOOK.md` |
 | D3 | `deploy/charts/ticketbox/`, `deploy/envs/staging/`, `deploy/argocd/`, `infra/vps/`, `.github/workflows/smoke.yml` |
 | D4 | `infra/terraform/network/`, `infra/terraform/modules/`, `.github/workflows/terraform.yml`, `.github/workflows/lab-destroy.yml` |
 | D5 | `infra/terraform/data/` |

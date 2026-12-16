@@ -61,6 +61,13 @@ class MockCheckout {
         this.dev = environment.acceptsProfiles(Profiles.of("dev"));
     }
 
+    @GetMapping("/healthz")
+    ResponseEntity<Void> version() {
+        return ResponseEntity.ok()
+                .header("X-App-Version", System.getenv().getOrDefault("APP_VERSION", "dev"))
+                .build();
+    }
+
     @GetMapping("/health")
     String health() {
         return "ok";

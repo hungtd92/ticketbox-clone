@@ -3,19 +3,6 @@ name: Backend
 on:
   pull_request:
     branches: [main]
-    paths:
-      - 'backend/**'
-      - 'infra/**'
-      - 'scripts/redis/**'
-      - 'api/**'
-      - 'proto/**'
-      - 'packages/api-client/**'
-      - 'package.json'
-      - 'pnpm-lock.yaml'
-      - 'pnpm-workspace.yaml'
-      - '.npmrc'
-      - 'Taskfile.yml'
-      - '.github/workflows/backend.yml'
   push:
     branches: [main]
     paths:
@@ -36,24 +23,38 @@ permissions:
   contents: read
 
 jobs:
+  changes:
+    uses: ./.github/workflows/app-changes.yml
   backend:
+    needs: changes
     runs-on: ubuntu-latest
     env:
       COREPACK_HOME: ${{ github.workspace }}/.cache/corepack
       GRADLE_USER_HOME: ${{ github.workspace }}/.cache/gradle
     steps:
+      - name: No application changes
+        if: needs.changes.outputs.run == 'false'
+        run: echo "Skipping application checks"
       - uses: actions/checkout@v4
+        if: needs.changes.outputs.run == 'true'
       - uses: actions/setup-node@v4
+        if: needs.changes.outputs.run == 'true'
         with:
           node-version: '22'
       - uses: actions/setup-java@v4
+        if: needs.changes.outputs.run == 'true'
         with:
           distribution: temurin
           java-version: '21'
       - uses: gradle/actions/setup-gradle@v6
+        if: needs.changes.outputs.run == 'true'
       - uses: arduino/setup-task@v2
+        if: needs.changes.outputs.run == 'true'
         with:
           repo-token: ${{ secrets.GITHUB_TOKEN }}
       - run: corepack pnpm install --frozen-lockfile
+        if: needs.changes.outputs.run == 'true'
       - run: task test:unit
+        if: needs.changes.outputs.run == 'true'
       - run: task test:integration
+        if: needs.changes.outputs.run == 'true'

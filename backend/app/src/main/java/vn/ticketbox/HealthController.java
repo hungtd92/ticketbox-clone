@@ -22,7 +22,9 @@ class HealthController implements HealthzApi {
     @Override
     public ResponseEntity<Void> getHealth() {
         if (Status.UP.equals(actuator.health().getStatus())) {
-            return ResponseEntity.ok().build();
+            return ResponseEntity.ok()
+                    .header("X-App-Version", System.getenv().getOrDefault("APP_VERSION", "dev"))
+                    .build();
         }
         throw new BackendUnavailableException();
     }
