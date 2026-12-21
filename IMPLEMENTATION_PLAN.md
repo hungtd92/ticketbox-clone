@@ -309,12 +309,12 @@ Thứ tự: Queue → Inventory → Check-in. Mỗi core lặp lại các bướ
 ---
 
 ## Câu hỏi mở
-- 2026-12-21 · PM-014 · Có thể dừng riêng PID 65512 (checkin do Playwright khởi chạy còn giữ cổng 3002 sau khi ngắt lượt thử OTP) không?
 
 _(Agent ghi vào đây khi gặp điểm không rõ hoặc cần vượt phạm vi. Mỗi dòng: ngày · milestone · câu hỏi.)_
 
 
 ## Nhật ký
+- 2026-12-21 · PM-014 · Đã dừng tiến trình checkin còn giữ cổng 3002 sau lượt thử; không ảnh hưởng mã nguồn.
 - 2026-12-21 · PM-014 · F3 dùng admission thủ công trong CI và kiểm tra GET queue qua reload. Lint, test:fe, Buf lint pass. F3 30/30 và 5 bộ E2E liên tiếp pass (25/25, checkin local tạm dùng 3004).
 - 2026-12-21 · D2 · Hoàn tất: 4 image multi-arch sha-26cd80c trên ECR; PM-012, PM-013 đã sửa
 
