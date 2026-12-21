@@ -71,6 +71,9 @@ ticketbox-clone/
 │  │  ├─ CICD.md                      # luồng GitOps, workflow, IAM OIDC, secret, migration, rollback
 │  │  ├─ ROADMAP.md                   # milestone D1–D9, quyết định đã chốt, tên host, ngân sách, lịch dự kiến
 │  │  ├─ D1-RUNBOOK.md                # bootstrap, chuyển state và kiểm tra OIDC
+│  │  ├─ D1-REPORT.md                 # kết quả D1
+│  │  ├─ D2-RUNBOOK.md                # 
+│  │  ├─ D2-REPORT.md                 # kết quả D2
 │  │  └─ SAA-C03-NOTES.md             # ghi chú phụ: đối chiếu lab với miền thi SAA-C03
 │  ├─ postmortems/                    # mỗi lỗi đáng kể một bản ghi ngắn; README.md có mục lục và mẫu
 │  ├─ design/
