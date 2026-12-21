@@ -20,6 +20,11 @@ jobs:
     env:
       COREPACK_HOME: ${{ github.workspace }}/.cache/corepack
       PLAYWRIGHT_BROWSERS_PATH: ${{ github.workspace }}/.cache/playwright
+      # ADR-009: F3 admits explicitly after checking the restored position.
+      TICKETBOX_QUEUE_ADMIT_SCHEDULER_ENABLED: 'false'
+      TICKETBOX_RATELIMIT_OTP_REQUEST_IP: '1000'
+      TICKETBOX_RATELIMIT_OTP_VERIFY_IP: '1000'
+      TICKETBOX_RATELIMIT_DEFAULT_IP: '5000'
       TICKETBOX_HOLD_TTL: 20s
       TICKETBOX_TURNSTILE_MODE: fake
       WEB_TURNSTILE_MODE: fake
@@ -69,12 +74,14 @@ jobs:
           exit 1
       - run: task e2e
         if: needs.changes.outputs.run == 'true'
-      - uses: actions/upload-artifact@v4
-        if: needs.changes.outputs.run == 'true' && failure()
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        if: failure()
         with:
           name: purchase-e2e-diagnostics
+          retention-days: 7
           path: |
             test-results/
+            playwright-report/
             .cache/e2e-dev.log
       - run: task infra:down
         if: needs.changes.outputs.run == 'true' && always()
