@@ -19,12 +19,14 @@ export default defineConfig({
   testDir: ".",
   testIgnore: "visual/**",
   outputDir: "../test-results/e2e",
+  reporter: [["list"], ["html", { outputFolder: "../playwright-report", open: "never" }]],
   workers: 1,
   webServer: checkinServer,
   timeout: 90_000,
   expect: { timeout: 15_000 },
   use: {
     baseURL: "http://127.0.0.1:3000",
+    video: "retain-on-failure",
     trace: "retain-on-failure",
   },
 });

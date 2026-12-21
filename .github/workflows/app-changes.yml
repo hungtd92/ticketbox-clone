@@ -13,18 +13,24 @@ jobs:
       run: ${{ steps.diff.outputs.run }}
     steps:
       - uses: actions/checkout@v4
-        if: github.event_name == 'pull_request'
+        if: github.event_name == 'pull_request' || github.event_name == 'push'
         with:
           fetch-depth: 0
           persist-credentials: false
       - id: diff
         env:
-          BASE: ${{ github.event.pull_request.base.sha }}
-          HEAD: ${{ github.event.pull_request.head.sha }}
+          BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
+          HEAD: ${{ github.event.pull_request.head.sha || github.sha }}
         run: |
           run=true
           if [[ "$GITHUB_EVENT_NAME" == pull_request ]]; then
-            if git diff --no-renames --quiet "$BASE...$HEAD" -- . \
+            range="$BASE...$HEAD"
+          elif [[ "$GITHUB_EVENT_NAME" == push ]] && git cat-file -e "$BASE^{commit}" 2>/dev/null; then
+            range="$BASE..$HEAD"
+          fi
+          if [[ -n "${range:-}" ]]; then
+            if git diff --no-renames --quiet "$range" -- . \
+              ':(top,exclude,glob)*.md' \
               ':!docs/**' ':!infra/**' ':!deploy/**' ':!.github/workflows/aws-oidc-check.yml'; then
               run=false
             else

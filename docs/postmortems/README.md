@@ -24,6 +24,7 @@ Mỗi lỗi đáng kể phát hiện qua test, CI, load test hoặc khi chạy t
 | [PM-011](PM-011-oidc-immutable-subject.md) | GitHub OIDC bị từ chối khi subject chứa ID | GitHub Actions D1 | Thấp | Đang sửa |
 | [PM-012](PM-012-trivy-critical-images.md) | Trivy chặn cả bốn image sau merge D2 | CI Images | Thấp | Đã sửa |
 | [PM-013](PM-013-checkin-turnstile-runtime.md) | Checkin thiếu cấu hình Turnstile runtime | Purchase E2E F4 | Cao | Đã sửa |
+| [PM-014](PM-014-queue-reload.md) | Scheduler cấp lượt khi F3 tải lại phòng chờ | Purchase E2E F3 | Thấp | Đã sửa |
 
 Mức độ: **Cao** = chặn bán vé, mất dữ liệu hoặc oversell nếu ra production · **Trung bình** = suy giảm khi tải cao · **Thấp** = chỉ ảnh hưởng dev/CI hoặc hiển thị.
 
