@@ -237,7 +237,7 @@
 - [ ] `terraform import` hosted zone `lab.lukeiscoder.com` (đã tạo tay), không tạo zone mới; output 4 nameserver để đối chiếu.
 - **Kiểm tra:** `terraform plan` sau apply không còn thay đổi; `dig NS lab.lukeiscoder.com` khớp output; role OIDC assume được từ một workflow thử; Budgets gửi được email thử.
 
-### [~] D2 Container và pipeline image
+### [x] D2 Container và pipeline image
 - [x] Dockerfile cho backend, mock-payment, web, checkin (multi-stage, user không root, multi-arch amd64/arm64).
 - [x] `.github/workflows/images.yml`: build, Trivy (chặn CRITICAL), push ECR tag `sha-<7>` qua OIDC.
 - **Kiểm tra:** 4 image trên ECR, chạy được bằng `docker run` cục bộ với `.env` dev; CI không dùng access key tĩnh.
@@ -314,6 +314,8 @@ _(Agent ghi vào đây khi gặp điểm không rõ hoặc cần vượt phạm 
 
 
 ## Nhật ký
+- 2026-12-21 · D2 · Hoàn tất: 4 image multi-arch sha-26cd80c trên ECR; PM-012, PM-013 đã sửa
+
 - 2026-12-16 · D2 PM-012 · Thay bản vá cross-spawn trong npm bằng cách xoá npm, npx, Corepack và Yarn khỏi runtime web/checkin. CR-004 ghi việc gỡ override Tomcat và Netty. deploy:lint pass, images:build 4/4 arm64 và images:run web/checkin đã duyệt. Hai /healthz trả 200 đúng SHA 5bb4f49, web / và checkin /login trả 200. Đã dừng hai container thử nghiệm.
 
 - 2026-12-16 · D2 PM-013 · F4 --repeat-each=3 với checkout 072041f tách riêng bằng git archive (Taskfile chỉ thêm chuyển tiếp CLI, dùng chung dịch vụ dev) qua đăng nhập 3/3, pass 2/3 vì AC4 431,2 ms lượt đầu. D2 trước sửa thiếu checkbox staff 3/3. Sau sửa 2/3 rồi chạm hạn mức OTP buyer. Chờ hồi token và chạy lại nguyên bộ pass 3/3 (272,9 / 169,4 / 137,0 ms).
