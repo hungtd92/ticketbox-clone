@@ -52,7 +52,7 @@ flowchart LR
 ### 3.1 Edge
 - **Route 53:** hosted zone **`lab.lukeiscoder.com`** (được giao từ DNS Mắt Bão bằng 4 bản ghi NS; domain gốc và blog không đổi). Zone nằm trong stack `bootstrap/`, không bị `lab-destroy` huỷ. Bản ghi stg trỏ IP VPS; bản ghi prod là alias tới CloudFront. Bài DR: failover có health check, chính → prod trên AWS, phụ → stg trên VPS.
 - **ACM:** chứng chỉ cho CloudFront **phải ở `us-east-1`**; chứng chỉ cho ALB ở `ap-southeast-1`; xác thực qua DNS trong zone `lab`.
-- **Staging trên VPS:** cert-manager xin chứng chỉ Let's Encrypt wildcard `*.lab.lukeiscoder.com` qua Route 53 (DNS-01, IAM user chỉ được sửa zone `lab`).
+- **Staging trên VPS:** cert-manager xin chứng chỉ Let's Encrypt wildcard `*.lab.lukeiscoder.com` qua Route 53 (DNS-01, role vps-cert-manager qua STS chỉ được sửa zone `lab`).
 - **CloudFront:** hai origin — ALB cho `/api` và trang động (không cache), S3 cho ảnh qua **OAC** (bucket không public).
 - **WAF:** AWS Managed Rules + rule giới hạn theo IP, chặn sớm trước rate limit của ứng dụng (ADR-009, ADR-011).
 
@@ -86,6 +86,8 @@ flowchart LR
 - CloudTrail (trail quản lý mặc định); GuardDuty, AWS Config bật theo buổi D9; **Budgets** 5/10/15 USD từ ngày đầu.
 
 ### 3.7 Phía VPS
+- [ADR-013](../adr/ADR-013-k3s-oidc.md) dùng k3s ký token, S3 công bố discovery/JWKS. IAM khớp aud STS và từng SA. ecr-refresher chỉ cập nhật ecr-pull trong vehub-stg.
+- Traefik giữ IP nguồn với Local, middleware compress loại SSE. Argo CD đọc GitHub public qua HTTPS, quản trị qua tunnel. [Runbook](D3-RUNBOOK.md).
 - **OVHcloud VPS-3**, 6 vCPU / 12 GB / 100 GB, Singapore, Ubuntu 24.04 LTS.
 - k3s, Argo CD (tối giản), Postgres/Redis/Meilisearch bản staging, Grafana stack bản nhẹ (giữ dữ liệu 3 ngày). Mọi pod có `requests`/`limits`; backend `-XX:MaxRAMPercentage=60`; swap 2–4 GB.
 - Grafana không công khai: SSH tunnel hoặc VPN.

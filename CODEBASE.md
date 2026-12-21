@@ -64,7 +64,8 @@ ticketbox-clone/
 ├─ docs/
 │  ├─ adr/
 │  │  ├─ ADR-001-modular-monolith-and-go-extraction.md
-│  │  └─ ADR-012-hybrid-vps-aws-deployment.md   # VPS on-prem + AWS, GitOps
+│  │  ├─ ADR-012-hybrid-vps-aws-deployment.md   # VPS on-prem + AWS, GitOps
+│  │  └─ ADR-013-k3s-oidc.md         # STS Web Identity trên VPS
 │  ├─ deployment/                     # thiết kế triển khai VPS + AWS — nguồn chính cho Phase D
 │  │  ├─ README.md                    # mục lục và nguyên tắc
 │  │  ├─ ARCHITECTURE.md              # sơ đồ, vai trò VPS/AWS, chi tiết thành phần, khác biệt môi trường
@@ -126,6 +127,7 @@ ticketbox-clone/
 ├─ infra/
 │  ├─ terraform/                      # [D] hạ tầng AWS — chỉ tạo tài nguyên AWS qua đây
 │  │  ├─ bootstrap/                   # bucket state, OIDC provider GitHub, role gha-ecr-push/tf-plan/tf-apply, Budgets (D1)
+│  │  ├─ staging/                     # D3a S3 discovery, OIDC, role VPS và DNS lab
 │  │  ├─ network/                     # VPC 2 AZ, subnet, NAT, VPC endpoint, Flow Logs, VPN gateway (D4, D7)
 │  │  ├─ data/                        # RDS, ElastiCache (tuỳ chọn), S3, SES, SQS/SNS, SSM Parameter Store (D5, D8)
 │  │  ├─ ecs/                         # ECS Fargate — đường triển khai prod rẻ, mặc định (D6)
@@ -465,7 +467,8 @@ services/inventory-go/
 | M6.x | `services/*-go`, `adapter/grpc/*` trong từng core nóng |
 | D1 | `infra/terraform/bootstrap/` (main, storage, iam, variables, outputs, .terraform.lock.hcl, backend.tf, backend.hcl.example, terraform.tfvars.example), `.tflint.hcl`, `.github/workflows/aws-oidc-check.yml`, `docs/deployment/D1-RUNBOOK.md` |
 | D2 | `Dockerfile`, `Dockerfile.dockerignore` và liên kết `.dockerignore` cạnh mỗi app (`backend/app`, `backend/mock-payment`, `apps/web`, `apps/checkin`), `.github/workflows/{images,app-changes}.yml`, `scripts/dev/{run-image,hadolint}.sh`, `docs/deployment/D2-RUNBOOK.md` |
-| D3 | `deploy/charts/ticketbox/`, `deploy/envs/staging/`, `deploy/argocd/`, `infra/vps/`, `.github/workflows/smoke.yml` |
+| D3a | `infra/terraform/staging/`, `infra/vps/{10-harden,20-k3s,30-platform}.sh`, `infra/vps/platform/`, `scripts/dev/platform-deps.py`, `docs/deployment/D3-RUNBOOK.md` |
+| D3b/c | `deploy/charts/ticketbox/`, `deploy/envs/staging/`, `deploy/argocd/`, `infra/vps/`, `.github/workflows/smoke.yml` |
 | D4 | `infra/terraform/network/`, `infra/terraform/modules/`, `.github/workflows/terraform.yml`, `.github/workflows/lab-destroy.yml` |
 | D5 | `infra/terraform/data/` |
 | D6 | `infra/terraform/ecs/`, `infra/terraform/eks/`, `infra/terraform/edge/`, `deploy/envs/prod/`, `.github/workflows/promote.yml` |

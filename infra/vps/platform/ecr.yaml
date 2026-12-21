@@ -1,0 +1,105 @@
+apiVersion: v1
+kind: ServiceAccount
+metadata: {name: ecr-refresher, namespace: vehub-stg}
+automountServiceAccountToken: false
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata: {name: ecr-refresher, namespace: vehub-stg}
+rules:
+  - apiGroups: [""]
+    resources: [secrets]
+    resourceNames: [ecr-pull]
+    verbs: [get, patch]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata: {name: ecr-refresher, namespace: vehub-stg}
+subjects:
+  - {kind: ServiceAccount, name: ecr-refresher, namespace: vehub-stg}
+roleRef: {apiGroup: rbac.authorization.k8s.io, kind: Role, name: ecr-refresher}
+---
+apiVersion: batch/v1
+kind: CronJob
+metadata: {name: ecr-refresher, namespace: vehub-stg}
+spec:
+  schedule: "0 */6 * * *"
+  concurrencyPolicy: Forbid
+  successfulJobsHistoryLimit: 1
+  failedJobsHistoryLimit: 1
+  jobTemplate:
+    spec:
+      activeDeadlineSeconds: 240
+      backoffLimit: 2
+      ttlSecondsAfterFinished: 3600
+      template:
+        spec:
+          serviceAccountName: ecr-refresher
+          restartPolicy: Never
+          securityContext:
+            runAsNonRoot: true
+            runAsUser: 10001
+            fsGroup: 10001
+            seccompProfile: {type: RuntimeDefault}
+          volumes:
+            - name: work
+              emptyDir: {medium: Memory, sizeLimit: 8Mi}
+            - name: sts
+              projected:
+                sources:
+                  - serviceAccountToken: {path: token, audience: sts.amazonaws.com, expirationSeconds: 3600}
+            - name: api
+              projected:
+                sources:
+                  - serviceAccountToken: {path: token, expirationSeconds: 600}
+                  - configMap:
+                      name: kube-root-ca.crt
+                      items: [{key: ca.crt, path: ca.crt}]
+          initContainers:
+            - name: login
+              image: amazon/aws-cli@sha256:1b7003e3ecb737b7533d8e16a547b4bc36e912508c3532ae51003aad8d0cd41d
+              env:
+                - {name: AWS_ROLE_ARN, value: "${ECR_ROLE_ARN}"}
+                - {name: AWS_WEB_IDENTITY_TOKEN_FILE, value: /sts/token}
+                - {name: AWS_REGION, value: ap-southeast-1}
+                - {name: AWS_EC2_METADATA_DISABLED, value: "true"}
+                - {name: HOME, value: /tmp}
+              command: [/bin/sh, -ec]
+              args: ["umask 077 && aws ecr get-login-password > /tmp/password"]
+              volumeMounts:
+                - {name: work, mountPath: /tmp}
+                - {name: sts, mountPath: /sts, readOnly: true}
+              securityContext: &secure
+                allowPrivilegeEscalation: false
+                readOnlyRootFilesystem: true
+                capabilities: {drop: [ALL]}
+              resources:
+                requests: {cpu: 50m, memory: 96Mi}
+                limits: {cpu: 500m, memory: 256Mi}
+          containers:
+            - name: patch
+              image: python@sha256:37b14db89f587f9eaa890e4a442a3fe55db452b69cca1403cc730bd0fbdc8aaf
+              securityContext: *secure
+              resources:
+                requests: {cpu: 20m, memory: 32Mi}
+                limits: {cpu: 200m, memory: 64Mi}
+              volumeMounts:
+                - {name: work, mountPath: /tmp, readOnly: true}
+                - {name: api, mountPath: /api, readOnly: true}
+              command: [python, -B, -c]
+              args:
+                - |
+                  import base64, json, ssl, urllib.request
+                  from pathlib import Path
+                  password = Path("/tmp/password").read_bytes().strip()
+                  if not password:
+                      raise ValueError("empty ECR password")
+                  auth = base64.b64encode(b"AWS:" + password).decode()
+                  config = json.dumps({"auths": {"${REGISTRY}": {"auth": auth}}})
+                  body = {"stringData": {".dockerconfigjson": config}}
+                  headers = {"Content-Type": "application/merge-patch+json",
+                             "Authorization": "Bearer " + Path("/api/token").read_text()}
+                  url = "https://kubernetes.default.svc/api/v1/namespaces/vehub-stg/secrets/ecr-pull"
+                  req = urllib.request.Request(url, json.dumps(body).encode(), headers, method="PATCH")
+                  with urllib.request.urlopen(req, context=ssl.create_default_context(cafile="/api/ca.crt"), timeout=15) as response:
+                      print(response.status)

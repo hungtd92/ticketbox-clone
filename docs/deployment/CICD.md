@@ -42,7 +42,7 @@ Commit đổi tag của bot không được kích hoạt lại `images.yml` (l�
 - **Argo CD mỗi cluster một bản** (pull), `selfHeal` + `prune`. Prod tự sync khi git đổi, nhưng git prod chỉ đổi sau khi được duyệt.
 - **Migration DB (prod):** Flyway chạy thành Job (hook `PreSync` của Argo CD) trước rollout. Migration tương thích ngược theo kiểu expand/contract.
 - **Secret:** EKS dùng External Secrets Operator đọc Secrets Manager qua IRSA/Pod Identity. Staging dùng SOPS + age (file mã hoá trong `deploy/envs/staging`).
-- **Kéo image:** EKS dùng node role. k3s dùng CronJob làm mới token ECR bằng IAM user chỉ đọc.
+- **Kéo image:** EKS dùng node role. k3s chạy Job lúc bootstrap và CronJob mỗi 6 giờ. SA vehub-stg/ecr-refresher dùng projected token STS để nhận role vps-ecr-pull, cập nhật Secret ecr-pull cho bốn repo. Argo CD đọc GitHub public qua HTTPS, không cần deploy key.
 - **Health:** readiness/liveness dùng `/healthz` và `/actuator/health` (management port 8090 không mở ra ngoài).
 
 ## 5. Rollback và sự cố

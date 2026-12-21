@@ -7,6 +7,7 @@
 
 | File | Nội dung |
 |---|---|
+| [D3-RUNBOOK.md](D3-RUNBOOK.md) | D3a · VPS, OIDC, chứng chỉ, ECR và Argo CD |
 | [ARCHITECTURE.md](ARCHITECTURE.md) | Sơ đồ kiến trúc, vai trò VPS/AWS, chi tiết từng thành phần |
 | [CICD.md](CICD.md) | Luồng GitOps, workflow GitHub Actions, IAM qua OIDC, secret, migration, rollback |
 | [ROADMAP.md](ROADMAP.md) | Lộ trình D1–D9, quyết định đã chốt, tên host, ngân sách và lịch dự kiến |
