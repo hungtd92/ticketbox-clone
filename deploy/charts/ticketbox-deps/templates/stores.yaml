@@ -1,0 +1,106 @@
+{{- if ne .Release.Namespace "vehub-stg" }}{{ fail "staging only" }}{{ end }}
+{{- range $name, $store := .Values.stores }}
+{{- if not (regexMatch ":[^@]+@sha256:[0-9a-f]{64}$" $store.image) }}{{ fail "Missing tag or digest" }}{{ end }}
+---
+apiVersion: v1
+kind: Service
+metadata: {name: {{ $name }}}
+spec:
+  type: ClusterIP
+  selector: {app: {{ $name }}}
+  ports:
+    - {name: main, port: {{ $store.port }}}
+    {{- if eq $name "mailpit" }}
+    - {name: ui, port: 8025}
+    {{- end }}
+---
+apiVersion: apps/v1
+kind: StatefulSet
+metadata: {name: {{ $name }}}
+spec:
+  replicas: 1
+  serviceName: {{ $name }}
+  selector: {matchLabels: {app: {{ $name }}}}
+  template:
+    metadata: {labels: {app: {{ $name }}}}
+    spec:
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: {{ $store.uid }}
+        runAsGroup: {{ $store.uid }}
+        fsGroup: {{ $store.uid }}
+        seccompProfile: {type: RuntimeDefault}
+      containers:
+        - name: {{ $name }}
+          image: {{ $store.image }}
+          {{- with $store.command }}
+          command: {{ toJson . }}
+          {{- end }}
+          {{- with $store.args }}
+          args: {{ toJson . }}
+          {{- end }}
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities: {drop: [ALL]}
+          resources: {{ toYaml $store.resources | nindent 12 }}
+          env:
+            {{- range $key, $val := $store.env }}
+            - {name: {{ $key }}, value: {{ $val | quote }}}
+            {{- end }}
+            {{- range $key, $ref := $store.secrets }}
+            - name: {{ $key }}
+              valueFrom: {secretKeyRef: {name: ticketbox, key: {{ $ref }}}}
+            {{- end }}
+          startupProbe:
+            {{- toYaml $store.probe | nindent 12 }}
+            failureThreshold: 36
+            periodSeconds: 5
+          readinessProbe: {{ toYaml $store.probe | nindent 12 }}
+          livenessProbe: {{ toYaml $store.probe | nindent 12 }}
+          volumeMounts:
+            - {name: data, mountPath: {{ $store.path }}}
+            - {name: tmp, mountPath: /tmp}
+            {{- if eq $name "postgres" }}
+            - {name: socket, mountPath: /var/run/postgresql}
+            {{- end }}
+      volumes:
+        - {name: tmp, emptyDir: {}}
+        {{- if eq $name "postgres" }}
+        - {name: socket, emptyDir: {}}
+        {{- end }}
+  volumeClaimTemplates:
+    - metadata: {name: data}
+      spec:
+        accessModes: [ReadWriteOnce]
+        storageClassName: {{ $.Values.storageClass }}
+        resources:
+          requests: {storage: {{ $store.size }}}
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata: {name: allow-{{ $name }}}
+spec:
+  podSelector: {matchLabels: {app: {{ $name }}}}
+  policyTypes: [Ingress]
+  ingress:
+    - ports: [{port: {{ $store.port }}}]
+      from:
+        - podSelector: {matchLabels: {app: backend}}
+        {{- if eq $name "postgres" }}
+        - podSelector: {matchLabels: {app: migrate}}
+        {{- else if eq $name "minio" }}
+        - podSelector: {matchLabels: {app: bucket-init}}
+        - namespaceSelector: {matchLabels: {kubernetes.io/metadata.name: kube-system}}
+          podSelector: {matchLabels: {app.kubernetes.io/name: traefik}}
+        {{- end }}
+{{- end }}
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: default-deny-ingress
+  annotations: {argocd.argoproj.io/sync-wave: "-1"}
+spec:
+  podSelector: {}
+  policyTypes: [Ingress]

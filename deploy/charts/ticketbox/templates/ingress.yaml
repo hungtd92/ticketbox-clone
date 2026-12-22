@@ -1,0 +1,75 @@
+{{- $h := .Values.hosts }}
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: ticketbox
+  annotations:
+    traefik.ingress.kubernetes.io/router.entrypoints: websecure
+    traefik.ingress.kubernetes.io/router.middlewares: {{ .Release.Namespace }}-compress@kubernetescrd
+    traefik.ingress.kubernetes.io/router.tls: "true"
+spec:
+  ingressClassName: traefik
+  tls:
+    - secretName: {{ .Values.tlsSecret }}
+      hosts: [{{ $h.web }}, {{ $h.checkin }}, {{ $h.payment }}]
+  rules:
+    {{- range $app := list "web" "checkin" }}
+    - host: {{ index $h $app }}
+      http:
+        paths:
+          - path: /api
+            pathType: Prefix
+            backend: {service: {name: backend, port: {name: http}}}
+          {{- if eq $app "web" }}
+          - path: /.well-known/jwks.json
+            pathType: Exact
+            backend: {service: {name: backend, port: {name: http}}}
+          {{- end }}
+          - path: /
+            pathType: Prefix
+            backend: {service: {name: {{ $app }}, port: {name: http}}}
+    {{- end }}
+    - host: {{ $h.payment }}
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend: {service: {name: mock-payment, port: {name: http}}}
+---
+apiVersion: traefik.io/v1alpha1
+kind: Middleware
+metadata: {name: health-path}
+spec:
+  replacePath: {path: /healthz}
+---
+apiVersion: traefik.io/v1alpha1
+kind: Middleware
+metadata: {name: cover-bucket}
+spec:
+  addPrefix: {prefix: /covers}
+---
+apiVersion: traefik.io/v1alpha1
+kind: Middleware
+metadata: {name: cover-headers}
+spec:
+  headers:
+    customRequestHeaders: {Cookie: "", Authorization: ""}
+    contentTypeNosniff: true
+---
+apiVersion: traefik.io/v1alpha1
+kind: IngressRoute
+metadata: {name: ticketbox-special}
+spec:
+  entryPoints: [websecure]
+  tls: {secretName: {{ .Values.tlsSecret }}}
+  routes:
+    - kind: Rule
+      match: '(Host(`{{ $h.web }}`) || Host(`{{ $h.checkin }}`)) && Path(`/api/healthz`)'
+      priority: 200
+      middlewares: [{name: health-path}, {name: compress}]
+      services: [{name: backend, port: 8080}]
+    - kind: Rule
+      match: 'Host(`{{ $h.web }}`) && PathPrefix(`/event-covers/`) && (Method(`GET`) || Method(`HEAD`))'
+      priority: 200
+      middlewares: [{name: cover-headers}, {name: cover-bucket}, {name: compress}]
+      services: [{name: minio, port: 9000}]
