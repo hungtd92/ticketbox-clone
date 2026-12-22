@@ -463,8 +463,27 @@ forwardedHeaders của Traefik nếu kết quả khác. Không bật insecure.
 | ImagePullBackOff | Tag có ở cả 4 repo, registry đã thay, CronJob ecr-refresher thành công, kiến trúc node khớp image. Mailpit đang ghim amd64. |
 | Pending hoặc CreateContainerConfigError | Xem PVC local-path, dung lượng đĩa, Secret ticketbox, rollout sau khi secrets sync. Không xoá PVC để sửa lỗi credential. |
 | PreSync lỗi | Xem trạng thái job/ticketbox-migrate và log riêng, kiểm tra PostgreSQL, migration và tag backend. Không in thông tin kết nối. |
+| MinIO ImagePullBackOff | Đối chiếu revision gitops/staging, digest Chainguard và event pull. Sau sync chờ minio-0 Ready và bucket-init Complete. Nếu pod vẫn đang ghim image Quay, xem mục phục hồi dưới đây. |
 | 403 ảnh | Kiểm tra bucket-init, prefix /covers, key event-covers và policy anonymous. |
 | 502 hoặc timeout | Kiểm tra selector Traefik trong kube-system, EndpointSlice, readiness và NetworkPolicy của từng cổng. |
+
+**Phục hồi MinIO sau khi thay image ([PM-017](../postmortems/PM-017-minio-images.md)).** Sau merge, dùng mục 7.2 không truyền
+TAG để giữ nguyên bốn image ứng dụng. Khi Argo đã sync, kiểm tra trên VPS.
+
+```bash
+kubectl -n vehub-stg get sts/minio pod/minio-0 -o custom-columns='NAME:.metadata.name,DESIRED:.spec.template.spec.containers[0].image,CURRENT:.spec.containers[0].image'
+kubectl -n vehub-stg rollout status sts/minio --timeout=5m
+kubectl -n vehub-stg get job/bucket-init
+```
+
+Nếu StatefulSet đã có digest mới nhưng pod cũ vẫn kẹt pull Quay, chủ VPS
+kiểm tra PVC Bound và không có tác vụ ghi trước khi thay riêng pod bằng
+`kubectl -n vehub-stg delete pod minio-0`. Đợi controller tạo lại pod và
+kiểm tra PostSync. Không xoá PVC. Nếu có lỗi quyền, kiểm tra mount /data và
+quyền ghi cho UID/GID 65532 trên volume thực. [fsGroup chỉ áp dụng khi driver
+hỗ trợ](https://kubernetes.io/docs/tasks/configure-pod-container/security-context/).
+Không tự động đổi chủ dữ liệu cũ hoặc chạy container root. Sau đó thử upload,
+GET và HEAD ảnh theo mục 7.5.
 
 Rollback bằng revert trên worktree riêng. Chọn commit sync cần hoàn tác sau khi
 review, kiểm tra tương thích schema và credential. Không revert lần bootstrap

@@ -9,6 +9,7 @@ on:
       - 'scripts/dev/platform-deps.*'
       - 'scripts/dev/hadolint.sh'
       - 'infra/vps/**'
+      - 'infra/docker-compose.yml'
       - 'deploy/**'
       - '.sops.yaml'
       - 'scripts/dev/stg-secrets.sh'
