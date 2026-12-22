@@ -1,3 +1,4 @@
+{{- if not (regexMatch "^cgr[.]dev/chainguard/minio-client@sha256:[0-9a-f]{64}$" .Values.mc) }}{{ fail "Missing mc digest" }}{{ end }}
 apiVersion: batch/v1
 kind: Job
 metadata:
@@ -9,20 +10,33 @@ spec:
   activeDeadlineSeconds: 240
   backoffLimit: 4
   template:
-    metadata: {labels: {app: bucket-init}}
+    metadata:
+      labels: {app: bucket-init}
+      annotations:
+        vehub.io/covers-policy: {{ .Files.Get "covers-policy.json" | required "Missing covers policy" | quote }}
     spec:
       automountServiceAccountToken: false
       restartPolicy: Never
-      containers:
-        - name: mc
-          image: {{ .Values.mc }}
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 65532
+        runAsGroup: 65532
+        fsGroup: 65532
+        seccompProfile: {type: RuntimeDefault}
+      {{- range $phase := list "initContainers" "containers" }}
+      {{ $phase }}:
+        - name: {{ if eq $phase "initContainers" }}create-bucket{{ else }}apply-policy{{ end }}
+          image: {{ $.Values.mc }}
+          command: [/usr/bin/mc]
+          {{- if eq $phase "initContainers" }}
+          args: [mb, --ignore-existing, store/covers]
+          {{- else }}
+          args: [anonymous, set-json, /policy/covers.json, store/covers]
+          {{- end }}
           securityContext:
-            runAsNonRoot: true
-            runAsUser: 10001
             readOnlyRootFilesystem: true
             allowPrivilegeEscalation: false
             capabilities: {drop: [ALL]}
-            seccompProfile: {type: RuntimeDefault}
           resources:
             requests: {cpu: 25m, memory: 32Mi}
             limits: {cpu: 200m, memory: 128Mi}
@@ -33,13 +47,15 @@ spec:
               valueFrom: {secretKeyRef: {name: ticketbox, key: S3_ACCESS_KEY}}
             - name: PASSWORD
               valueFrom: {secretKeyRef: {name: ticketbox, key: S3_SECRET_KEY}}
-          command:
-            - /bin/sh
-            - -ec
-            - |
-              export MC_HOST_store="http://$USER_KEY:$PASSWORD@minio:9000"
-              mc mb --ignore-existing store/covers
-              printf '%s\n' '{"Version":"2012-10-17","Statement":[{"Effect":"Allow","Principal":{"AWS":["*"]},"Action":["s3:GetObject"],"Resource":["arn:aws:s3:::covers/event-covers/*"]}]}' >/tmp/policy.json
-              mc anonymous set-json /tmp/policy.json store/covers
-          volumeMounts: [{name: tmp, mountPath: /tmp}]
-      volumes: [{name: tmp, emptyDir: {}}]
+            - {name: MC_HOST_store, value: "http://$(USER_KEY):$(PASSWORD)@minio:9000"}
+          volumeMounts:
+            - {name: tmp, mountPath: /tmp}
+            - {name: policy, mountPath: /policy, readOnly: true}
+      {{- end }}
+      volumes:
+        - {name: tmp, emptyDir: {}}
+        - name: policy
+          downwardAPI:
+            items:
+              - path: covers.json
+                fieldRef: {fieldPath: "metadata.annotations['vehub.io/covers-policy']"}

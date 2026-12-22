@@ -1,6 +1,8 @@
 {{- if ne .Release.Namespace "vehub-stg" }}{{ fail "staging only" }}{{ end }}
 {{- range $name, $store := .Values.stores }}
-{{- if not (regexMatch ":[^@]+@sha256:[0-9a-f]{64}$" $store.image) }}{{ fail "Missing tag or digest" }}{{ end }}
+{{- if eq $name "minio" }}
+{{- if not (regexMatch "^cgr[.]dev/chainguard/minio@sha256:[0-9a-f]{64}$" $store.image) }}{{ fail "Missing MinIO digest" }}{{ end }}
+{{- else if not (regexMatch ":[^@]+@sha256:[0-9a-f]{64}$" $store.image) }}{{ fail "Missing tag or digest" }}{{ end }}
 ---
 apiVersion: v1
 kind: Service
