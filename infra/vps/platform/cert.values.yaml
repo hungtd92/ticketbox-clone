@@ -1,0 +1,23 @@
+crds: {enabled: true}
+serviceAccount: {name: cert-manager}
+extraEnv:
+  - {name: AWS_ROLE_ARN, value: "${CERT_ROLE_ARN}"}
+  - {name: AWS_WEB_IDENTITY_TOKEN_FILE, value: /sts/token}
+  - {name: AWS_REGION, value: ap-southeast-1}
+  - {name: AWS_EC2_METADATA_DISABLED, value: "true"}
+volumes:
+  - name: sts
+    projected:
+      sources:
+        - serviceAccountToken: {path: token, audience: sts.amazonaws.com, expirationSeconds: 3600}
+volumeMounts:
+  - {name: sts, mountPath: /sts, readOnly: true}
+resources:
+  requests: {cpu: 40m, memory: 64Mi}
+  limits: {cpu: 300m, memory: 192Mi}
+webhook: &small
+  resources:
+    requests: {cpu: 20m, memory: 32Mi}
+    limits: {cpu: 200m, memory: 96Mi}
+cainjector: *small
+startupapicheck: *small

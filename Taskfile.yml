@@ -29,6 +29,11 @@ tasks:
       - bash scripts/dev/otel-agent.sh
       - bash scripts/dev/hadolint.sh
 
+  deps:platform:
+    desc: Tải và xác minh công cụ lint nền tảng nếu cache thiếu hoặc sai SHA-256
+    cmds:
+      - python3 scripts/dev/platform-deps.py
+
   smoke:
     desc: Kiểm tra health contract, Actuator và rewrite của web và check-in local
     cmds:
@@ -328,7 +333,10 @@ tasks:
         set --
         if [ -f "$dir/backend.hcl" ] && [ -f "$dir/backend.tf" ]; then
           set -- -backend-config=backend.hcl
+        elif [ "$TARGET" = staging ] && [ -f infra/terraform/bootstrap/backend.hcl ]; then
+          set -- -backend-config=../bootstrap/backend.hcl
         fi
+        if [ "$TARGET" = staging ]; then export AWS_PROFILE=vehub-readonly; fi
         terraform -chdir="$dir" init -input=false "$@"
         tflint --init
 
@@ -350,7 +358,8 @@ tasks:
         terraform -chdir="$dir" plan -input=false -lock=false "$@"
 
   deploy:lint:
-    desc: Lint tất cả Dockerfile bằng hadolint 2.14.0 (offline)
+    desc: Hadolint, ShellCheck, Helm và kubeconform (offline khi đã có cache)
+    deps: [deps:platform]
     cmds:
       - |
         set -eu
@@ -359,6 +368,16 @@ tasks:
         "$lint" --version | grep -E '(^| )v?2\.14\.0( |$)'
         find . \( -name .git -o -name .cache -o -name node_modules -o -name build -o -name .next \) -prune -o \
           -type f \( -name Dockerfile -o -name '*.Dockerfile' -o -name 'Dockerfile.*' ! -name '*.dockerignore' \) -exec "$lint" {} +
+
+      - |
+        set -eu
+        .cache/platform/shellcheck infra/vps/*.sh
+        rendered=$(mktemp -d .cache/platform/render.XXXXXXXX)
+        trap 'rm -rf "$rendered"' EXIT
+        .cache/platform/helm template cert-manager .cache/platform/cert-manager-v1.22.0.tgz --kube-version 1.37.4 -n cert-manager -f infra/vps/platform/cert.values.yaml >"$rendered/cert.yaml"
+        .cache/platform/helm template argocd .cache/platform/argo-cd-10.20.12.tgz --kube-version 1.37.4 -n argocd -f infra/vps/platform/argo.values.yaml >"$rendered/argo.yaml"
+        .cache/platform/kubeconform -strict -summary -exit-on-error \
+          -schema-location '.cache/platform/{{"{{.ResourceKind}}"}}.json' -ignore-filename-pattern 'values[.]yaml$' infra/vps/platform "$rendered"
 
   images:build:
     desc: Build và load bốn image cho nền máy hiện tại

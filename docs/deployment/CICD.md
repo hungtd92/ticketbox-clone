@@ -42,7 +42,7 @@ Commit đổi tag của bot không được kích hoạt lại `images.yml` (l�
 - **Argo CD mỗi cluster một bản** (pull), `selfHeal` + `prune`. Prod tự sync khi git đổi, nhưng git prod chỉ đổi sau khi được duyệt.
 - **Migration DB (prod):** Flyway chạy thành Job (hook `PreSync` của Argo CD) trước rollout. Migration tương thích ngược theo kiểu expand/contract.
 - **Secret:** EKS dùng External Secrets Operator đọc Secrets Manager qua IRSA/Pod Identity. Staging dùng SOPS + age (file mã hoá trong `deploy/envs/staging`).
-- **Kéo image:** EKS dùng node role. k3s dùng CronJob làm mới token ECR bằng IAM user chỉ đọc.
+- **Kéo image:** EKS dùng node role. k3s chạy Job lúc bootstrap và CronJob mỗi 6 giờ. SA vehub-stg/ecr-refresher dùng projected token STS để nhận role vps-ecr-pull, cập nhật Secret ecr-pull cho bốn repo. Argo CD đọc GitHub public qua HTTPS, không cần deploy key.
 - **Health:** readiness/liveness dùng `/healthz` và `/actuator/health` (management port 8090 không mở ra ngoài).
 
 ## 5. Rollback và sự cố
@@ -58,7 +58,7 @@ Commit đổi tag của bot không được kích hoạt lại `images.yml` (l�
 
 `app-changes.yml` so sánh merge base với HEAD của PR. Với PR chỉ đổi `docs/`, `infra/`, `deploy/` hoặc `aws-oidc-check.yml`, các job backend, frontend và purchase vẫn chạy bước thông báo. Push giữ bộ lọc hiện có. Workflow image dùng danh sách đầu vào riêng, gồm cả contract, Lua và package dùng chung.
 
-1. Mỗi app có một job inspect build linux/amd64 và load cục bộ. Trivy chặn CRITICAL đã có bản vá. Artifact CycloneDX và digest amd64 nằm trong run kể cả khi scan phát hiện lỗi. Chưa quét arm64.
+1. Mọi PR đều tạo bốn check inspect. Nếu không đổi đầu vào image, mỗi lượt chỉ in thông báo. Khi có thay đổi, mỗi app có một job inspect build linux/amd64 và load cục bộ. Trivy chặn CRITICAL đã có bản vá. Artifact CycloneDX và digest amd64 nằm trong run kể cả khi scan phát hiện lỗi. Chưa quét arm64.
 2. Khi cả bốn job đạt, chỉ push main mới có job lấy OIDC bằng `AWS_ECR_PUSH_ROLE_ARN` và đăng nhập ECR Singapore. `DescribeImages` trả digest thì giữ tag cũ. Chỉ `ImageNotFoundException` mới cho phép push.
 3. Buildx dùng lại cache GHA theo app và kiến trúc, cùng SHA và thời gian commit cho hai lượt build. Java biên dịch native trên BUILDPLATFORM, chỉ sao chép layer sang JRE đích. Node chạy QEMU cho arm64 để pnpm chọn đúng binary SWC/sharp trên cùng runner amd64. Đổi lại, build arm64 chậm hơn. Tắt attestations provenance và SBOM trên index. Summary của push ghi digest index để promote nguyên bản qua các môi trường. Bước build multi-arch có thể build lại amd64 nếu mất cache.
 4. Hai app Next standalone dùng `src/proxy.ts` đọc `API_BASE_URL` khi có request. Giữ nguyên `/api/v1/*`, bỏ tiền tố `/api` cho các route khác. Catalog SSR dùng cùng biến server. Root layout của web và checkin render động và chỉ truyền `WEB_TURNSTILE_MODE`, `WEB_TURNSTILE_SITE_KEY` qua React context, thay cách nhúng cấu hình khi build. Secret chỉ ở backend. URL script Cloudflare và font Google cố định, độc lập môi trường. Mount /tmp ghi được cho cache.
