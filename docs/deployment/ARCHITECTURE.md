@@ -93,6 +93,37 @@ flowchart LR
 - Grafana không công khai: SSH tunnel hoặc VPN.
 - strongSwan làm đầu VPN; backup Postgres hằng đêm lên S3 bằng IAM user chỉ ghi prefix backup.
 
+#### D3b · Ứng dụng staging
+
+Ba Application đọc một revision của `gitops/staging` theo [ADR-014](../adr/ADR-014-staging-branch.md).
+Trong `vehub-stg`, NetworkPolicy mặc định chặn ingress. Traefik ở kube-system
+được vào cổng ứng dụng và MinIO. Web và checkin gọi backend qua Service cho SSR.
+Mock-payment nhận trình duyệt chuyển hướng, sau đó gửi webhook về backend.
+Chỉ backend truy cập SMTP, Redis và Meilisearch. PostgreSQL nhận backend và
+Job migration. MinIO nhận thêm backend và Job cấu hình bucket. Năm StatefulSet
+có PVC local-path (29 Gi yêu cầu). Chỉ dùng cho staging một node.
+
+| Host dưới `lab.lukeiscoder.com` | Đường dẫn và đích |
+|---|---|
+| vehub-stg | `/api`, JWKS `/.well-known/jwks.json` → backend, GET/HEAD `/event-covers/` → MinIO, còn lại → web |
+| vehub-checkin-stg | `/api` → backend, còn lại → checkin |
+| vehub-pay-stg | mock-payment |
+
+Cả ba dùng TLS `lab-wildcard-tls` và compress loại SSE. Hai host có API viết lại
+`/api/healthz` thành `/healthz`. Port quản trị 8090 chỉ dùng trong pod cho probe.
+Traefik giữ IP nguồn qua Local, không tin forwarded header từ Internet.
+Backend không tự xử lý forwarded headers của Spring. Resolver chỉ tin hop thuộc
+CIDR pod cấu hình ở staging, duyệt X-Forwarded-For từ phải qua trái.
+
+V12 giữ tên cột `app.events.cover_url`, lưu key thay vì URL. Ảnh mới có key
+`event-covers/<UUID>.<ext>`. Dev dựng đường dẫn từ endpoint, bucket và key.
+V12 bỏ phần endpoint và bucket của URL path-style cũ, giữ nguyên UUID của object
+đã có. Staging đặt `S3_PUBLIC_BASE_URL` của web và API bằng URL HTTPS của host
+web. Traefik thêm prefix bucket `/covers`, loại Cookie và Authorization.
+Policy anonymous chỉ cho `s3:GetObject` trên `covers/event-covers/*`.
+Không cấp ListBucket hay ghi. D5 dùng cùng biến với tên miền prod, behavior
+CloudFront `/event-covers/*` đến S3 private qua OAC, giữ nguyên key.
+
 ### 3.8 Hybrid
 - **Site-to-Site VPN:** Virtual Private Gateway, 2 tunnel, định tuyến tĩnh.
 - **DMS:** full load + CDC từ Postgres VPS lên RDS (bài migration).
@@ -105,8 +136,8 @@ flowchart LR
 | Chạy app | `task dev` | k3s + Argo CD | EKS + Argo CD |
 | URL web | `localhost:3000` | `vehub-stg.lab.lukeiscoder.com` | `vehub.lab.lukeiscoder.com` |
 | Postgres / Redis | Docker Compose | Pod trong k3s | RDS / ElastiCache |
-| Ảnh | MinIO | Bucket S3 staging | Bucket S3 prod + CloudFront |
-| Email | Mailpit | SES sandbox | SES production |
+| Ảnh | MinIO | MinIO nội bộ, Traefik GET/HEAD | Bucket S3 prod + CloudFront |
+| Email | Mailpit | Mailpit qua tunnel | SES production |
 | Turnstile | fake | cloudflare (khoá test) | cloudflare (khoá thật) |
 | Secret | `.env` | SOPS + age | Secrets Manager + External Secrets |
 | Observability | compose observability | Grafana stack trên VPS | CloudWatch + Grafana VPS |

@@ -119,8 +119,9 @@ ticketbox-clone/
 │
 ├─ deploy/                            # [D] cấu hình triển khai Kubernetes — Argo CD đọc thư mục này
 │  ├─ charts/ticketbox/               # Helm chart: backend, web, checkin, mock-payment, job migration Flyway
+│  ├─ charts/ticketbox-deps/          # D3b StatefulSet, PVC, NetworkPolicy và Job MinIO
 │  ├─ envs/
-│  │  ├─ staging/                     # values.yaml (tag image do CI ghi), secrets.enc.yaml (SOPS + age) — k3s trên VPS
+│  │  ├─ staging/                     # values-staging.yaml, image-tags.example.yaml, secrets/{kustomization,ksops,secrets.enc}.yaml
 │  │  └─ prod/                        # values.yaml (tag chỉ đổi qua promote.yml) — EKS
 │  └─ argocd/                         # Argo CD Application/AppProject cho từng cluster
 │
@@ -431,7 +432,9 @@ services/inventory-go/
 | `infra/grafana/dashboards/ticketbox.json` | Dashboard AC13, biến suất diễn và cửa sổ đo |
 | `.codex/config.toml` | Sandbox của Codex: `workspace-write`, `on-request`, `network_access = false` |
 | `.codex/rules/ticketbox.rules` | Nhóm B1 (`gen`, `lint`, `test:unit`, `smoke`, `infra:ps`) chạy không cần duyệt; cấm `git commit/push/reset/rebase` và lệnh Docker xoá dữ liệu |
-| `deploy/envs/<env>/values.yaml` `[D]` | Tag image, replica, host, endpoint DB/Redis/S3/SES theo môi trường. Tag staging do CI ghi, tag prod chỉ đổi qua `promote.yml` |
+| `deploy/envs/staging/values-staging.yaml` | Host, repo image, port và tài nguyên. Tag thật ở `deploy/envs/staging/image-tags.yaml` chỉ trên `gitops/staging`. |
+| `scripts/dev/{stg-secrets,sync-staging,test-sync-staging}.sh`, `scripts/dev/check-staging-secrets.py`, `.sops.yaml` | Khởi tạo SOPS, đồng bộ nhánh môi trường, kiểm tra dữ liệu mã hoá và rsync. |
+| `deploy/envs/prod/` | D6 ghi tag qua `promote.yml` trên `gitops/prod` sau khi duyệt. |
 | `infra/terraform/<stack>/` `[D]` | Mỗi stack có `backend.tf` (state S3), `variables.tf`, `outputs.tf`; khoá AWS không bao giờ nằm trong repo (CI dùng OIDC) |
 
 ---
@@ -469,7 +472,7 @@ services/inventory-go/
 | D1 | `infra/terraform/bootstrap/` (main, storage, iam, variables, outputs, .terraform.lock.hcl, backend.tf, backend.hcl.example, terraform.tfvars.example), `.tflint.hcl`, `.github/workflows/aws-oidc-check.yml`, `docs/deployment/D1-RUNBOOK.md` |
 | D2 | `Dockerfile`, `Dockerfile.dockerignore` và liên kết `.dockerignore` cạnh mỗi app (`backend/app`, `backend/mock-payment`, `apps/web`, `apps/checkin`), `.github/workflows/{images,app-changes}.yml`, `scripts/dev/{run-image,hadolint}.sh`, `docs/deployment/D2-RUNBOOK.md` |
 | D3a | `infra/terraform/staging/`, `infra/vps/{10-harden,20-k3s,30-platform}.sh`, `infra/vps/platform/`, `scripts/dev/platform-deps.{py,json}`, `docs/deployment/D3-RUNBOOK.md` |
-| D3b/c | `deploy/charts/ticketbox/`, `deploy/envs/staging/`, `deploy/argocd/`, `infra/vps/`, `.github/workflows/smoke.yml` |
+| D3b/c | `deploy/charts/{ticketbox,ticketbox-deps}/`, `deploy/envs/staging/`, `deploy/argocd/`, `infra/vps/`, `.github/workflows/smoke.yml` |
 | D4 | `infra/terraform/network/`, `infra/terraform/modules/`, `.github/workflows/terraform.yml`, `.github/workflows/lab-destroy.yml` |
 | D5 | `infra/terraform/data/` |
 | D6 | `infra/terraform/ecs/`, `infra/terraform/eks/`, `infra/terraform/edge/`, `deploy/envs/prod/`, `.github/workflows/promote.yml` |

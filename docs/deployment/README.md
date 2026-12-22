@@ -7,7 +7,7 @@
 
 | File | Nội dung |
 |---|---|
-| [D3-RUNBOOK.md](D3-RUNBOOK.md) | D3a · VPS, OIDC, chứng chỉ, ECR và Argo CD |
+| [D3-RUNBOOK.md](D3-RUNBOOK.md) | D3a · VPS và platform. [D3b](D3-RUNBOOK.md#7-d3b) · GitOps, SOPS, Helm và kiểm tra F1 |
 | [ARCHITECTURE.md](ARCHITECTURE.md) | Sơ đồ kiến trúc, vai trò VPS/AWS, chi tiết từng thành phần |
 | [CICD.md](CICD.md) | Luồng GitOps, workflow GitHub Actions, IAM qua OIDC, secret, migration, rollback |
 | [ROADMAP.md](ROADMAP.md) | Lộ trình D1–D9, quyết định đã chốt, tên host, ngân sách và lịch dự kiến |
@@ -21,6 +21,10 @@
 | D2 · Container và pipeline image | [D2-RUNBOOK.md](D2-RUNBOOK.md) | [D2-REPORT.md](D2-REPORT.md) |
 
 Mỗi milestone D có một runbook (người dùng làm theo) và một báo cáo (đã làm gì, sự cố, bằng chứng hoàn thành, việc còn lại). Sự cố chi tiết nằm ở `docs/postmortems/`.
+
+D3b dùng [nhánh môi trường](../adr/ADR-014-staging-branch.md). Sau khi chuẩn bị
+Secret mã hoá và image, chủ dự án chạy `task gitops:sync-staging TAG=sha-<7>`
+trên main rồi review và push riêng. Các lần chỉ đổi chart bỏ TAG.
 
 ## Nguyên tắc chính
 

@@ -245,7 +245,12 @@ class OrganizerIT {
 
         var updated = body(upload(token, event, PNG), 200);
         URI coverUrl = URI.create(updated.path("coverUrl").asText());
-        assertThat(coverUrl.getPath()).matches("/event-covers/[0-9a-f-]{36}");
+        assertThat(coverUrl.getPath()).matches("/event-covers/event-covers/[0-9a-f-]{36}[.]png");
+        UUID id = UUID.fromString(event.substring(event.lastIndexOf('/') + 1));
+        assertThat(
+                        jdbc.queryForObject(
+                                "SELECT cover_url FROM app.events WHERE id = ?", String.class, id))
+                .isEqualTo(coverUrl.getPath().substring(BUCKET.length() + 2));
         var stored =
                 client.send(
                         HttpRequest.newBuilder(coverUrl).GET().build(),
@@ -255,6 +260,26 @@ class OrganizerIT {
         assertThat(stored.body()).containsExactly(PNG);
         assertThat(body(call(token, "GET", event, null), 200).path("coverUrl"))
                 .isEqualTo(updated.path("coverUrl"));
+    }
+
+    @Test
+    void migrationPreservesExistingObjectNamesAndCanRunTwice() throws Exception {
+        String event = createEvent(approved(), EVENT);
+        UUID id = UUID.fromString(event.substring(event.lastIndexOf('/') + 1));
+        String sql =
+                new org.springframework.core.io.ClassPathResource(
+                                "db/migration/app/V12__cover_keys.sql")
+                        .getContentAsString(StandardCharsets.UTF_8);
+        jdbc.update(
+                "UPDATE app.events SET cover_url = ? WHERE id = ?",
+                "https://storage.test/bucket/" + id,
+                id);
+        jdbc.execute(sql);
+        jdbc.execute(sql);
+        assertThat(
+                        jdbc.queryForObject(
+                                "SELECT cover_url FROM app.events WHERE id = ?", String.class, id))
+                .isEqualTo(id.toString());
     }
 
     @Test

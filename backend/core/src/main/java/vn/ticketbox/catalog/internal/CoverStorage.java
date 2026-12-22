@@ -14,18 +14,24 @@ import software.amazon.awssdk.services.s3.S3Client;
 public class CoverStorage {
     private final String endpoint;
     private final String bucket;
+    private final String publicBase;
     private final String accessKey;
     private final String secretKey;
     private final String region;
 
-    CoverStorage(
+    public CoverStorage(
             @Value("${S3_ENDPOINT:http://127.0.0.1:9000}") String endpoint,
             @Value("${S3_BUCKET:event-covers}") String bucket,
+            @Value("${S3_PUBLIC_BASE_URL:}") String publicBase,
             @Value("${S3_ACCESS_KEY:}") String accessKey,
             @Value("${S3_SECRET_KEY:}") String secretKey,
             @Value("${S3_REGION:us-east-1}") String region) {
         this.endpoint = endpoint.replaceAll("/+$", "");
         this.bucket = bucket;
+        this.publicBase =
+                publicBase.isBlank()
+                        ? this.endpoint + "/" + bucket
+                        : publicBase.replaceAll("/+$", "");
         this.accessKey = accessKey;
         this.secretKey = secretKey;
         this.region = region;
@@ -37,7 +43,13 @@ public class CoverStorage {
                     request -> request.bucket(bucket).key(key).contentType(contentType),
                     RequestBody.fromBytes(bytes));
         }
-        return endpoint + "/" + bucket + "/" + key;
+        return publicUrl(key);
+    }
+
+    public String publicUrl(String key) {
+        if (key == null || key.isBlank()) return null;
+        // Meilisearch can still contain path-style URLs until the next reindex.
+        return publicBase + "/" + key.replaceFirst("^https?://[^/]+/[^/]+/", "");
     }
 
     public void delete(String key) {

@@ -244,9 +244,10 @@
 
 ### [~] D3 Staging trên VPS (k3s + Argo CD)
 - [x] D3a · `infra/terraform/staging/` và [runbook](docs/deployment/D3-RUNBOOK.md). `infra/vps/`: script hardening (SSH key, ufw, unattended-upgrades, fail2ban, swap), cài k3s, cert-manager (DNS-01 Route 53, wildcard `*.lab.lukeiscoder.com`), Argo CD tối giản, CronJob làm mới token ECR.
-- [ ] D3b · `deploy/charts/ticketbox`, `deploy/envs/staging` (SOPS + age), `deploy/argocd`; ingress định tuyến `/api` và `/.well-known/jwks.json` sang backend.
-- [ ] Kiểm tra IP rate limit sau ingress. Giữ `forward-headers-strategy: none`, cấu hình `TICKETBOX_RATELIMIT_TRUSTED_PROXIES` theo IP hop thực tế (resolver chỉ hỗ trợ IP cụ thể). Ingress phải chuẩn hoá X-Forwarded-For, bảo vệ đường tới backend, kiểm thử hai client khác IP và header giả, kể cả khi pod đổi IP. Ánh xạ riêng `/api/healthz` sang `/healthz`.
-- [ ] D3c · `images.yml` ghi tag vào `deploy/envs/staging`; `.github/workflows/smoke.yml`.
+- [x] D3b · Phần repo gồm hai Helm chart, SOPS + age, KSOPS, Application đọc `gitops/staging`, `task gitops:sync-staging`, Flyway PreSync, ảnh qua MinIO và [runbook](docs/deployment/D3-RUNBOOK.md#7-d3b).
+- [ ] D3b · Chủ hạ tầng sinh bản mã, đồng bộ và push nhánh staging, bootstrap Argo CD rồi xác minh F1 và ảnh trên VPS.
+- [ ] Kiểm tra IP rate limit sau ingress. Giữ `forward-headers-strategy: none`, cấu hình `TICKETBOX_RATELIMIT_TRUSTED_PROXIES` theo CIDR pod thực tế (resolver hỗ trợ IP và CIDR). Ingress phải chuẩn hoá X-Forwarded-For, bảo vệ đường tới backend, kiểm thử hai client khác IP và header giả, kể cả khi pod đổi IP. Ánh xạ riêng `/api/healthz` sang `/healthz`.
+- [ ] D3c · CI gọi task đồng bộ `gitops/staging` khi main đổi deploy và sau khi Images push; `.github/workflows/smoke.yml`.
 - **Kiểm tra:** merge `main` → stg tự cập nhật; `https://vehub-stg.lab.lukeiscoder.com` mua được vé (F1); blog `lukeiscoder.com` không đổi.
 
 ### [ ] D4 Mạng AWS
@@ -310,11 +311,20 @@ Thứ tự: Queue → Inventory → Check-in. Mỗi core lặp lại các bướ
 
 ## Câu hỏi mở
 
-
 _(Agent ghi vào đây khi gặp điểm không rõ hoặc cần vượt phạm vi. Mỗi dòng: ngày · milestone · câu hỏi.)_
 
 
 ## Nhật ký
+
+- 2026-12-22 · D3b · Xác nhận gitops/staging là orphan cùng repo. Kiểm tra lịch sử local và origin đã fetch, giới hạn ba cây deploy trước commit. Test chặn tổ tiên chung và file ngoài phạm vi, ShellCheck và deploy:lint 144/144 pass. Chưa tạo nhánh hay commit.
+
+- 2026-12-22 · D3b · Đóng câu hỏi multi-source theo [ADR-014](docs/adr/ADR-014-staging-branch.md). Ba Application dùng một revision. ShellCheck và test rsync trên thư mục tạm pass, kiểm tra giữ/đổi tag, xoá file đúng phạm vi và chặn plaintext. Đã kiểm tra dữ liệu mẫu SOPS bằng recipient staging. Helm lint/template hai chart theo đường dẫn Argo, kubeconform 1.37 và deploy:lint 144/144 pass. tf:fmt, tf:validate pass, gen không tạo diff. Code app giữ nguyên sau lint, 81 unit Java, 104 Vitest và 101 IT đã pass. Không chạy task tạo secret, tạo commit, push hay lệnh nhóm C. D3 giữ [~] chờ chủ VPS kiểm tra sync, F1, IP và D3c.
+
+- 2026-12-22 · D3b [~] · Lint FE, 104 Vitest, Buf, lint, 81 unit Java, 101 IT (B2 đã duyệt), deps (B2 đã duyệt) và deploy:lint 144/144 pass. Đã thử mã hoá dữ liệu mẫu bằng public key. Chưa chạy stg:secrets:init hay lệnh nhóm C. Dừng do giới hạn multi-source của Argo CD 3.6.7. Chưa apply, còn chờ hoàn thiện GitOps, tài liệu, kiểm tra cuối và F1.
+
+- 2026-12-22 · D3b [~] · Đã chốt lưu key trong DB, dựng URL khi đọc, Traefik chuyển GET/HEAD cùng host đến MinIO, không thêm DNS.
+
+- 2026-12-22 · D3b [~] · Đã đối chiếu CoverStorage, EventService và các màn dùng coverUrl. Chờ quyết định về đường đọc ảnh trước khi triển khai chart và kiểm tra D3b.
 - 2026-12-22 · D3a · [PM-016](docs/postmortems/PM-016-images-required-checks.md) · Bỏ paths ở pull_request của Images, giữ bốn lượt inspect và lọc từng step. YAML, ShellCheck, 18 ca diff Git và đối chiếu matrix pass. Máy thiếu actionlint, chờ xác nhận check trên GitHub.
 - 2026-12-22 · D3a · [PM-015](docs/postmortems/PM-015-contracts-platform-deps.md) · Tách deps:platform khỏi Contracts, ghim manifest và cache riêng cho Deploy lint. Đã duyệt deps và deps:platform. Local macOS arm64 pass task deps, lint, test:fe và deploy:lint (105/105). Chờ CI xác nhận trên Linux.
 - 2026-12-21 · D3a · VPS hardening, k3s OIDC issuer, cert-manager wildcard LE production, Argo CD, ECR refresher

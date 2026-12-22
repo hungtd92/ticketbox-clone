@@ -1,9 +1,9 @@
-# D3a · VPS staging
+# D3 · VPS staging
 
 Chỉ chủ hạ tầng chạy các lệnh triển khai dưới đây. Dùng terminal riêng, không
 ghi log phiên, chỉ lưu vps_ipv4 trong terraform.tfvars đã ignore. Không đưa giá trị thật vào Git.
 Cần jq, AWS CLI, Terraform theo bootstrap, kubectl tương thích k3s trên máy cá nhân.
-Xem [ADR-013](../adr/ADR-013-k3s-oidc.md). D3b mới gắn middleware vào ingress ứng dụng.
+Xem [ADR-013](../adr/ADR-013-k3s-oidc.md). Xem [D3b](#7-d3b) để triển khai ứng dụng trên VPS đã chạy D3a.
 
 ## Phiên bản và quyền DNS-01
 
@@ -139,6 +139,9 @@ Dự kiến thêm 1 provider, 2 role và 2 inline policy. Không dùng deploy ke
 
 ## 4. Platform trên VPS
 
+Với bộ values từ D3b, tạo trước namespace argocd và Secret sops-age theo mục 7.3
+nếu dựng mới. Không có Secret này thì repo-server sẽ chờ mount và Helm có thể timeout.
+
 Trong phiên deploy dùng Bash. Nhập lần lượt ARN vps-cert-manager, ARN vps-ecr-pull và email ACME.
 Giữ biến ngoài repo. Chỉ chuyển production sau khi staging đã Ready.
 
@@ -245,3 +248,261 @@ Kiểm tra chỉ xoá phần còn lại của stack staging.
 ```bash
 terraform -chdir="$D" apply "$plans/destroy.tfplan" && unlink "$plans/destroy.tfplan"
 ```
+
+## 7. D3b
+
+Thứ tự dưới đây dành cho chủ hạ tầng. Dùng Bash, tắt xtrace, giữ phiên riêng.
+Các lệnh không yêu cầu thay DNS hay thay Terraform. Ba host đã có từ D3a.
+Không đưa nội dung Secret, email, thông tin VPS, Account ID hoặc kubeconfig vào Git,
+ảnh chụp, log CI hay issue. Tất cả lệnh kubectl bên dưới dùng đúng cluster staging
+qua tunnel mục 5. Không mở cổng quản trị ra Internet.
+
+### 7.1 Chuẩn bị Secret trên laptop
+
+Cần Git có `worktree add --orphan` (đã đối chiếu CLI Git 2.47), rsync, Python 3,
+OpenSSL hỗ trợ Ed25519, envsubst, SOPS hỗ trợ age PQ (đã thử mã hoá mẫu bằng
+3.13.3) và age. Giữ private key tương ứng với recipient trong `.sops.yaml`
+ở file riêng ngoài repo, quyền 600, chỉ chứa identity staging. Sao lưu an toàn.
+Không sinh lại nếu đã có dữ liệu trên PVC.
+
+```bash
+set +x
+umask 077
+task stg:secrets:init
+task deploy:lint
+git add -- deploy/envs/staging/secrets/secrets.enc.yaml
+```
+
+Chỉ chạy init lần đầu. Task tạo hai cặp Ed25519, credential ngẫu nhiên, HMAC
+và [khoá test Turnstile](https://developers.cloudflare.com/turnstile/troubleshooting/testing/).
+Các file tạm trong mktemp được dọn bằng trap. Task từ chối ghi đè. Review để
+chắc chắn mọi giá trị data là ENC và có khối sops trước khi đưa bản mã vào PR
+main. Không commit private key age. Bảo vệ cả main và gitops/staging, giới hạn
+quyền sửa Application do [KSOPS](https://github.com/viaduct-ai/kustomize-sops#argo-cd-integration)
+chạy plugin exec trong repo-server. Không cho repo-server chạy nguồn PR tuỳ ý.
+
+### 7.2 Đồng bộ nhánh môi trường
+
+Sau khi merge D3b và bản mã, kiểm tra workflow Images đã push cùng tag vào
+cả bốn repo. Dùng SHA commit build có hỗ trợ `--migrate-only`. Không dùng
+tag D2 trong file ví dụ vì backend cũ sẽ chạy server thay cho Job.
+
+```bash
+git switch main
+git fetch origin --prune
+git merge --ff-only origin/main
+git status --short
+read -r TAG  # nhập sha- và 7 ký tự hex từ run Images
+task gitops:sync-staging TAG="$TAG"
+git show --stat gitops/staging
+git ls-tree -r --name-only gitops/staging
+git push origin gitops/staging
+```
+
+Trong cùng repo, `gitops/staging` là nhánh orphan có lịch sử độc lập với main.
+Lần đầu task tạo commit gốc không có cha. Mỗi lần có thay đổi tiếp theo tạo
+commit nối tiếp trên nhánh này. Chỉ chứa `deploy/charts/**`, `deploy/argocd/**`
+và `deploy/envs/staging/**` gồm cả `image-tags.yaml`. Dùng clone đủ lịch sử
+(CI đặt `fetch-depth: 0`). Task dừng nếu phát hiện tổ tiên chung với main hoặc
+file ngoài phạm vi.
+
+Chạy từ main sạch. Với clone chỉ fetch main, fetch thêm nhánh staging nếu đã tồn tại.
+Task tạo worktree tạm, tạo nhánh orphan ở lần đầu, fast-forward nhánh local nếu
+đã có remote, dừng nếu lịch sử phân kỳ. Review trước khi chạy lệnh push cuối.
+Lần sau chỉ đổi deploy thì fetch lại và chạy `task gitops:sync-staging` không TAG.
+Task lấy ba cây thư mục từ commit HEAD, không lấy thay đổi chưa commit.
+Rsync xoá file thừa đúng phạm vi và bảo toàn `deploy/envs/staging/image-tags.yaml`
+khi không truyền TAG. Không sửa tay nhánh. Xem [ADR-014](../adr/ADR-014-staging-branch.md).
+
+### 7.3 Cài KSOPS và nạp age key
+
+Trên laptop, mở tunnel theo mục 5. Nếu cài mới, tạo namespace argocd trước.
+Trên VPS D3a đã có namespace này. Dùng file identity ở mục 7.1, không dán khoá
+vào terminal. Nếu Secret đã có, xác nhận đúng identity trước khi quyết định xoay khoá.
+
+```bash
+kubectl config current-context
+kubectl get nodes
+kubectl get namespace argocd || kubectl create namespace argocd
+read -r AGE_FILE
+kubectl -n argocd create secret generic sops-age --from-file=keys.txt="$AGE_FILE"
+scp infra/vps/platform/argo.values.yaml "deploy@$VPS:argo.values.yaml"
+ssh -t "deploy@$VPS"
+```
+
+Trong phiên SSH, nhập biến như mục 4, giữ issuer production đang chạy.
+
+```bash
+sudo install -m 644 "$HOME/argo.values.yaml" /opt/vehub/platform/argo.values.yaml
+read -r CERT_ROLE_ARN
+read -r ECR_ROLE_ARN
+read -r ACME_EMAIL
+export CERT_ROLE_ARN ECR_ROLE_ARN ACME_EMAIL ACME_ENV=production
+sudo --preserve-env=CERT_ROLE_ARN,ECR_ROLE_ARN,ACME_EMAIL,ACME_ENV /opt/vehub/30-platform.sh
+exit
+```
+
+### 7.4 Bootstrap Argo CD
+
+Quay về laptop. Nhập hostname registry ECR Singapore, không kèm https hay đường
+dẫn repo. Chuỗi này chỉ được thay tại máy quản trị. Dùng bản manifest từ commit
+vừa push. Không chạy `kubectl apply -f deploy/argocd` trực tiếp vì còn biến registry.
+
+```bash
+set -eo pipefail
+kubectl -n argocd rollout status deployment/argocd-repo-server --timeout=5m
+kubectl -n vehub-stg get secret lab-wildcard-tls ecr-pull
+kubectl -n vehub-stg get middleware compress
+read -r ECR_REGISTRY
+[[ "$ECR_REGISTRY" =~ ^[0-9]{12}\.dkr\.ecr\.ap-southeast-1\.amazonaws\.com$ ]] || exit 1
+export ECR_REGISTRY
+revision=$(git rev-parse gitops/staging)
+apply_staging_manifest() {
+  git show "$revision:deploy/argocd/$1.yaml" |
+    envsubst '${ECR_REGISTRY}' | kubectl apply -f -
+}
+wait_staging_app() {
+  for attempt in {1..120}; do
+    state=$(kubectl -n argocd get application "$1" -o jsonpath='{.status.sync.revision} {.status.sync.status} {.status.health.status} {.status.operationState.phase}')
+    if [[ "$state" == "$revision Synced Healthy Succeeded" ]]; then return 0; fi
+    sleep 5
+  done
+  kubectl -n argocd get applications
+  return 1
+}
+apply_staging_manifest project
+apply_staging_manifest ticketbox-deps
+apply_staging_manifest ticketbox-secrets
+wait_staging_app ticketbox-secrets
+wait_staging_app ticketbox-deps
+apply_staging_manifest ticketbox
+wait_staging_app ticketbox
+kubectl -n argocd get applications
+kubectl -n vehub-stg get pods,svc,ingress,ingressroute,networkpolicy,pvc,jobs
+kubectl -n vehub-stg get endpointslices
+```
+
+Các wave 0, 1, 2 ghi nhận thứ tự mong muốn. Ba Application độc lập không tự
+chờ nhau. Tạo ngay secrets sau deps vì StatefulSet cần Secret ticketbox. Job
+bucket-init PostSync phải thành công trước lần triển khai app đầu. Job
+ticketbox-migrate PreSync chỉ chạy Flyway. Hai Job dùng BeforeHookCreation.
+Khi đổi chính các manifest bootstrap trên main, đồng bộ rồi áp dụng lại mục
+7.4. Thay đổi chart, tag và bản mã được Argo CD tự kéo. Với secret đọc qua env
+cần rollout workload sau khi đã xoay credential tại dịch vụ tương ứng.
+
+### 7.5 Mailpit, dữ liệu thử và F1
+
+Không bật dev, loadtest, fake Turnstile hay endpoint test. Seed dev có tài khoản
+quản trị cố định nên staging dùng UI. Mailpit giữ toàn bộ OTP. Trong một terminal
+riêng có cùng kubeconfig tạm, giữ tunnel mục 5 và chạy lệnh sau.
+
+```bash
+kubectl -n vehub-stg port-forward --address 127.0.0.1 svc/mailpit 8025:8025
+```
+
+Mở http://127.0.0.1:8025. Dùng ba hộp thư thử khác nhau và ba phiên trình duyệt
+riêng. Không dùng thông tin người thật.
+
+1. Đăng nhập qua OTP ở https://vehub-stg.lab.lukeiscoder.com/login bằng tài khoản
+   quản trị thử. Nếu database mới hoàn toàn, chủ hạ tầng cấp role một lần cho
+   chính UUID vừa xác nhận trong phiên của mình. Không nâng quyền theo địa chỉ
+   do người khác cung cấp. Bỏ qua nếu đã có admin.
+
+```bash
+kubectl -n vehub-stg exec -it postgres-0 -- psql -U ticketbox -d ticketbox -v ON_ERROR_STOP=1
+```
+
+```sql
+\prompt 'UUID tài khoản thử vừa xác nhận: ' admin_id
+UPDATE app.users SET role = 'admin'
+WHERE id = :'admin_id'::uuid AND role = 'buyer'
+  AND NOT EXISTS (SELECT 1 FROM app.users WHERE role = 'admin')
+RETURNING id, role;
+\q
+```
+
+2. Đăng nhập lại admin để nhận role mới. Tài khoản thứ hai vào `/org/profile`
+   đăng ký BTC, admin duyệt ở `/admin/organizers`.
+3. BTC mở `/org/events/new`, tạo sự kiện, tải ảnh PNG, thêm địa điểm, suất diễn
+   tương lai, thời gian bán bao gồm hiện tại, tắt hàng chờ và thêm hạng vé GA có
+   tồn kho. Gửi duyệt. Admin duyệt ở `/admin/events`.
+4. Buyer vào trang chủ, chọn sự kiện, nhận OTP qua Mailpit, chọn vé và giữ chỗ.
+   Thanh toán thành công tại host vehub-pay-stg. Xác nhận quay lại trang kết quả,
+   đơn paid, vé có QR trong `/me/tickets` và email trong Mailpit. Kiểm tra chỉ
+   phát hành một lần. Xem `/login` trên host vehub-checkin-stg.
+5. Trong Network kiểm tra coverUrl là HTTPS cùng host, không chứa endpoint nội bộ.
+   GET và HEAD thành công. Kiểm tra bucket bằng quyền quản trị riêng nếu cần,
+   policy chỉ có GetObject trên `covers/event-covers/*`. Không thử ghi đè ảnh.
+   Khi nhập dữ liệu cũ từ dev, UUID trần vẫn trỏ tới object cũ trên dev. Cần
+   sao chép object sang prefix mới và cập nhật key tương ứng trước khi chuyển
+   dữ liệu đó lên staging. Tạo lại chỉ mục tìm kiếm sau khi chuyển.
+
+### 7.6 Xác minh, gỡ lỗi và rollback
+
+```bash
+for host in vehub-stg vehub-checkin-stg vehub-pay-stg; do
+  curl -fsS -D - -o /dev/null "https://$host.lab.lukeiscoder.com/healthz" | grep -i '^x-app-version:'
+done
+for host in vehub-stg vehub-checkin-stg; do
+  curl -fsS -D - -o /dev/null "https://$host.lab.lukeiscoder.com/api/healthz" | grep -i '^x-app-version:'
+done
+curl -fsS -o /dev/null https://vehub-stg.lab.lukeiscoder.com/.well-known/jwks.json
+kubectl -n vehub-stg get events --sort-by=.lastTimestamp
+kubectl -n vehub-stg top pods
+```
+
+So sánh bảy ký tự đầu của SHA với tag. Xác minh 8090 không có trong Service.
+Từ hai mạng độc lập thử hạn mức OTP với dữ liệu thử. Client A đạt 429, đổi
+X-Forwarded-For giả vẫn bị chặn, B có hạn mức riêng. Lặp lại sau khi pod
+Traefik đổi IP. Kiểm tra externalTrafficPolicy Local, CIDR pod và cấu hình
+forwardedHeaders của Traefik nếu kết quả khác. Không bật insecure.
+
+| Dấu hiệu | Kiểm tra |
+|---|---|
+| ComparisonError | Đúng revision, đủ bản mã và tag, init install-ksops, mount keys.txt đọc được, recipient khớp. Không in Secret hay manifest đã giải mã. |
+| ImagePullBackOff | Tag có ở cả 4 repo, registry đã thay, CronJob ecr-refresher thành công, kiến trúc node khớp image. Mailpit đang ghim amd64. |
+| Pending hoặc CreateContainerConfigError | Xem PVC local-path, dung lượng đĩa, Secret ticketbox, rollout sau khi secrets sync. Không xoá PVC để sửa lỗi credential. |
+| PreSync lỗi | Xem trạng thái job/ticketbox-migrate và log riêng, kiểm tra PostgreSQL, migration và tag backend. Không in thông tin kết nối. |
+| 403 ảnh | Kiểm tra bucket-init, prefix /covers, key event-covers và policy anonymous. |
+| 502 hoặc timeout | Kiểm tra selector Traefik trong kube-system, EndpointSlice, readiness và NetworkPolicy của từng cổng. |
+
+Rollback bằng revert trên worktree riêng. Chọn commit sync cần hoàn tác sau khi
+review, kiểm tra tương thích schema và credential. Không revert lần bootstrap
+vì prune có thể xoá workload. Không chạy đồng bộ lại cho tới khi sửa main.
+
+```bash
+git fetch origin
+git worktree add ../vehub-stg-rollback gitops/staging
+git -C ../vehub-stg-rollback merge --ff-only origin/gitops/staging
+git -C ../vehub-stg-rollback log -5 --oneline
+read -r BAD_SYNC
+git -C ../vehub-stg-rollback revert "$BAD_SYNC"
+git -C ../vehub-stg-rollback push origin gitops/staging
+git worktree remove ../vehub-stg-rollback
+kubectl -n argocd get applications
+```
+
+Revert không hạ schema Flyway. V12 chuyển URL sang key, vì vậy không quay về
+backend chỉ đọc URL khi đã ghi key. Dùng bản sửa tương thích nếu cần.
+Dừng port-forward và tunnel sau phiên rồi xoá kubeconfig tạm theo mục 5.
+
+### 7.7 Ngân sách tài nguyên D3b
+
+| Workload | CPU request / limit (m) | RAM request / limit (Mi) | PVC (Gi) |
+|---|---:|---:|---:|
+| backend | 500 / 2000 | 1024 / 2048 | – |
+| mock-payment | 100 / 500 | 256 / 512 | – |
+| web | 150 / 750 | 256 / 512 | – |
+| checkin | 100 / 500 | 128 / 384 | – |
+| postgres | 250 / 1250 | 512 / 1280 | 12 |
+| redis | 100 / 500 | 128 / 512 | 2 |
+| meilisearch | 100 / 750 | 256 / 1024 | 4 |
+| minio | 100 / 750 | 256 / 1024 | 10 |
+| mailpit | 25 / 200 | 64 / 192 | 1 |
+| **Thường trực D3b** | **1425 / 7200** | **2880 / 7488** | **29** |
+| migration tạm | 200 / 1000 | 256 / 768 | – |
+| bucket-init tạm | 25 / 200 | 32 / 128 | – |
+
+Tổng limit CPU vượt 6 vCPU, có thể bị throttling khi nhiều pod bận đồng thời.
+Chưa gồm platform mục 6, k3s, hệ điều hành và pod tăng thêm khi rollout.
+D3b không thêm tài nguyên AWS tính giờ.

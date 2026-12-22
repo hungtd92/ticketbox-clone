@@ -144,6 +144,22 @@
     "argo-cd-10.20.12.tgz": {
       "url": "https://github.com/argoproj/argo-helm/releases/download/argo-cd-10.20.12/argo-cd-10.20.12.tgz",
       "sha256": "f97db3ace770f5e137a21fe0faaa4b5b849276991c4062c1e88ace8b6c147d22"
+    },
+    "ingress.json": {
+      "url": "https://raw.githubusercontent.com/yannh/kubernetes-json-schema/master/v1.37.0-standalone-strict/ingress.json",
+      "sha256": "768a77ec0fa32a9b4dbe3ad4e72095502a2fdf792f5775ae3aaecb3e2518d77f"
+    },
+    "ingressroute.json": {
+      "url": "https://raw.githubusercontent.com/datreeio/CRDs-catalog/main/traefik.io/ingressroute_v1alpha1.json",
+      "sha256": "0a5bc225225c8d024c41eb4845a2ac3f70d1db976683e22bc426afe3ef076de0"
+    },
+    "application.json": {
+      "url": "https://raw.githubusercontent.com/datreeio/CRDs-catalog/main/argoproj.io/application_v1alpha1.json",
+      "sha256": "99c37877b0626eaf21f42f70f4fc432a4b820de548d88ed90cc75381adf5192c"
+    },
+    "appproject.json": {
+      "url": "https://raw.githubusercontent.com/datreeio/CRDs-catalog/main/argoproj.io/appproject_v1alpha1.json",
+      "sha256": "5b3f7b75f59e5821d06cedc6b0667b3f5a0d5efd2c9b6cb606cd4da40755a121"
     }
   }
 }

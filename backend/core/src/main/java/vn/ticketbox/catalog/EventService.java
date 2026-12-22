@@ -33,17 +33,7 @@ import vn.ticketbox.platform.id.UuidV7;
 public class EventService {
     private static final int MAX_COVER_BYTES = 5 * 1024 * 1024;
 
-    private static final RowMapper<OrgEvent> EVENT =
-            (row, index) ->
-                    new OrgEvent(
-                                    row.getString("title"),
-                                    row.getString("category"),
-                                    row.getString("description"),
-                                    row.getObject("id", UUID.class),
-                                    row.getString("slug"),
-                                    OrgEvent.StatusEnum.fromValue(row.getString("status")))
-                            .coverUrl(row.getString("cover_url"))
-                            .reviewNote(row.getString("review_note"));
+    private final RowMapper<OrgEvent> eventMapper;
 
     private static final String SHOWTIMES =
             """
@@ -82,6 +72,17 @@ public class EventService {
             vn.ticketbox.queue.api.QueuePort queuePort) {
         this.jdbc = jdbc;
         this.covers = covers;
+        this.eventMapper =
+                (row, index) ->
+                        new OrgEvent(
+                                        row.getString("title"),
+                                        row.getString("category"),
+                                        row.getString("description"),
+                                        row.getObject("id", UUID.class),
+                                        row.getString("slug"),
+                                        OrgEvent.StatusEnum.fromValue(row.getString("status")))
+                                .coverUrl(covers.publicUrl(row.getString("cover_url")))
+                                .reviewNote(row.getString("review_note"));
         this.coverWrite = new TransactionTemplate(transactions);
         this.events = events;
         this.inventoryPort = inventoryPort;
@@ -211,7 +212,7 @@ WHERE s.id = :id AND e.organizer_id IN (:organizers)
                                 "SELECT * FROM app.events WHERE id = ?",
                                 (row, index) ->
                                         new ReviewDetail(
-                                                EVENT.mapRow(row, index),
+                                                eventMapper.mapRow(row, index),
                                                 row.getObject("organizer_id", UUID.class),
                                                 List.of()),
                                 id)
@@ -255,7 +256,7 @@ WHERE s.id = :id AND e.organizer_id IN (:organizers)
         return jdbc.query(
                 "SELECT * FROM app.events WHERE organizer_id IN (:scope) ORDER BY id DESC",
                 Map.of("scope", scope),
-                EVENT);
+                eventMapper);
     }
 
     public OrgEvent get(List<UUID> scope, UUID id) {
@@ -278,7 +279,7 @@ INSERT INTO app.events (id, organizer_id, slug, title, category, description, st
 VALUES (?, ?, ?, ?, ?, ?, 'draft')
 ON CONFLICT (slug) DO NOTHING RETURNING *
 """,
-                                    EVENT,
+                                    eventMapper,
                                     id,
                                     organizer,
                                     candidate,
@@ -298,7 +299,7 @@ ON CONFLICT (slug) DO NOTHING RETURNING *
                 .queryForObject(
                         "UPDATE app.events SET title = ?, category = ?, description = ? WHERE id ="
                                 + " ? RETURNING *",
-                        EVENT,
+                        eventMapper,
                         requireText(
                                 Objects.requireNonNullElse(input.getTitle(), current.getTitle())),
                         requireText(
@@ -322,7 +323,7 @@ ON CONFLICT (slug) DO NOTHING RETURNING *
                 .queryForObject(
                         "UPDATE app.events SET status = 'review', submitted_at = now(), review_note"
                                 + " = NULL WHERE id = ? RETURNING *",
-                        EVENT,
+                        eventMapper,
                         id);
     }
 
@@ -409,8 +410,8 @@ VALUES (?, ?, ?, ?, ?, ?, ?, ?)
     public OrgEvent cover(List<UUID> scope, UUID event, byte[] bytes) {
         requireDraft(scope, event, false);
         String contentType = coverType(bytes);
-        String key = UuidV7.next().toString();
-        String url = covers.store(key, contentType, bytes);
+        String key = "event-covers/" + UuidV7.next() + "." + contentType.substring(6);
+        covers.store(key, contentType, bytes);
         try {
             return coverWrite.execute(
                     status -> {
@@ -421,8 +422,8 @@ VALUES (?, ?, ?, ?, ?, ?, ?, ?)
                                         UPDATE app.events SET cover_url = ? WHERE id = ?
                                         RETURNING *
                                         """,
-                                        EVENT,
-                                        url,
+                                        eventMapper,
+                                        key,
                                         event);
                     });
         } catch (CatalogException failure) {
@@ -445,7 +446,7 @@ VALUES (?, ?, ?, ?, ?, ?, ?, ?)
                         "SELECT * FROM app.events WHERE id = :id AND organizer_id IN (:scope)"
                                 + (lock ? " FOR UPDATE" : ""),
                         Map.of("id", id, "scope", scope),
-                        EVENT)
+                        eventMapper)
                 .stream()
                 .findFirst()
                 .orElseThrow(EventService::notFound);

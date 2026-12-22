@@ -1,0 +1,62 @@
+mc: quay.io/minio/mc:RELEASE.2025-08-13T08-35-41Z@sha256:a7fe349ef4bd8521fb8497f55c6042871b2ae640607cf99d9bede5e9bdf11727
+stores:
+  postgres:
+    image: postgres:16-alpine@sha256:cf78e76683b9ca8c5733cbbdce6c9262b45b6767934dd0a95e671f9a0fc20685
+    uid: 70
+    port: 5432
+    path: /var/lib/postgresql/data
+    size: 12Gi
+    env: {POSTGRES_USER: ticketbox, POSTGRES_DB: ticketbox, PGDATA: /var/lib/postgresql/data/pgdata}
+    secrets: {POSTGRES_PASSWORD: POSTGRES_PASSWORD}
+    probe: {exec: {command: [pg_isready, -h, localhost, -U, ticketbox]}}
+    resources:
+      requests: {cpu: 250m, memory: 512Mi}
+      limits: {cpu: 1250m, memory: 1280Mi}
+  redis:
+    image: redis:7-alpine@sha256:ff02b58f971e7d7d156a1267e283fcbbeee91773b6aa36c49dac28ecfe28eadf
+    uid: 999
+    port: 6379
+    path: /data
+    size: 2Gi
+    secrets: {REDISCLI_AUTH: REDIS_PASSWORD}
+    command: [sh, -ec, 'printf "requirepass %s\nappendonly yes\n" "$REDISCLI_AUTH" | redis-server -']
+    probe: {exec: {command: [sh, -ec, 'redis-cli ping | grep -qx PONG']}}
+    resources:
+      requests: {cpu: 100m, memory: 128Mi}
+      limits: {cpu: 500m, memory: 512Mi}
+  meilisearch:
+    image: getmeili/meilisearch:v1.56.2@sha256:159db8c7967f7443f7f4b73fe0382e31cbdc27727641d9867d246c71685ad0e5
+    uid: 10001
+    port: 7700
+    path: /meili_data
+    size: 4Gi
+    env: {MEILI_ENV: production, MEILI_NO_ANALYTICS: "true", MEILI_MAX_INDEXING_MEMORY: 512MiB}
+    secrets: {MEILI_MASTER_KEY: MEILI_MASTER_KEY}
+    probe: {httpGet: {path: /health, port: 7700}}
+    resources:
+      requests: {cpu: 100m, memory: 256Mi}
+      limits: {cpu: 750m, memory: 1024Mi}
+  minio:
+    image: quay.io/minio/minio:RELEASE.2025-09-07T16-13-09Z@sha256:14cea493d9a34af32f524e538b8346cf79f3321eff8e708c1e2960462bd8936e
+    uid: 10001
+    port: 9000
+    path: /data
+    size: 10Gi
+    args: [server, /data]
+    env: {HOME: /tmp, MINIO_BROWSER: "off"}
+    secrets: {MINIO_ROOT_USER: S3_ACCESS_KEY, MINIO_ROOT_PASSWORD: S3_SECRET_KEY}
+    probe: {httpGet: {path: /minio/health/live, port: 9000}}
+    resources:
+      requests: {cpu: 100m, memory: 256Mi}
+      limits: {cpu: 750m, memory: 1024Mi}
+  mailpit:
+    image: ghcr.io/axllent/mailpit:v1.33.1@sha256:c95e8356f55b65520e8b7fd4d74d3e2d06e4a83513f639e316b1e592fbd52646
+    uid: 10001
+    port: 1025
+    path: /data
+    size: 1Gi
+    env: {MP_DATABASE: /data/mailpit.db, MP_MAX_MESSAGES: "500"}
+    probe: {httpGet: {path: /readyz, port: 8025}}
+    resources:
+      requests: {cpu: 25m, memory: 64Mi}
+      limits: {cpu: 200m, memory: 192Mi}

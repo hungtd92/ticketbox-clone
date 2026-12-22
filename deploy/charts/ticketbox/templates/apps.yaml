@@ -1,0 +1,61 @@
+{{- range $name, $app := .Values.apps }}
+{{- $ctx := dict "name" $name "values" $.Values }}
+---
+apiVersion: v1
+kind: Service
+metadata: {name: {{ $name }}}
+spec:
+  selector: {app: {{ $name }}}
+  ports: [{name: http, port: {{ $app.port }}, targetPort: http}]
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata: {name: {{ $name }}}
+spec:
+  replicas: 1
+  selector: {matchLabels: {app: {{ $name }}}}
+  template:
+    metadata: {labels: {app: {{ $name }}}}
+    spec:
+      automountServiceAccountToken: false
+      imagePullSecrets: [{name: {{ $.Values.pullSecret }}}]
+      securityContext: {fsGroup: 10001}
+      containers:
+        - name: {{ $name }}
+          image: {{ include "app.image" $ctx | quote }}
+          securityContext: {{ include "app.security" . | nindent 12 }}
+          resources: {{ toYaml $app.resources | nindent 12 }}
+          ports: [{name: http, containerPort: {{ $app.port }}}]
+          env: {{ include "app.env" $ctx | nindent 12 }}
+          startupProbe:
+            httpGet: {path: /healthz, port: http}
+            periodSeconds: 5
+            failureThreshold: 48
+          readinessProbe:
+            httpGet: {path: /healthz, port: http}
+            timeoutSeconds: 5
+          livenessProbe:
+            {{- if eq $name "backend" }}
+            httpGet: {path: /actuator/health, port: 8090}
+            {{- else }}
+            httpGet: {path: /healthz, port: http}
+            {{- end }}
+            timeoutSeconds: 5
+          volumeMounts:
+            - {name: tmp, mountPath: /tmp}
+            {{- if eq $name "backend" }}
+            - {name: keys, mountPath: /keys, readOnly: true}
+            {{- end }}
+      volumes:
+        - {name: tmp, emptyDir: {}}
+        {{- if eq $name "backend" }}
+        - name: keys
+          secret:
+            secretName: ticketbox
+            defaultMode: 0440
+            items:
+              {{- range list "jwt" "jwt.pub" "qr" "qr.pub" }}
+              - {key: {{ . }}, path: {{ . }}}
+              {{- end }}
+        {{- end }}
+{{- end }}
