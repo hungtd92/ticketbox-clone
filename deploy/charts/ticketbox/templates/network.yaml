@@ -1,0 +1,19 @@
+{{- range $name, $app := .Values.apps }}
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata: {name: allow-{{ $name }}}
+spec:
+  podSelector: {matchLabels: {app: {{ $name }}}}
+  policyTypes: [Ingress]
+  ingress:
+    - ports: [{port: {{ $app.port }}}]
+      from:
+        - namespaceSelector: {matchLabels: {kubernetes.io/metadata.name: kube-system}}
+          podSelector: {matchLabels: {app.kubernetes.io/name: traefik}}
+        {{- if eq $name "backend" }}
+        {{- range list "web" "checkin" "mock-payment" }}
+        - podSelector: {matchLabels: {app: {{ . }}}}
+        {{- end }}
+        {{- end }}
+{{- end }}

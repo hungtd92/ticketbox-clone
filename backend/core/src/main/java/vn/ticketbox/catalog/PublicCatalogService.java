@@ -24,10 +24,15 @@ public class PublicCatalogService {
     private final NamedParameterJdbcTemplate jdbc;
     private final Clock clock;
     private final CatalogInventory catalogInventory;
+    private final vn.ticketbox.catalog.internal.CoverStorage covers;
 
     PublicCatalogService(
-            NamedParameterJdbcTemplate jdbc, Clock clock, CatalogInventory catalogInventory) {
+            vn.ticketbox.catalog.internal.CoverStorage covers,
+            NamedParameterJdbcTemplate jdbc,
+            Clock clock,
+            CatalogInventory catalogInventory) {
         this.jdbc = jdbc;
+        this.covers = covers;
         this.clock = clock;
         this.catalogInventory = catalogInventory;
     }
@@ -145,7 +150,7 @@ public class PublicCatalogService {
                                             row.getString("title"),
                                             row.getString("category"),
                                             row.getString("city"),
-                                            row.getString("cover_url"),
+                                            covers.publicUrl(row.getString("cover_url")),
                                             row.getObject("starts_at", OffsetDateTime.class),
                                             status)
                                     .minPrice(row.getObject("min_price", Long.class));
@@ -191,7 +196,7 @@ public class PublicCatalogService {
                                         row.getString("title"),
                                         row.getString("category"),
                                         row.getString("description"),
-                                        row.getString("cover_url")));
+                                        covers.publicUrl(row.getString("cover_url"))));
         var event = events.stream().findFirst().orElseThrow(PublicCatalogService::notFound);
         var showtimes =
                 jdbc.query(

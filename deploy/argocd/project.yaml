@@ -1,0 +1,18 @@
+apiVersion: argoproj.io/v1alpha1
+kind: AppProject
+metadata: {name: vehub, namespace: argocd}
+spec:
+  sourceRepos: [https://github.com/hungtd92/ticketbox-clone.git]
+  destinations:
+    - {server: https://kubernetes.default.svc, namespace: vehub-stg}
+  clusterResourceWhitelist: []
+  namespaceResourceWhitelist:
+    - {group: "", kind: Secret}
+    - {group: "", kind: Service}
+    - {group: apps, kind: Deployment}
+    - {group: apps, kind: StatefulSet}
+    - {group: batch, kind: Job}
+    - {group: networking.k8s.io, kind: Ingress}
+    - {group: networking.k8s.io, kind: NetworkPolicy}
+    - {group: traefik.io, kind: Middleware}
+    - {group: traefik.io, kind: IngressRoute}

@@ -34,6 +34,19 @@ class ClientIpResolverTest {
         assertThat(resolve("127.0.0.1", "203.0.113.7:80")).isEqualTo("127.0.0.1");
     }
 
+    @Test
+    void trustsOnlyPodSubnetAcrossRolloutsAndStopsAtActualClient() {
+        var pods = new ClientIpResolver(List.of("10.42.0.0/16"));
+        var request = new MockHttpServletRequest();
+        request.addHeader("X-Forwarded-For", "192.0.2.1, 203.0.113.7");
+        for (String remote : List.of("10.42.0.2", "10.42.255.9")) {
+            request.setRemoteAddr(remote);
+            assertThat(pods.resolve(request)).isEqualTo("203.0.113.7");
+        }
+        request.setRemoteAddr("10.43.0.2");
+        assertThat(pods.resolve(request)).isEqualTo("10.43.0.2");
+    }
+
     private String resolve(String remote, String... headers) {
         var request = new MockHttpServletRequest();
         request.setRemoteAddr(remote);

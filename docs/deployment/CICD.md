@@ -5,7 +5,7 @@
 ```mermaid
 flowchart TB
   PR["Pull request"] --> CI["CI kiểm tra<br/>test, scan, terraform plan"] --> M["Merge main"]
-  M --> B["Build và push<br/>image lên ECR"] --> T["Bump tag staging<br/>commit vào deploy/"]
+  M --> B["Build và push<br/>image lên ECR"] --> T["Sync gitops/staging<br/>cùng tag 4 image"]
   T --> AS["Argo CD staging<br/>sync lên k3s VPS"] --> S["Smoke test<br/>E2E trên staging"]
   S --> A["Duyệt thủ công<br/>GitHub Environment"] --> AP["Argo CD prod<br/>sync lên EKS"]
 ```
@@ -19,7 +19,7 @@ flowchart TB
 | Workflow | Chạy khi | Làm gì | Quyền AWS |
 |---|---|---|---|
 | `backend`, `frontend`, `contracts`, `e2e` (đang có) | PR, `main` | Lint, test, contract, E2E | Không |
-| `images.yml` | PR và push `main` đổi đầu vào build | Build 4 image (amd64 + arm64), Trivy (chặn CRITICAL), push ECR tag `sha-<7>`, từ D3 mới ghi tag vào `deploy/envs/staging` | `gha-ecr-push` |
+| `images.yml` | PR và push `main` đổi đầu vào build | Build 4 image (amd64 + arm64), Trivy (chặn CRITICAL), push ECR tag `sha-<7>`, D3c gọi task đồng bộ `gitops/staging` sau khi push | `gha-ecr-push` |
 | `smoke.yml` | Sau `images.yml` | Đợi staging trả đúng SHA trong header `X-App-Version` ở `/healthz`, chạy Playwright F1 trên URL staging | Không |
 | `promote.yml` | Smoke xanh hoặc bấm tay | Environment `production` có người duyệt → ghi cùng tag vào `deploy/envs/prod` | Không (chỉ git) |
 | `terraform.yml` | PR / merge đổi `infra/terraform` | PR: fmt, validate, tflint, checkov, `plan` + comment. Merge: `apply` sau duyệt | `gha-tf-plan`, `gha-tf-apply` |
@@ -40,16 +40,54 @@ Commit đổi tag của bot không được kích hoạt lại `images.yml` (l�
 ## 4. Triển khai trong cluster
 
 - **Argo CD mỗi cluster một bản** (pull), `selfHeal` + `prune`. Prod tự sync khi git đổi, nhưng git prod chỉ đổi sau khi được duyệt.
-- **Migration DB (prod):** Flyway chạy thành Job (hook `PreSync` của Argo CD) trước rollout. Migration tương thích ngược theo kiểu expand/contract.
+- **Migration DB (staging và prod):** Flyway chạy thành Job (hook `PreSync` của Argo CD) trước rollout. Migration tương thích ngược theo kiểu expand/contract.
 - **Secret:** EKS dùng External Secrets Operator đọc Secrets Manager qua IRSA/Pod Identity. Staging dùng SOPS + age (file mã hoá trong `deploy/envs/staging`).
 - **Kéo image:** EKS dùng node role. k3s chạy Job lúc bootstrap và CronJob mỗi 6 giờ. SA vehub-stg/ecr-refresher dùng projected token STS để nhận role vps-ecr-pull, cập nhật Secret ecr-pull cho bốn repo. Argo CD đọc GitHub public qua HTTPS, không cần deploy key.
 - **Health:** readiness/liveness dùng `/healthz` và `/actuator/health` (management port 8090 không mở ra ngoài).
+
+### 4.1 Staging D3b
+
+Theo [ADR-014](../adr/ADR-014-staging-branch.md), cả ba Application chỉ đọc
+`gitops/staging`. [Argo CD 3.6.7](https://github.com/argoproj/argo-cd/blob/v3.6.7/reposerver/repository/repository.go#L836-L852)
+từ chối `$values` ở revision khác của cùng repo. Chart đọc values và tag bằng
+đường dẫn tương đối. Project `vehub` chỉ cho phép repo này, namespace `vehub-stg`
+và danh sách loại tài nguyên namespaced trong `deploy/argocd/project.yaml`.
+
+Trong cùng repo, `gitops/staging` là nhánh orphan có lịch sử độc lập với main.
+Lần đầu task tạo commit gốc không có cha. Mỗi lần có thay đổi tiếp theo tạo
+commit nối tiếp trên nhánh này. Chỉ chứa `deploy/charts/**`, `deploy/argocd/**`
+và `deploy/envs/staging/**` gồm cả `image-tags.yaml`. Dùng clone đủ lịch sử
+(CI đặt `fetch-depth: 0`). Task dừng nếu phát hiện tổ tiên chung với main hoặc
+file ngoài phạm vi.
+
+Chủ dự án chạy `task gitops:sync-staging` trên HEAD main. Script dùng git archive
+và rsync có xoá file thừa trong `deploy/charts/`, `deploy/envs/staging/` và
+`deploy/argocd/`. Nó kiểm tra SOPS, giữ `image-tags.yaml` trừ khi nhận TAG,
+tạo commit cục bộ `sync from main@<sha>` kèm tag nếu thay đổi rồi in lệnh push.
+Không chỉnh tay bản sao. D3c sẽ tuần tự hoá đồng bộ khi push main đổi `deploy/**`
+và sau khi ECR có đủ bốn image, với TAG chỉ ở lần sau. CI fetch nhánh môi trường
+trước khi chạy và tự thực hiện bước push riêng. D6 chỉ ghi `gitops/prod` từ
+`promote.yml` sau duyệt, dùng lại digest đã kiểm tra.
+
+Khi bootstrap, áp dụng deps (wave 0) rồi secrets (1) ngay, chờ hai app Healthy
+mới áp dụng ticketbox (2). Wave của các Application độc lập không tự tạo ràng
+buộc thứ tự. Repo-server chạy [KSOPS](https://github.com/viaduct-ai/kustomize-sops#argo-cd-integration)
+với age key từ `argocd/sops-age`. Chỉ quản trị viên tin cậy được đổi nguồn
+Application và quyền ghi nhánh. Plugin exec có thể chạy mã trong repo-server.
+Duyệt kỹ thay đổi generator, chart và hook. Không chạy manifest từ PR chưa duyệt.
+
+Job PreSync chạy image backend với `--migrate-only` rồi thoát. Không bật
+profile dev. Trình duyệt sang mock-payment qua URL ký. Mock gọi webhook nội bộ.
+Traefik phục vụ GET/HEAD `/event-covers/*` trên host web, thêm `/covers` trước
+khi chuyển đến MinIO. Bucket chỉ cấp anonymous GetObject trên prefix này.
+Web và API dùng chung `S3_PUBLIC_BASE_URL`. D5 dùng CloudFront behavior
+`/event-covers/*` đến S3 private qua OAC. Xem [runbook](D3-RUNBOOK.md#7-d3b).
 
 ## 5. Rollback và sự cố
 
 | Tình huống | Cách xử lý |
 |---|---|
-| Bản mới lỗi ở staging | Không promote; sửa và merge bản mới |
+| Bản mới lỗi ở staging | Dừng promote, `git revert` commit sync trên `gitops/staging`, sau đó sửa nguồn trên main |
 | Bản mới lỗi ở prod | `git revert` commit đổi tag trong `deploy/envs/prod` → Argo CD sync bản cũ |
 | Migration lỗi | Không rollback schema tự động; migration expand/contract cho phép chạy bản app cũ trên schema mới |
 | Argo CD lệch trạng thái | `selfHeal` đưa về git; không sửa cluster bằng tay |

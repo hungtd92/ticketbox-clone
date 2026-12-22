@@ -357,6 +357,18 @@ tasks:
         fi
         terraform -chdir="$dir" plan -input=false -lock=false "$@"
 
+  gitops:sync-staging:
+    desc: Đồng bộ HEAD main vào gitops/staging, tạo commit cục bộ nếu có thay đổi
+    env:
+      STAGING_TAG: '{{.TAG | default ""}}'
+    cmds:
+      - bash scripts/dev/sync-staging.sh
+
+  stg:secrets:init:
+    desc: Sinh Secret staging và mã hoá SOPS trên máy cá nhân
+    cmds:
+      - bash scripts/dev/stg-secrets.sh
+
   deploy:lint:
     desc: Hadolint, ShellCheck, Helm và kubeconform (offline khi đã có cache)
     deps: [deps:platform]
@@ -371,13 +383,23 @@ tasks:
 
       - |
         set -eu
-        .cache/platform/shellcheck infra/vps/*.sh
+        .cache/platform/shellcheck infra/vps/*.sh scripts/dev/stg-secrets.sh scripts/dev/*sync-staging.sh
+        python3 scripts/dev/check-staging-secrets.py deploy
+        bash scripts/dev/test-sync-staging.sh
         rendered=$(mktemp -d .cache/platform/render.XXXXXXXX)
         trap 'rm -rf "$rendered"' EXIT
         .cache/platform/helm template cert-manager .cache/platform/cert-manager-v1.22.0.tgz --kube-version 1.37.4 -n cert-manager -f infra/vps/platform/cert.values.yaml >"$rendered/cert.yaml"
         .cache/platform/helm template argocd .cache/platform/argo-cd-10.20.12.tgz --kube-version 1.37.4 -n argocd -f infra/vps/platform/argo.values.yaml >"$rendered/argo.yaml"
+        for chart in ticketbox ticketbox-deps; do
+          set -- -n vehub-stg --kube-version 1.37.4 -f deploy/envs/staging/values-staging.yaml
+          if [ "$chart" = ticketbox ]; then
+            set -- "$@" -f deploy/envs/staging/image-tags.example.yaml --set registry=registry.invalid
+          fi
+          .cache/platform/helm lint "deploy/charts/$chart" "$@"
+          .cache/platform/helm template "$chart" "deploy/charts/$chart" "$@" >"$rendered/$chart.yaml"
+        done
         .cache/platform/kubeconform -strict -summary -exit-on-error \
-          -schema-location '.cache/platform/{{"{{.ResourceKind}}"}}.json' -ignore-filename-pattern 'values[.]yaml$' infra/vps/platform "$rendered"
+          -schema-location '.cache/platform/{{"{{.ResourceKind}}"}}.json' -ignore-filename-pattern 'values[.]yaml$' infra/vps/platform deploy/argocd "$rendered"
 
   images:build:
     desc: Build và load bốn image cho nền máy hiện tại

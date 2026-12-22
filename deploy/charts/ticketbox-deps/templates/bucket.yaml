@@ -1,0 +1,45 @@
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: bucket-init
+  annotations:
+    argocd.argoproj.io/hook: PostSync
+    argocd.argoproj.io/hook-delete-policy: BeforeHookCreation
+spec:
+  activeDeadlineSeconds: 240
+  backoffLimit: 4
+  template:
+    metadata: {labels: {app: bucket-init}}
+    spec:
+      automountServiceAccountToken: false
+      restartPolicy: Never
+      containers:
+        - name: mc
+          image: {{ .Values.mc }}
+          securityContext:
+            runAsNonRoot: true
+            runAsUser: 10001
+            readOnlyRootFilesystem: true
+            allowPrivilegeEscalation: false
+            capabilities: {drop: [ALL]}
+            seccompProfile: {type: RuntimeDefault}
+          resources:
+            requests: {cpu: 25m, memory: 32Mi}
+            limits: {cpu: 200m, memory: 128Mi}
+          env:
+            - {name: MC_CONFIG_DIR, value: /tmp/mc}
+            - {name: HOME, value: /tmp}
+            - name: USER_KEY
+              valueFrom: {secretKeyRef: {name: ticketbox, key: S3_ACCESS_KEY}}
+            - name: PASSWORD
+              valueFrom: {secretKeyRef: {name: ticketbox, key: S3_SECRET_KEY}}
+          command:
+            - /bin/sh
+            - -ec
+            - |
+              export MC_HOST_store="http://$USER_KEY:$PASSWORD@minio:9000"
+              mc mb --ignore-existing store/covers
+              printf '%s\n' '{"Version":"2012-10-17","Statement":[{"Effect":"Allow","Principal":{"AWS":["*"]},"Action":["s3:GetObject"],"Resource":["arn:aws:s3:::covers/event-covers/*"]}]}' >/tmp/policy.json
+              mc anonymous set-json /tmp/policy.json store/covers
+          volumeMounts: [{name: tmp, mountPath: /tmp}]
+      volumes: [{name: tmp, emptyDir: {}}]

@@ -50,9 +50,11 @@ public class SearchIndexer {
     private final ApplicationEventPublisher events;
     private final Clock clock;
     private final CatalogInventory catalogInventory;
+    private final vn.ticketbox.catalog.internal.CoverStorage covers;
     private final RedisLeaseLock indexLock;
 
     SearchIndexer(
+            vn.ticketbox.catalog.internal.CoverStorage covers,
             @Value("${ticketbox.search.url}") String url,
             @Value("${ticketbox.search.key}") String key,
             ObjectMapper json,
@@ -65,6 +67,7 @@ public class SearchIndexer {
         this.client = key.isBlank() ? null : new Client(new Config(url, key));
         this.json = json;
         this.jdbc = jdbc;
+        this.covers = covers;
         this.organizers = organizers;
         this.events = events;
         this.clock = clock;
@@ -312,7 +315,7 @@ ORDER BY e.id LIMIT :limit
         }
     }
 
-    private static PublicEventCard card(Map<String, Object> hit, OffsetDateTime now) {
+    private PublicEventCard card(Map<String, Object> hit, OffsetDateTime now) {
         var next = timestamp(hit, "nextShowtimeAt");
         var opens = timestamp(hit, "saleStartsAt");
         var closes = timestamp(hit, "saleEndsAt");
@@ -324,7 +327,7 @@ ORDER BY e.id LIMIT :limit
                                 (String) hit.get("title"),
                                 (String) hit.get("category"),
                                 upcoming ? (String) hit.get("city") : null,
-                                (String) hit.get("coverUrl"),
+                                covers.publicUrl((String) hit.get("coverUrl")),
                                 upcoming ? next : null,
                                 status)
                         .minPrice(

@@ -1,4 +1,5 @@
 global:
+  securityContext: {fsGroup: 999}
   image: {tag: v3.6.7}
 dex: {enabled: false}
 notifications: {enabled: false}
@@ -13,7 +14,35 @@ server:
   resources:
     requests: {cpu: 50m, memory: 64Mi}
     limits: {cpu: 300m, memory: 192Mi}
+configs:
+  cm:
+    kustomize.buildOptions: --enable-alpha-plugins --enable-exec
 repoServer:
+  env:
+    - {name: SOPS_AGE_KEY_FILE, value: /age/keys.txt}
+  volumes:
+    - {name: custom-tools, emptyDir: {}}
+    - name: sops-age
+      secret: {secretName: sops-age, defaultMode: 0440}
+  initContainers:
+    - name: install-ksops
+      image: viaductoss/ksops:v4.5.1
+      command: [/usr/local/bin/ksops, install, --with-kustomize, /custom-tools]
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 999
+        readOnlyRootFilesystem: true
+        allowPrivilegeEscalation: false
+        capabilities: {drop: [ALL]}
+        seccompProfile: {type: RuntimeDefault}
+      resources:
+        requests: {cpu: 20m, memory: 32Mi}
+        limits: {cpu: 200m, memory: 128Mi}
+      volumeMounts: [{name: custom-tools, mountPath: /custom-tools}]
+  volumeMounts:
+    - {name: custom-tools, mountPath: /usr/local/bin/kustomize, subPath: kustomize, readOnly: true}
+    - {name: custom-tools, mountPath: /usr/local/bin/ksops, subPath: ksops, readOnly: true}
+    - {name: sops-age, mountPath: /age, readOnly: true}
   resources:
     requests: {cpu: 50m, memory: 96Mi}
     limits: {cpu: 500m, memory: 256Mi}

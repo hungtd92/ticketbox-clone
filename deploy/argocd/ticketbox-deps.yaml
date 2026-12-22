@@ -1,0 +1,21 @@
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: ticketbox-deps
+  namespace: argocd
+  annotations: {argocd.argoproj.io/sync-wave: "0"}
+spec:
+  project: vehub
+  destination: {server: https://kubernetes.default.svc, namespace: vehub-stg}
+  syncPolicy:
+    automated: {prune: true, selfHeal: true}
+    retry:
+      limit: 8
+      backoff: {duration: 10s, factor: 2, maxDuration: 2m}
+  source:
+    repoURL: https://github.com/hungtd92/ticketbox-clone.git
+    targetRevision: gitops/staging
+    path: deploy/charts/ticketbox-deps
+    helm:
+      valueFiles:
+        - ../../envs/staging/values-staging.yaml

@@ -1,0 +1,27 @@
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: ticketbox-migrate
+  annotations:
+    argocd.argoproj.io/hook: PreSync
+    argocd.argoproj.io/hook-delete-policy: BeforeHookCreation
+spec:
+  activeDeadlineSeconds: 360
+  backoffLimit: 3
+  template:
+    metadata: {labels: {app: migrate}}
+    spec:
+      restartPolicy: Never
+      automountServiceAccountToken: false
+      imagePullSecrets: [{name: {{ .Values.pullSecret }}}]
+      containers:
+        - name: migrate
+          image: {{ include "app.image" (dict "name" "backend" "values" .Values) | quote }}
+          args: ["--migrate-only"]
+          env: {{ include "app.db" . | nindent 12 }}
+          securityContext: {{ include "app.security" . | nindent 12 }}
+          resources:
+            requests: {cpu: 200m, memory: 256Mi}
+            limits: {cpu: 1000m, memory: 768Mi}
+          volumeMounts: [{name: tmp, mountPath: /tmp}]
+      volumes: [{name: tmp, emptyDir: {}}]
