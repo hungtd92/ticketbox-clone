@@ -26,6 +26,7 @@ Mỗi lỗi đáng kể phát hiện qua test, CI, load test hoặc khi chạy t
 | [PM-013](PM-013-checkin-turnstile-runtime.md) | Checkin thiếu cấu hình Turnstile runtime | Purchase E2E F4 | Cao | Đã sửa |
 | [PM-014](PM-014-queue-reload.md) | Scheduler cấp lượt khi F3 tải lại phòng chờ | Purchase E2E F3 | Thấp | Đã sửa |
 | [PM-015](PM-015-contracts-platform-deps.md) | Contracts bị chặn bởi GitHub API khi tải công cụ nền tảng | CI contracts | Thấp | Đã sửa |
+| [PM-016](PM-016-images-required-checks.md) | Bốn check inspect treo ở Expected trên PR hạ tầng | Required checks D3a | Thấp | Đã sửa |
 
 Mức độ: **Cao** = chặn bán vé, mất dữ liệu hoặc oversell nếu ra production · **Trung bình** = suy giảm khi tải cao · **Thấp** = chỉ ảnh hưởng dev/CI hoặc hiển thị.
 

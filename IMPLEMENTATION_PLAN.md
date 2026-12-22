@@ -315,6 +315,7 @@ _(Agent ghi vào đây khi gặp điểm không rõ hoặc cần vượt phạm 
 
 
 ## Nhật ký
+- 2026-12-22 · D3a · [PM-016](docs/postmortems/PM-016-images-required-checks.md) · Bỏ paths ở pull_request của Images, giữ bốn lượt inspect và lọc từng step. YAML, ShellCheck, 18 ca diff Git và đối chiếu matrix pass. Máy thiếu actionlint, chờ xác nhận check trên GitHub.
 - 2026-12-22 · D3a · [PM-015](docs/postmortems/PM-015-contracts-platform-deps.md) · Tách deps:platform khỏi Contracts, ghim manifest và cache riêng cho Deploy lint. Đã duyệt deps và deps:platform. Local macOS arm64 pass task deps, lint, test:fe và deploy:lint (105/105). Chờ CI xác nhận trên Linux.
 - 2026-12-21 · D3a · VPS hardening, k3s OIDC issuer, cert-manager wildcard LE production, Argo CD, ECR refresher
 - 2026-12-21 · D3a [~] · Giới hạn TXT _acme-challenge.* cho mọi record trong batch DNS-01. Ghim k3s 1.37.4+k3s1, cert-manager 1.22.0, Helm 4.3.3, Argo CD chart 10.20.12 và app 3.6.7. ADR-013 ghi ngoại lệ image, runbook apply file plan. B2 deps đã duyệt. tf:fmt, tf:validate, deploy:lint (ShellCheck, render và kubeconform 105/105) pass. Chờ chủ hạ tầng tạo và duyệt plan lần hai.

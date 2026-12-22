@@ -1,6 +1,11 @@
 name: App changes
 on:
   workflow_call:
+    inputs:
+      images:
+        description: Restrict the diff to inputs of the four application images
+        type: boolean
+        default: false
     outputs:
       run:
         value: ${{ jobs.filter.outputs.run }}
@@ -19,6 +24,7 @@ jobs:
           persist-credentials: false
       - id: diff
         env:
+          IMAGES: ${{ inputs.images }}
           BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
           HEAD: ${{ github.event.pull_request.head.sha || github.sha }}
         run: |
@@ -29,9 +35,19 @@ jobs:
             range="$BASE..$HEAD"
           fi
           if [[ -n "${range:-}" ]]; then
-            if git diff --no-renames --quiet "$range" -- . \
-              ':(top,exclude,glob)*.md' \
-              ':!docs/**' ':!infra/**' ':!deploy/**' ':!.github/workflows/aws-oidc-check.yml'; then
+            if [[ "$IMAGES" == true ]]; then
+              paths=(
+                backend/ apps/web/ apps/checkin/ packages/ api/ proto/ scripts/redis/
+                package.json pnpm-lock.yaml pnpm-workspace.yaml
+                .trivyignore.yaml .github/workflows/images.yml
+              )
+            else
+              paths=(
+                . ':(top,exclude,glob)*.md'
+                ':!docs/**' ':!infra/**' ':!deploy/**' ':!.github/workflows/aws-oidc-check.yml'
+              )
+            fi
+            if git diff --no-renames --quiet "$range" -- "${paths[@]}"; then
               run=false
             else
               [[ $? == 1 ]] || exit 1

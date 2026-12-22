@@ -1,7 +1,9 @@
 name: Images
 on:
   pull_request:
-    paths: &inputs
+  push:
+    branches: [main]
+    paths:
       - 'backend/**'
       - 'apps/web/**'
       - 'apps/checkin/**'
@@ -14,9 +16,6 @@ on:
       - 'pnpm-workspace.yaml'
       - '.trivyignore.yaml'
       - '.github/workflows/images.yml'
-  push:
-    branches: [main]
-    paths: *inputs
 
 permissions:
   contents: read
@@ -25,7 +24,14 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
+  changes:
+    uses: ./.github/workflows/app-changes.yml
+    with:
+      images: true
+
+  # Required checks depend on all four matrix names, even for docs-only PRs.
   inspect:
+    needs: changes
     runs-on: ubuntu-latest
     strategy: &apps
       fail-fast: false
@@ -36,14 +42,21 @@ jobs:
           - { app: web, dir: apps/web }
           - { app: checkin, dir: apps/checkin }
     steps:
+      - name: No image changes
+        if: needs.changes.outputs.run == 'false'
+        run: echo "Skipping image checks for ${{ matrix.app }}"
       - uses: actions/checkout@v4
+        if: needs.changes.outputs.run == 'true'
         with:
           persist-credentials: false
       - uses: docker/setup-buildx-action@v3
+        if: needs.changes.outputs.run == 'true'
       - id: meta
+        if: needs.changes.outputs.run == 'true'
         run: echo "created=$(git show -s --format=%cI HEAD)" >> "$GITHUB_OUTPUT"
       - uses: docker/build-push-action@v6
         id: local
+        if: needs.changes.outputs.run == 'true'
         with:
           context: .
           file: ${{ matrix.dir }}/Dockerfile
@@ -60,6 +73,7 @@ jobs:
             type=gha,scope=${{ matrix.app }}-multi
           cache-to: type=gha,scope=${{ matrix.app }}-amd64,mode=max
       - id: scan
+        if: needs.changes.outputs.run == 'true'
         uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
         with:
           trivyignores: .trivyignore.yaml
@@ -68,20 +82,20 @@ jobs:
           ignore-unfixed: true
           exit-code: '1'
           scanners: vuln
-      - if: always() && steps.local.outcome == 'success'
+      - if: always() && needs.changes.outputs.run == 'true' && steps.local.outcome == 'success'
         run: |
           echo '### ${{ matrix.app }} amd64 `${{ steps.local.outputs.digest }}`' >> "$GITHUB_STEP_SUMMARY"
           trivy image --format cyclonedx --output "${{ matrix.app }}.cdx.json" vehub/${{ matrix.app }}:scan
       - uses: actions/upload-artifact@v4
-        if: always() && steps.local.outcome == 'success'
+        if: always() && needs.changes.outputs.run == 'true' && steps.local.outcome == 'success'
         with:
           name: sbom-${{ matrix.app }}
           path: ${{ matrix.app }}.cdx.json
           if-no-files-found: error
 
   push:
-    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
-    needs: inspect
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && needs.changes.outputs.run == 'true'
+    needs: [changes, inspect]
     permissions:
       contents: read
       id-token: write
