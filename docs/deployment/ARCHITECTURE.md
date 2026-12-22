@@ -124,6 +124,25 @@ Policy anonymous chỉ cho `s3:GetObject` trên `covers/event-covers/*`.
 Không cấp ListBucket hay ghi. D5 dùng cùng biến với tên miền prod, behavior
 CloudFront `/event-covers/*` đến S3 private qua OAC, giữ nguyên key.
 
+#### MinIO trên staging
+
+[PM-017](../postmortems/PM-017-minio-images.md) ghi lý do chuyển từ Quay sang Chainguard.
+
+Compose và chart dùng cùng hai OCI index của Chainguard, ghim theo digest.
+[MinIO](https://images.chainguard.dev/directory/image/minio/specifications)
+chạy `/usr/bin/minio server /data`. Giữ PVC local-path 10 Gi, đặt UID, GID
+và fsGroup 65532. Job PostSync dùng
+[MinIO Client](https://images.chainguard.dev/directory/image/minio-client/specifications)
+với cùng UID. Init container chạy `/usr/bin/mc mb --ignore-existing`, sau đó
+container chính chạy `/usr/bin/mc anonymous set-json`. Downward API đưa
+[covers-policy.json](../../deploy/charts/ticketbox-deps/covers-policy.json)
+từ annotation vào volume chỉ đọc. Credential chỉ lấy từ Secret. Không phụ
+thuộc shell hoặc công cụ bổ sung trong image.
+
+D5 dự kiến chuyển staging sang bucket S3 riêng, giữ key `event-covers/*`.
+Sao chép, đối chiếu số object và checksum, thử đọc ảnh cũ và ghi ảnh mới
+trước khi đổi traffic. Giữ PVC để quay lui tới khi xác nhận hoàn tất.
+
 ### 3.8 Hybrid
 - **Site-to-Site VPN:** Virtual Private Gateway, 2 tunnel, định tuyến tĩnh.
 - **DMS:** full load + CDC từ Postgres VPS lên RDS (bài migration).

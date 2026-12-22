@@ -398,6 +398,13 @@ tasks:
           .cache/platform/helm lint "deploy/charts/$chart" "$@"
           .cache/platform/helm template "$chart" "deploy/charts/$chart" "$@" >"$rendered/$chart.yaml"
         done
+        for image in minio minio-client; do
+          ref=$(grep -Eo "cgr[.]dev/chainguard/$image@sha256:[0-9a-f]{64}" infra/docker-compose.yml)
+          grep -Fq "$ref" "$rendered/ticketbox-deps.yaml" || {
+            echo "Image mismatch between Compose and staging: $image" >&2
+            exit 1
+          }
+        done
         .cache/platform/kubeconform -strict -summary -exit-on-error \
           -schema-location '.cache/platform/{{"{{.ResourceKind}}"}}.json' -ignore-filename-pattern 'values[.]yaml$' infra/vps/platform deploy/argocd "$rendered"
 

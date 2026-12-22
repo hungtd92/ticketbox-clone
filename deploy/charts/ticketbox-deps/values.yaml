@@ -1,4 +1,5 @@
-mc: quay.io/minio/mc:RELEASE.2025-08-13T08-35-41Z@sha256:a7fe349ef4bd8521fb8497f55c6042871b2ae640607cf99d9bede5e9bdf11727
+# Chainguard OCI indexes, 2026-12-22. Keep in sync with infra/docker-compose.yml.
+mc: cgr.dev/chainguard/minio-client@sha256:8e650b42b87a4a9e36bb20df23773d800380a9e71ae5e093d2c0fc351b55083b
 stores:
   postgres:
     image: postgres:16-alpine@sha256:cf78e76683b9ca8c5733cbbdce6c9262b45b6767934dd0a95e671f9a0fc20685
@@ -37,11 +38,12 @@ stores:
       requests: {cpu: 100m, memory: 256Mi}
       limits: {cpu: 750m, memory: 1024Mi}
   minio:
-    image: quay.io/minio/minio:RELEASE.2025-09-07T16-13-09Z@sha256:14cea493d9a34af32f524e538b8346cf79f3321eff8e708c1e2960462bd8936e
-    uid: 10001
+    image: cgr.dev/chainguard/minio@sha256:bfa661bc333439608b9b8c84e97db9c9129345c03f200de971f75ab80f97f01b
+    uid: 65532
     port: 9000
     path: /data
     size: 10Gi
+    command: [/usr/bin/minio]
     args: [server, /data]
     env: {HOME: /tmp, MINIO_BROWSER: "off"}
     secrets: {MINIO_ROOT_USER: S3_ACCESS_KEY, MINIO_ROOT_PASSWORD: S3_SECRET_KEY}

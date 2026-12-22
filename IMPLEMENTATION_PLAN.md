@@ -316,6 +316,8 @@ _(Agent ghi vào đây khi gặp điểm không rõ hoặc cần vượt phạm 
 
 ## Nhật ký
 
+- 2026-12-22 · D3b [~] · [PM-017 · MinIO](docs/postmortems/PM-017-minio-images.md) · Chuyển staging từ Quay sang Chainguard, cập nhật Compose và ghim cùng OCI index amd64/arm64. B2 đã duyệt task deps để đọc metadata registry và task test:integration. Lint FE, Buf, lint, test:unit (81 Java, 104 Vitest), 102 IT gồm 10 OrganizerIT, Helm lint/template và deploy:lint kubeconform 1.37 (144/144) pass. Đã thử policy hai lần, GET/HEAD ảnh thành công, đọc ngoài prefix, list, ghi, xoá anonymous đều bị từ chối. Chờ chủ VPS đồng bộ gitops/staging không TAG và xác minh PVC, minio-0, bucket-init cùng ảnh qua ingress.
+
 - 2026-12-22 · D3b · Xác nhận gitops/staging là orphan cùng repo. Kiểm tra lịch sử local và origin đã fetch, giới hạn ba cây deploy trước commit. Test chặn tổ tiên chung và file ngoài phạm vi, ShellCheck và deploy:lint 144/144 pass. Chưa tạo nhánh hay commit.
 
 - 2026-12-22 · D3b · Đóng câu hỏi multi-source theo [ADR-014](docs/adr/ADR-014-staging-branch.md). Ba Application dùng một revision. ShellCheck và test rsync trên thư mục tạm pass, kiểm tra giữ/đổi tag, xoá file đúng phạm vi và chặn plaintext. Đã kiểm tra dữ liệu mẫu SOPS bằng recipient staging. Helm lint/template hai chart theo đường dẫn Argo, kubeconform 1.37 và deploy:lint 144/144 pass. tf:fmt, tf:validate pass, gen không tạo diff. Code app giữ nguyên sau lint, 81 unit Java, 104 Vitest và 101 IT đã pass. Không chạy task tạo secret, tạo commit, push hay lệnh nhóm C. D3 giữ [~] chờ chủ VPS kiểm tra sync, F1, IP và D3c.

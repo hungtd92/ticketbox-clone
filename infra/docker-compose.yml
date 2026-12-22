@@ -1,8 +1,8 @@
 name: ticketbox
 
 x-minio-images: &minio-images
-  minio-server: docker-image://cgr.dev/chainguard/minio@sha256:7cba7a29c46ea160cf4680fec4071732fb46837c2ef403bd322cd8ed8a7c2589 # latest, 2026-12-05
-  minio-client: docker-image://cgr.dev/chainguard/minio-client@sha256:6e5e793e3197a0a5135a3f8fcbddfdef3fb7bdcaf43b1da742387ada1f6c7a98 # latest, 2026-12-05
+  minio-server: docker-image://cgr.dev/chainguard/minio@sha256:bfa661bc333439608b9b8c84e97db9c9129345c03f200de971f75ab80f97f01b # OCI index, 2026-12-22
+  minio-client: docker-image://cgr.dev/chainguard/minio-client@sha256:8e650b42b87a4a9e36bb20df23773d800380a9e71ae5e093d2c0fc351b55083b # OCI index, 2026-12-22
 
 services:
   postgres:

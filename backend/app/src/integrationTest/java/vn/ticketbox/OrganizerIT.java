@@ -40,6 +40,7 @@ import org.testcontainers.containers.wait.strategy.WaitAllStrategy;
 import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
 import org.testcontainers.utility.DockerImageName;
+import org.testcontainers.utility.MountableFile;
 import org.yaml.snakeyaml.Yaml;
 import vn.ticketbox.catalog.internal.CoverStorage;
 import vn.ticketbox.platform.security.JwtIssuer;
@@ -109,6 +110,11 @@ class OrganizerIT {
                         .withEnv(
                                 "MC_HOST_storage",
                                 "http://ticketbox:ticketbox-local-storage@minio:9000")
+                        .withCopyFileToContainer(
+                                MountableFile.forHostPath(
+                                        System.getProperty("ticketbox.covers.policy"), 0644),
+                                "/tmp/policy.json")
+                        .withEnv("MC_CONFIG_DIR", "/tmp/mc")
                         .withCommand(command)
                         .withStartupCheckStrategy(new OneShotStartupCheckStrategy())
                         .waitingFor(new WaitAllStrategy())) {
@@ -137,6 +143,35 @@ class OrganizerIT {
     @MockitoSpyBean private CoverStorage covers;
     @Autowired private ObjectMapper json;
     private final HttpClient client = HttpClient.newHttpClient();
+
+    @Test
+    void stagingPolicyAllowsOnlyAnonymousCoverReads() throws Exception {
+        for (int attempt = 0; attempt < 2; attempt++) {
+            runMinioClient("mb", "--ignore-existing", "storage/covers");
+            runMinioClient("anonymous", "set-json", "/tmp/policy.json", "storage/covers");
+        }
+        runMinioClient("cp", "/tmp/policy.json", "storage/covers/event-covers/test.json");
+        runMinioClient("cp", "/tmp/policy.json", "storage/covers/private.json");
+        URI bucket =
+                URI.create(
+                        "http://" + MINIO.getHost() + ":" + MINIO.getMappedPort(9000) + "/covers/");
+        URI cover = bucket.resolve("event-covers/test.json");
+        assertThat(anonymousStatus(cover, "GET")).isEqualTo(200);
+        assertThat(anonymousStatus(cover, "HEAD")).isEqualTo(200);
+        assertThat(anonymousStatus(bucket.resolve("private.json"), "GET")).isEqualTo(403);
+        assertThat(anonymousStatus(bucket, "GET")).isEqualTo(403);
+        assertThat(anonymousStatus(cover, "PUT")).isEqualTo(403);
+        assertThat(anonymousStatus(cover, "DELETE")).isEqualTo(403);
+    }
+
+    private int anonymousStatus(URI uri, String method) throws IOException, InterruptedException {
+        return client.send(
+                        HttpRequest.newBuilder(uri)
+                                .method(method, HttpRequest.BodyPublishers.noBody())
+                                .build(),
+                        HttpResponse.BodyHandlers.discarding())
+                .statusCode();
+    }
 
     @Test
     void pendingOrganizerCannotCreateEventEvenWithOrganizerJwtRole() throws Exception {

@@ -13,6 +13,9 @@ tasks.named<Test>("integrationTest") {
     dependsOn(":mock-payment:bootJar")
     inputs.file(mockPaymentJar)
     systemProperty("ticketbox.mock-payment.jar", mockPaymentJar.get().asFile.absolutePath)
+    val policyFile = rootProject.layout.projectDirectory.file("../deploy/charts/ticketbox-deps/covers-policy.json")
+    inputs.file(policyFile)
+    systemProperty("ticketbox.covers.policy", policyFile.asFile.absolutePath)
     inputs.file(composeFile)
     systemProperty("ticketbox.compose.file", composeFile.asFile.absolutePath)
 }
