@@ -155,6 +155,7 @@ ticketbox-clone/
 └─ .github/workflows/
    ├─ backend.yml                     # gradle test + architecture-tests
    ├─ contracts.yml                   # buf lint, buf breaking, task gen không tạo diff
+   ├─ deploy-lint.yml                 # lint nền tảng, cache theo OS, CPU và manifest
    ├─ frontend.yml                    # lint, typecheck, build
    ├─ e2e.yml
    ├─ images.yml                      # [D] build multi-arch, Trivy, push ECR (OIDC), từ D3 ghi tag deploy/envs/staging
@@ -467,7 +468,7 @@ services/inventory-go/
 | M6.x | `services/*-go`, `adapter/grpc/*` trong từng core nóng |
 | D1 | `infra/terraform/bootstrap/` (main, storage, iam, variables, outputs, .terraform.lock.hcl, backend.tf, backend.hcl.example, terraform.tfvars.example), `.tflint.hcl`, `.github/workflows/aws-oidc-check.yml`, `docs/deployment/D1-RUNBOOK.md` |
 | D2 | `Dockerfile`, `Dockerfile.dockerignore` và liên kết `.dockerignore` cạnh mỗi app (`backend/app`, `backend/mock-payment`, `apps/web`, `apps/checkin`), `.github/workflows/{images,app-changes}.yml`, `scripts/dev/{run-image,hadolint}.sh`, `docs/deployment/D2-RUNBOOK.md` |
-| D3a | `infra/terraform/staging/`, `infra/vps/{10-harden,20-k3s,30-platform}.sh`, `infra/vps/platform/`, `scripts/dev/platform-deps.py`, `docs/deployment/D3-RUNBOOK.md` |
+| D3a | `infra/terraform/staging/`, `infra/vps/{10-harden,20-k3s,30-platform}.sh`, `infra/vps/platform/`, `scripts/dev/platform-deps.{py,json}`, `docs/deployment/D3-RUNBOOK.md` |
 | D3b/c | `deploy/charts/ticketbox/`, `deploy/envs/staging/`, `deploy/argocd/`, `infra/vps/`, `.github/workflows/smoke.yml` |
 | D4 | `infra/terraform/network/`, `infra/terraform/modules/`, `.github/workflows/terraform.yml`, `.github/workflows/lab-destroy.yml` |
 | D5 | `infra/terraform/data/` |

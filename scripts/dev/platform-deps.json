@@ -1,0 +1,149 @@
+{
+  "platforms": {
+    "linux-amd64": {
+      "shellcheck": {
+        "url": "https://github.com/koalaman/shellcheck/releases/download/v0.11.0/shellcheck-v0.11.0.linux.x86_64.tar.xz",
+        "sha256": "8c3be12b05d5c177a04c29e3c78ce89ac86f1595681cab149b65b97c4e227198",
+        "member": "shellcheck-v0.11.0/shellcheck"
+      },
+      "kubeconform": {
+        "url": "https://github.com/yannh/kubeconform/releases/download/v0.7.0/kubeconform-linux-amd64.tar.gz",
+        "sha256": "c31518ddd122663b3f3aa874cfe8178cb0988de944f29c74a0b9260920d115d3",
+        "member": "kubeconform"
+      },
+      "helm": {
+        "url": "https://get.helm.sh/helm-v4.3.3-linux-amd64.tar.gz",
+        "sha256": "6cdf79e68da335e67f615c89c9ff090ff4733dbfef5ee8fd5f93ffbdd7460656",
+        "member": "linux-amd64/helm"
+      }
+    },
+    "linux-arm64": {
+      "shellcheck": {
+        "url": "https://github.com/koalaman/shellcheck/releases/download/v0.11.0/shellcheck-v0.11.0.linux.aarch64.tar.xz",
+        "sha256": "12b331c1d2db6b9eb13cfca64306b1b157a86eb69db83023e261eaa7e7c14588",
+        "member": "shellcheck-v0.11.0/shellcheck"
+      },
+      "kubeconform": {
+        "url": "https://github.com/yannh/kubeconform/releases/download/v0.7.0/kubeconform-linux-arm64.tar.gz",
+        "sha256": "cc907ccf9e3c34523f0f32b69745265e0a6908ca85b92f41931d4537860eb83c",
+        "member": "kubeconform"
+      },
+      "helm": {
+        "url": "https://get.helm.sh/helm-v4.3.3-linux-arm64.tar.gz",
+        "sha256": "4df87b2eb63600185b960efb3eb16524e4cc50a0165555943639fae4ca462637",
+        "member": "linux-arm64/helm"
+      }
+    },
+    "darwin-arm64": {
+      "shellcheck": {
+        "url": "https://github.com/koalaman/shellcheck/releases/download/v0.11.0/shellcheck-v0.11.0.darwin.aarch64.tar.xz",
+        "sha256": "56affdd8de5527894dca6dc3d7e0a99a873b0f004d7aabc30ae407d3f48b0a79",
+        "member": "shellcheck-v0.11.0/shellcheck"
+      },
+      "kubeconform": {
+        "url": "https://github.com/yannh/kubeconform/releases/download/v0.7.0/kubeconform-darwin-arm64.tar.gz",
+        "sha256": "b5d32b2cb77f9c781c976b20a85e2d0bc8f9184d5d1cfe665a2f31a19f99eeb9",
+        "member": "kubeconform"
+      },
+      "helm": {
+        "url": "https://get.helm.sh/helm-v4.3.3-darwin-arm64.tar.gz",
+        "sha256": "f9159afca8952e25e7fd4f9b74b07cb402b11a6c38c5366f930cfd2ef27f5462",
+        "member": "darwin-arm64/helm"
+      }
+    }
+  },
+  "common": {
+    "apiextensions.json": {
+      "url": "https://raw.githubusercontent.com/kubernetes/kubernetes/v1.37.4/api/openapi-spec/v3/apis__apiextensions.k8s.io__v1_openapi.json",
+      "sha256": "41d85b9f6f2757d35b6645086d5bcadf4904a8f0133b00d77e2576b3feb47d56"
+    },
+    "certificate.json": {
+      "url": "https://raw.githubusercontent.com/datreeio/CRDs-catalog/main/cert-manager.io/certificate_v1.json",
+      "sha256": "aef729184b3ea75a74293509db5bec64a0568e61032c8c9a840a7818b5f045b9"
+    },
+    "clusterissuer.json": {
+      "url": "https://raw.githubusercontent.com/datreeio/CRDs-catalog/main/cert-manager.io/clusterissuer_v1.json",
+      "sha256": "aaf42075335898ef5889e0370bec84325113e388635be1b8f720d11691cdfcba"
+    },
+    "clusterrole.json": {
+      "url": "https://raw.githubusercontent.com/yannh/kubernetes-json-schema/master/v1.37.0-standalone-strict/clusterrole.json",
+      "sha256": "8099112591f433d8dba01b674647cf755ed936ba0c0f189451d50d864f4d0637"
+    },
+    "clusterrolebinding.json": {
+      "url": "https://raw.githubusercontent.com/yannh/kubernetes-json-schema/master/v1.37.0-standalone-strict/clusterrolebinding.json",
+      "sha256": "655f817c4b023ec3f82494683ac0e400620511de76e303c718e0b8027e90bd9b"
+    },
+    "configmap.json": {
+      "url": "https://raw.githubusercontent.com/yannh/kubernetes-json-schema/master/v1.37.0-standalone-strict/configmap.json",
+      "sha256": "df4809ebe3af48b1d0e5d91faddf4c3e32344047ec1f0b03db1db9fd6ff44e8b"
+    },
+    "cronjob.json": {
+      "url": "https://raw.githubusercontent.com/yannh/kubernetes-json-schema/master/v1.37.0-standalone-strict/cronjob.json",
+      "sha256": "664916f8a7969218530ce959aa4123a12977f3f200fd9c1ab209088f1966e5e5"
+    },
+    "deployment.json": {
+      "url": "https://raw.githubusercontent.com/yannh/kubernetes-json-schema/master/v1.37.0-standalone-strict/deployment.json",
+      "sha256": "f577366ae53ecb46f40948a8ff44750163df5c921009379e3a904fac011e2333"
+    },
+    "helmchartconfig.json": {
+      "url": "https://raw.githubusercontent.com/datreeio/CRDs-catalog/main/helm.cattle.io/helmchartconfig_v1.json",
+      "sha256": "4aad4a0fdf2e7e705fbce2a634fd7ad462c2c5d776cca5ed2b3df3e9b416ef7c"
+    },
+    "job.json": {
+      "url": "https://raw.githubusercontent.com/yannh/kubernetes-json-schema/master/v1.37.0-standalone-strict/job.json",
+      "sha256": "fc8361dcd60fed0e6f5d289271068714a7a2d4de16c27beb63c73eaf4e547a72"
+    },
+    "limitrange.json": {
+      "url": "https://raw.githubusercontent.com/yannh/kubernetes-json-schema/master/v1.37.0-standalone-strict/limitrange.json",
+      "sha256": "68f18a72fdc45183d6c9cde1cee16e7925f0f4d9b30db5adb214303a362f683a"
+    },
+    "middleware.json": {
+      "url": "https://raw.githubusercontent.com/datreeio/CRDs-catalog/main/traefik.io/middleware_v1alpha1.json",
+      "sha256": "a46741b2ac3c42318a5a9eed4db4021a372236d4e0b648a0c5bac82ff6271b74"
+    },
+    "mutatingwebhookconfiguration.json": {
+      "url": "https://raw.githubusercontent.com/yannh/kubernetes-json-schema/master/v1.37.0-standalone-strict/mutatingwebhookconfiguration.json",
+      "sha256": "1ba2e70597ad0d467250beb82ef8075a6a60f67c79f9960e80909672ac399028"
+    },
+    "networkpolicy.json": {
+      "url": "https://raw.githubusercontent.com/yannh/kubernetes-json-schema/master/v1.37.0-standalone-strict/networkpolicy.json",
+      "sha256": "ad5b450751102335d51cbaca737a46d75396666ba59b5139f3420e56550251fb"
+    },
+    "role.json": {
+      "url": "https://raw.githubusercontent.com/yannh/kubernetes-json-schema/master/v1.37.0-standalone-strict/role.json",
+      "sha256": "7abf295658a5401871cda312e97684ac57cf5c77600d5f11e6f63162eec5285f"
+    },
+    "rolebinding.json": {
+      "url": "https://raw.githubusercontent.com/yannh/kubernetes-json-schema/master/v1.37.0-standalone-strict/rolebinding.json",
+      "sha256": "b9e0c94f8910107065d297ffd34cacccfe186007ebfd9ff258e6c97dcd181133"
+    },
+    "secret.json": {
+      "url": "https://raw.githubusercontent.com/yannh/kubernetes-json-schema/master/v1.37.0-standalone-strict/secret.json",
+      "sha256": "65f5a6945bbe766eef8292e5aa45c7b62d98c275af45a51652d26b0426cc3c55"
+    },
+    "service.json": {
+      "url": "https://raw.githubusercontent.com/yannh/kubernetes-json-schema/master/v1.37.0-standalone-strict/service.json",
+      "sha256": "67995b5af5be6b179c6ce8833864282e901f1ba0f604d97a67e57f1d93db2deb"
+    },
+    "serviceaccount.json": {
+      "url": "https://raw.githubusercontent.com/yannh/kubernetes-json-schema/master/v1.37.0-standalone-strict/serviceaccount.json",
+      "sha256": "dd71e8bcb8514b858b41757f8c52389440d40ffe5631880cc7f3dce6afab64b5"
+    },
+    "statefulset.json": {
+      "url": "https://raw.githubusercontent.com/yannh/kubernetes-json-schema/master/v1.37.0-standalone-strict/statefulset.json",
+      "sha256": "46daa14ba368cd7c12f08d31f47912dd68382ff141403b71075e93551caa62b2"
+    },
+    "validatingwebhookconfiguration.json": {
+      "url": "https://raw.githubusercontent.com/yannh/kubernetes-json-schema/master/v1.37.0-standalone-strict/validatingwebhookconfiguration.json",
+      "sha256": "d4e6e151843df3fb5e9ea7f10d31b6eb67496ab9789571f91b3e59dec8ad51f0"
+    },
+    "cert-manager-v1.22.0.tgz": {
+      "url": "https://charts.jetstack.io/charts/cert-manager-v1.22.0.tgz",
+      "sha256": "32282a777ad6a5719960dc9792877520bfa209dd5344e27f642860f28bd19301"
+    },
+    "argo-cd-10.20.12.tgz": {
+      "url": "https://github.com/argoproj/argo-helm/releases/download/argo-cd-10.20.12/argo-cd-10.20.12.tgz",
+      "sha256": "f97db3ace770f5e137a21fe0faaa4b5b849276991c4062c1e88ace8b6c147d22"
+    }
+  }
+}

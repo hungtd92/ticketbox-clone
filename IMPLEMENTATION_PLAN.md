@@ -243,7 +243,7 @@
 - **Kiểm tra:** 4 image trên ECR, chạy được bằng `docker run` cục bộ với `.env` dev; CI không dùng access key tĩnh.
 
 ### [~] D3 Staging trên VPS (k3s + Argo CD)
-- [~] D3a · `infra/terraform/staging/` và [runbook](docs/deployment/D3-RUNBOOK.md). `infra/vps/`: script hardening (SSH key, ufw, unattended-upgrades, fail2ban, swap), cài k3s, cert-manager (DNS-01 Route 53, wildcard `*.lab.lukeiscoder.com`), Argo CD tối giản, CronJob làm mới token ECR.
+- [x] D3a · `infra/terraform/staging/` và [runbook](docs/deployment/D3-RUNBOOK.md). `infra/vps/`: script hardening (SSH key, ufw, unattended-upgrades, fail2ban, swap), cài k3s, cert-manager (DNS-01 Route 53, wildcard `*.lab.lukeiscoder.com`), Argo CD tối giản, CronJob làm mới token ECR.
 - [ ] D3b · `deploy/charts/ticketbox`, `deploy/envs/staging` (SOPS + age), `deploy/argocd`; ingress định tuyến `/api` và `/.well-known/jwks.json` sang backend.
 - [ ] Kiểm tra IP rate limit sau ingress. Giữ `forward-headers-strategy: none`, cấu hình `TICKETBOX_RATELIMIT_TRUSTED_PROXIES` theo IP hop thực tế (resolver chỉ hỗ trợ IP cụ thể). Ingress phải chuẩn hoá X-Forwarded-For, bảo vệ đường tới backend, kiểm thử hai client khác IP và header giả, kể cả khi pod đổi IP. Ánh xạ riêng `/api/healthz` sang `/healthz`.
 - [ ] D3c · `images.yml` ghi tag vào `deploy/envs/staging`; `.github/workflows/smoke.yml`.
@@ -315,6 +315,8 @@ _(Agent ghi vào đây khi gặp điểm không rõ hoặc cần vượt phạm 
 
 
 ## Nhật ký
+- 2026-12-22 · D3a · [PM-015](docs/postmortems/PM-015-contracts-platform-deps.md) · Tách deps:platform khỏi Contracts, ghim manifest và cache riêng cho Deploy lint. Đã duyệt deps và deps:platform. Local macOS arm64 pass task deps, lint, test:fe và deploy:lint (105/105). Chờ CI xác nhận trên Linux.
+- 2026-12-21 · D3a · VPS hardening, k3s OIDC issuer, cert-manager wildcard LE production, Argo CD, ECR refresher
 - 2026-12-21 · D3a [~] · Giới hạn TXT _acme-challenge.* cho mọi record trong batch DNS-01. Ghim k3s 1.37.4+k3s1, cert-manager 1.22.0, Helm 4.3.3, Argo CD chart 10.20.12 và app 3.6.7. ADR-013 ghi ngoại lệ image, runbook apply file plan. B2 deps đã duyệt. tf:fmt, tf:validate, deploy:lint (ShellCheck, render và kubeconform 105/105) pass. Chờ chủ hạ tầng tạo và duyệt plan lần hai.
 - 2026-12-21 · D3a [~] · tf:fmt, tf:validate, deploy:lint (ShellCheck, Helm render 2 chart, kubeconform 10/10), lint, test:unit pass, gen sạch. B2 đã duyệt deps, tf:init và tf:plan staging. Plan lần một với -var-file=terraform.tfvars đã ignore thành công (+6, sửa 0, xoá 0). Chờ chủ VPS xác nhận hai lần apply và kiểm tra platform theo runbook.
 - 2026-12-21 · PM-014 · Đã dừng tiến trình checkin còn giữ cổng 3002 sau lượt thử; không ảnh hưởng mã nguồn.

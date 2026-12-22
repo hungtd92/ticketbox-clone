@@ -1,0 +1,40 @@
+name: Deploy lint
+
+on:
+  pull_request:
+    branches: [main]
+    paths: &lint-paths
+      - '.github/workflows/deploy-lint.yml'
+      - 'Taskfile.yml'
+      - 'scripts/dev/platform-deps.*'
+      - 'scripts/dev/hadolint.sh'
+      - 'infra/vps/**'
+      - '**/Dockerfile'
+      - '**/*.Dockerfile'
+      - '**/Dockerfile.*'
+  push:
+    branches: [main]
+    paths: *lint-paths
+
+permissions:
+  contents: read
+
+jobs:
+  deploy-lint:
+    strategy:
+      matrix:
+        runner: [ubuntu-24.04, ubuntu-24.04-arm]
+    runs-on: ${{ matrix.runner }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: arduino/setup-task@v2
+        with:
+          repo-token: ${{ secrets.GITHUB_TOKEN }}
+      - uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+        with:
+          path: .cache/platform
+          key: deploy-lint-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('scripts/dev/platform-deps.json') }}
+      - run: bash scripts/dev/hadolint.sh
+      - run: task deploy:lint

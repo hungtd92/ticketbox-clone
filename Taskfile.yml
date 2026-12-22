@@ -28,6 +28,10 @@ tasks:
       - '{{.PNPM}} install'
       - bash scripts/dev/otel-agent.sh
       - bash scripts/dev/hadolint.sh
+
+  deps:platform:
+    desc: Tải và xác minh công cụ lint nền tảng nếu cache thiếu hoặc sai SHA-256
+    cmds:
       - python3 scripts/dev/platform-deps.py
 
   smoke:
@@ -354,7 +358,8 @@ tasks:
         terraform -chdir="$dir" plan -input=false -lock=false "$@"
 
   deploy:lint:
-    desc: Hadolint, ShellCheck và kubeconform offline
+    desc: Hadolint, ShellCheck, Helm và kubeconform (offline khi đã có cache)
+    deps: [deps:platform]
     cmds:
       - |
         set -eu

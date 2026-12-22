@@ -25,6 +25,7 @@ Mỗi lỗi đáng kể phát hiện qua test, CI, load test hoặc khi chạy t
 | [PM-012](PM-012-trivy-critical-images.md) | Trivy chặn cả bốn image sau merge D2 | CI Images | Thấp | Đã sửa |
 | [PM-013](PM-013-checkin-turnstile-runtime.md) | Checkin thiếu cấu hình Turnstile runtime | Purchase E2E F4 | Cao | Đã sửa |
 | [PM-014](PM-014-queue-reload.md) | Scheduler cấp lượt khi F3 tải lại phòng chờ | Purchase E2E F3 | Thấp | Đã sửa |
+| [PM-015](PM-015-contracts-platform-deps.md) | Contracts bị chặn bởi GitHub API khi tải công cụ nền tảng | CI contracts | Thấp | Đã sửa |
 
 Mức độ: **Cao** = chặn bán vé, mất dữ liệu hoặc oversell nếu ra production · **Trung bình** = suy giảm khi tải cao · **Thấp** = chỉ ảnh hưởng dev/CI hoặc hiển thị.
 
