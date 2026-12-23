@@ -246,8 +246,9 @@
 - [x] D3a · `infra/terraform/staging/` và [runbook](docs/deployment/D3-RUNBOOK.md). `infra/vps/`: script hardening (SSH key, ufw, unattended-upgrades, fail2ban, swap), cài k3s, cert-manager (DNS-01 Route 53, wildcard `*.lab.lukeiscoder.com`), Argo CD tối giản, CronJob làm mới token ECR.
 - [x] D3b · Phần repo gồm hai Helm chart, SOPS + age, KSOPS, Application đọc `gitops/staging`, `task gitops:sync-staging`, Flyway PreSync, ảnh qua MinIO và [runbook](docs/deployment/D3-RUNBOOK.md#7-d3b).
 - [x] D3b · Chủ hạ tầng sinh bản mã, đồng bộ và push nhánh staging, bootstrap Argo CD rồi xác minh F1 và ảnh trên VPS.
-- [ ] Kiểm tra IP rate limit sau ingress. Giữ `forward-headers-strategy: none`, cấu hình `TICKETBOX_RATELIMIT_TRUSTED_PROXIES` theo CIDR pod thực tế (resolver hỗ trợ IP và CIDR). Ingress phải chuẩn hoá X-Forwarded-For, bảo vệ đường tới backend, kiểm thử hai client khác IP và header giả, kể cả khi pod đổi IP. Ánh xạ riêng `/api/healthz` sang `/healthz`.
-- [ ] D3c · CI gọi task đồng bộ `gitops/staging` khi main đổi deploy và sau khi Images push; `.github/workflows/smoke.yml`.
+- [x] Chủ VPS xác nhận XFF từ hai mạng và chặn giả mạo.
+- [ ] Kiểm tra lại IP rate limit sau ingress khi pod đổi IP. Giữ `forward-headers-strategy: none`, cấu hình `TICKETBOX_RATELIMIT_TRUSTED_PROXIES` theo CIDR pod thực tế (resolver hỗ trợ IP và CIDR). Ingress phải chuẩn hoá X-Forwarded-For, bảo vệ đường tới backend, kiểm thử hai client khác IP và header giả, kể cả khi pod đổi IP. Ánh xạ riêng `/api/healthz` sang `/healthz`.
+- [~] D3c · [Báo cáo](docs/deployment/D3-REPORT.md) · Chờ CI và xác nhận trên VPS. CI gọi task đồng bộ `gitops/staging` khi main đổi deploy và sau khi Images push; `.github/workflows/smoke.yml`.
 - **Kiểm tra:** merge `main` → stg tự cập nhật; `https://vehub-stg.lab.lukeiscoder.com` mua được vé (F1); blog `lukeiscoder.com` không đổi.
 
 ### [ ] D4 Mạng AWS
@@ -311,12 +312,16 @@ Thứ tự: Queue → Inventory → Check-in. Mỗi core lặp lại các bướ
 
 ## Câu hỏi mở
 
+- D3c · Máy chưa có actionlint. Chờ kết quả job actionlint trong Deploy lint hoặc đường dẫn binary có sẵn.
+
 _(Agent ghi vào đây khi gặp điểm không rõ hoặc cần vượt phạm vi. Mỗi dòng: ngày · milestone · câu hỏi.)_
 
 
 ## Nhật ký
 
-- 2026-12-23 · D3b · Staging chạy trên k3s qua Argo CD (gitops/staging); F1 OK (mua vé, email QR qua Mailpit); XFF OK (2 mạng, giả mạo bị chặn); PM-016 MinIO → Chainguard
+- 2026-12-23 · D3c [~] · Native Node, GitOps, smoke chỉ đọc, Argo 60s, XFF SSR. Lint FE, Buf, task lint, test:unit (105 Vitest), deploy:lint 144/144, tf:fmt, tf:validate, gen sạch, ShellCheck, fixture smoke và retry pass. Chờ actionlint trên CI, merge thật và xác nhận staging. Không chạy nhóm C.
+
+- 2026-12-23 · D3b · Staging chạy trên k3s qua Argo CD (gitops/staging); F1 OK (mua vé, email QR qua Mailpit); XFF OK (2 mạng, giả mạo bị chặn); PM-017 MinIO → Chainguard
 
 - 2026-12-22 · D3b [~] · [PM-017 · MinIO](docs/postmortems/PM-017-minio-images.md) · Chuyển staging từ Quay sang Chainguard, cập nhật Compose và ghim cùng OCI index amd64/arm64. B2 đã duyệt task deps để đọc metadata registry và task test:integration. Lint FE, Buf, lint, test:unit (81 Java, 104 Vitest), 102 IT gồm 10 OrganizerIT, Helm lint/template và deploy:lint kubeconform 1.37 (144/144) pass. Đã thử policy hai lần, GET/HEAD ảnh thành công, đọc ngoài prefix, list, ghi, xoá anonymous đều bị từ chối. Chờ chủ VPS đồng bộ gitops/staging không TAG và xác minh PVC, minio-0, bucket-init cùng ảnh qua ingress.
 

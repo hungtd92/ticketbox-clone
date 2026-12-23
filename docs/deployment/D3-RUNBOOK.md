@@ -205,6 +205,26 @@ kubectl -n argocd port-forward svc/argocd-server 8443:443 --address 127.0.0.1
 Mở https://127.0.0.1:8443, xác minh chứng chỉ local, lấy mật khẩu admin lần đầu
 từ Secret argocd-initial-admin-secret trong phiên riêng và đổi ngay. Không mở ingress Argo.
 
+Có thể lưu hai alias SSH trong ~/.ssh/config riêng của laptop. Cả hai dùng
+HostName của VPS, User deploy, ExitOnForwardFailure yes và SessionType none.
+Đặt LocalForward cho vehub-k8s là `127.0.0.1:16443 127.0.0.1:6443`.
+Với vehub-argocd đặt `127.0.0.1:8443 127.0.0.1:8443` khi port-forward
+Argo chạy trên loopback VPS. Nếu chạy port-forward Argo trên laptop như trên,
+chỉ mở `ssh vehub-k8s`. Không chiếm cổng 8443 hai lần.
+
+Trong mỗi terminal đã export KUBECONFIG tạm, khai báo alias rồi chạy từng
+port-forward ở terminal riêng. Khi mất kết nối, kiểm tra tunnel và file
+kubeconfig trước. Không mở các port này ra Internet.
+
+```bash
+alias kstg='kubectl --kubeconfig="${KUBECONFIG:?}" -n vehub-stg'
+```
+
+```bash
+kstg port-forward --address 127.0.0.1 svc/postgres 15432:5432
+kstg port-forward --address 127.0.0.1 svc/mailpit 8025:8025
+```
+
 ## 6. Dung lượng, gỡ lỗi và rollback
 
 | Thành phần thường trực | CPU request | MiB request / limit |
@@ -344,8 +364,8 @@ exit
 
 ### 7.4 Bootstrap Argo CD
 
-Quay về laptop. Nhập hostname registry ECR Singapore, không kèm https hay đường
-dẫn repo. Chuỗi này chỉ được thay tại máy quản trị. Dùng bản manifest từ commit
+Trên laptop, dùng phiên SSO vehub-readonly và kubeconfig tạm ở mục 5.
+Chạy từng khối riêng trong cùng phiên Bash 3.2 hoặc zsh. STS lấy Account ID tại máy quản trị. Dùng bản manifest từ commit
 vừa push. Không chạy `kubectl apply -f deploy/argocd` trực tiếp vì còn biến registry.
 
 ```bash
@@ -353,10 +373,16 @@ set -eo pipefail
 kubectl -n argocd rollout status deployment/argocd-repo-server --timeout=5m
 kubectl -n vehub-stg get secret lab-wildcard-tls ecr-pull
 kubectl -n vehub-stg get middleware compress
-read -r ECR_REGISTRY
-[[ "$ECR_REGISTRY" =~ ^[0-9]{12}\.dkr\.ecr\.ap-southeast-1\.amazonaws\.com$ ]] || exit 1
-export ECR_REGISTRY
-revision=$(git rev-parse gitops/staging)
+account=$(aws sts get-caller-identity --profile vehub-readonly --query Account --output text)
+printf '%s\n' "$account" | grep -Eq '^[0-9]{12}$' || exit 1
+export ECR_REGISTRY="${account}.dkr.ecr.ap-southeast-1.amazonaws.com"
+git fetch origin gitops/staging
+revision=$(git rev-parse origin/gitops/staging)
+```
+
+Khai báo hai hàm trước.
+
+```bash
 apply_staging_manifest() {
   git show "$revision:deploy/argocd/$1.yaml" |
     envsubst '${ECR_REGISTRY}' | kubectl apply -f -
@@ -370,6 +396,11 @@ wait_staging_app() {
   kubectl -n argocd get applications
   return 1
 }
+```
+
+Sau khi shell nhận đủ hai hàm, áp dụng theo thứ tự sau.
+
+```bash
 apply_staging_manifest project
 apply_staging_manifest ticketbox-deps
 apply_staging_manifest ticketbox-secrets
@@ -459,6 +490,8 @@ forwardedHeaders của Traefik nếu kết quả khác. Không bật insecure.
 
 | Dấu hiệu | Kiểm tra |
 |---|---|
+| Sync kẹt Waiting for health | Xem event, hook và revision. Khi đã hiểu nguyên nhân và chắc chắn không ngắt migration đang ghi, chọn Terminate operation trong Argo CD, sửa nguồn rồi Refresh và Sync revision mới. |
+| UI ẩn pod hoặc log | Kiểm tra namespaceResourceWhitelist của AppProject vehub gồm ReplicaSet, Pod, PVC, ControllerRevision, EndpointSlice. Áp dụng lại project theo 7.4 rồi kiểm tra RBAC logs. |
 | ComparisonError | Đúng revision, đủ bản mã và tag, init install-ksops, mount keys.txt đọc được, recipient khớp. Không in Secret hay manifest đã giải mã. |
 | ImagePullBackOff | Tag có ở cả 4 repo, registry đã thay, CronJob ecr-refresher thành công, kiến trúc node khớp image. Mailpit đang ghim amd64. |
 | Pending hoặc CreateContainerConfigError | Xem PVC local-path, dung lượng đĩa, Secret ticketbox, rollout sau khi secrets sync. Không xoá PVC để sửa lỗi credential. |
@@ -485,18 +518,22 @@ hỗ trợ](https://kubernetes.io/docs/tasks/configure-pod-container/security-co
 Không tự động đổi chủ dữ liệu cũ hoặc chạy container root. Sau đó thử upload,
 GET và HEAD ảnh theo mục 7.5.
 
-Rollback bằng revert trên worktree riêng. Chọn commit sync cần hoàn tác sau khi
+Rollback bằng git revert trên gitops/staging trong worktree riêng. Tạm dừng merge main và chờ các job ghi staging kết thúc. Chọn commit sync cần hoàn tác sau khi
 review, kiểm tra tương thích schema và credential. Không revert lần bootstrap
 vì prune có thể xoá workload. Không chạy đồng bộ lại cho tới khi sửa main.
 
 ```bash
 git fetch origin
-git worktree add ../vehub-stg-rollback gitops/staging
-git -C ../vehub-stg-rollback merge --ff-only origin/gitops/staging
+git worktree add --detach ../vehub-stg-rollback origin/gitops/staging
 git -C ../vehub-stg-rollback log -5 --oneline
-read -r BAD_SYNC
+```
+
+Đặt BAD_SYNC bằng SHA vừa review trong cùng terminal.
+
+```bash
+: "${BAD_SYNC:?}"
 git -C ../vehub-stg-rollback revert "$BAD_SYNC"
-git -C ../vehub-stg-rollback push origin gitops/staging
+git -C ../vehub-stg-rollback push origin HEAD:gitops/staging
 git worktree remove ../vehub-stg-rollback
 kubectl -n argocd get applications
 ```
@@ -525,3 +562,11 @@ Dừng port-forward và tunnel sau phiên rồi xoá kubeconfig tạm theo mục
 Tổng limit CPU vượt 6 vCPU, có thể bị throttling khi nhiều pod bận đồng thời.
 Chưa gồm platform mục 6, k3s, hệ điều hành và pod tăng thêm khi rollout.
 D3b không thêm tài nguyên AWS tính giờ.
+
+## 8. D3c · Kiểm tra sau merge
+
+1. Chủ VPS cập nhật bộ file platform, chạy lại 30-platform.sh như mục 7.3 với ACME_ENV=production. Kiểm tra argocd-cm có timeout.reconciliation 60s và jitter 0s. Nếu vẫn dùng chu kỳ cũ, kiểm tra rollout repo-server và application-controller sau nâng cấp Helm.
+2. Kiểm tra ruleset cho phép GITHUB_TOKEN push fast-forward. Giữ chặn force push. Mục 7.2 dành cho bootstrap hoặc phục hồi. Bình thường CI tự đồng bộ.
+3. Sau merge app, kiểm tra bốn digest trong Images, commit bot và tag trong origin/gitops/staging. Đối chiếu revision ba Application, header SHA đầy đủ và summary Staging smoke. Với merge chỉ đổi deploy, tag phải giữ nguyên. Health 200 chưa chứng minh chart mới đã sync, cần đối chiếu revision riêng.
+4. Smoke đỏ thì xem tên bước trong summary và mục 7.6. Không tự rollback. Có thể chạy workflow_dispatch trên main với SHA đầy đủ, bỏ trống để chỉ đợi health 200 trước các phép thử đọc. F1 và kiểm tra XFF vẫn do người vận hành thực hiện.
+5. D6 có hai proxy CloudFront → ALB. Cập nhật trusted proxies theo nguồn thực, kiểm tra cách mỗi hop chuẩn hoá XFF, chặn truy cập tắt và thử lại hai mạng cùng header giả trước khi mở prod.

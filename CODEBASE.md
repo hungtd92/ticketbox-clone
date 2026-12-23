@@ -159,8 +159,9 @@ ticketbox-clone/
    ├─ deploy-lint.yml                 # lint nền tảng, cache theo OS, CPU và manifest
    ├─ frontend.yml                    # lint, typecheck, build
    ├─ e2e.yml
-   ├─ images.yml                      # [D] build multi-arch, Trivy, push ECR (OIDC), từ D3 ghi tag deploy/envs/staging
-   ├─ smoke.yml                       # [D] E2E smoke trên staging sau khi Argo CD sync
+   ├─ images.yml                      # [D] build multi-arch, Trivy, push ECR (OIDC), gọi promote-staging sau push
+   ├─ gitops-sync.yml                 # D3c · sync gitops/staging từ push deploy hoặc Images
+   ├─ smoke.yml                       # D3c · GET staging sau workflow hoặc chạy tay
    ├─ promote.yml                     # [D] environment production có duyệt, ghi cùng tag vào deploy/envs/prod
    ├─ aws-oidc-check.yml              # D1 kiểm tra OIDC thủ công trên main
    ├─ terraform.yml                   # [D] PR: fmt/validate/tflint/checkov/plan; merge: apply sau duyệt
@@ -472,6 +473,7 @@ services/inventory-go/
 | D1 | `infra/terraform/bootstrap/` (main, storage, iam, variables, outputs, .terraform.lock.hcl, backend.tf, backend.hcl.example, terraform.tfvars.example), `.tflint.hcl`, `.github/workflows/aws-oidc-check.yml`, `docs/deployment/D1-RUNBOOK.md` |
 | D2 | `Dockerfile`, `Dockerfile.dockerignore` và liên kết `.dockerignore` cạnh mỗi app (`backend/app`, `backend/mock-payment`, `apps/web`, `apps/checkin`), `.github/workflows/{images,app-changes}.yml`, `scripts/dev/{run-image,hadolint}.sh`, `docs/deployment/D2-RUNBOOK.md` |
 | D3a | `infra/terraform/staging/`, `infra/vps/{10-harden,20-k3s,30-platform}.sh`, `infra/vps/platform/`, `scripts/dev/platform-deps.{py,json}`, `docs/deployment/D3-RUNBOOK.md` |
+| D3c | `.github/workflows/{images,gitops-sync,smoke}.yml`, `scripts/dev/{ci-sync,smoke}-staging.sh`, `apps/web/src/features/catalog/catalog-api{,.test}.ts`, `docs/deployment/D3-REPORT.md` |
 | D3b/c | `deploy/charts/{ticketbox,ticketbox-deps}/`, `deploy/envs/staging/`, `deploy/argocd/`, `infra/vps/`, `.github/workflows/smoke.yml` |
 | D4 | `infra/terraform/network/`, `infra/terraform/modules/`, `.github/workflows/terraform.yml`, `.github/workflows/lab-destroy.yml` |
 | D5 | `infra/terraform/data/` |

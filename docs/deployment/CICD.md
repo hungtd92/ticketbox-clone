@@ -6,7 +6,8 @@
 flowchart TB
   PR["Pull request"] --> CI["CI kiểm tra<br/>test, scan, terraform plan"] --> M["Merge main"]
   M --> B["Build và push<br/>image lên ECR"] --> T["Sync gitops/staging<br/>cùng tag 4 image"]
-  T --> AS["Argo CD staging<br/>sync lên k3s VPS"] --> S["Smoke test<br/>E2E trên staging"]
+  M -->|Chỉ đổi deploy, giữ tag| T
+  T --> AS["Argo CD staging<br/>sync lên k3s VPS"] --> S["Smoke test<br/>GET chỉ đọc"]
   S --> A["Duyệt thủ công<br/>GitHub Environment"] --> AP["Argo CD prod<br/>sync lên EKS"]
 ```
 
@@ -20,7 +21,8 @@ flowchart TB
 |---|---|---|---|
 | `backend`, `frontend`, `contracts`, `e2e` (đang có) | PR, `main` | Lint, test, contract, E2E | Không |
 | `images.yml` | PR và push `main` đổi đầu vào build | Build 4 image (amd64 + arm64), Trivy (chặn CRITICAL), push ECR tag `sha-<7>`, D3c gọi task đồng bộ `gitops/staging` sau khi push | `gha-ecr-push` |
-| `smoke.yml` | Sau `images.yml` | Đợi staging trả đúng SHA trong header `X-App-Version` ở `/healthz`, chạy Playwright F1 trên URL staging | Không |
+| `gitops-sync.yml` | Push main đổi deploy hoặc Images gọi lại | Phân loại cùng app-changes, chỉ ghi một lần khi push hỗn hợp | Không |
+| `smoke.yml` | Images hoặc GitOps staging thành công trên main, hoặc chạy tay | Đợi /api/healthz tối đa 10 phút, so SHA đầy đủ khi promote, sau đó GET chỉ đọc. F1 kiểm tra riêng | Không |
 | `promote.yml` | Smoke xanh hoặc bấm tay | Environment `production` có người duyệt → ghi cùng tag vào `deploy/envs/prod` | Không (chỉ git) |
 | `terraform.yml` | PR / merge đổi `infra/terraform` | PR: fmt, validate, tflint, checkov, `plan` + comment. Merge: `apply` sau duyệt | `gha-tf-plan`, `gha-tf-apply` |
 | `lab-destroy.yml` | Bấm tay hoặc lịch mỗi đêm | Huỷ EKS, RDS, ElastiCache, NAT, ALB; giữ state, ECR, S3 | `gha-tf-apply` |
@@ -64,7 +66,7 @@ Chủ dự án chạy `task gitops:sync-staging` trên HEAD main. Script dùng g
 và rsync có xoá file thừa trong `deploy/charts/`, `deploy/envs/staging/` và
 `deploy/argocd/`. Nó kiểm tra SOPS, giữ `image-tags.yaml` trừ khi nhận TAG,
 tạo commit cục bộ `sync from main@<sha>` kèm tag nếu thay đổi rồi in lệnh push.
-Không chỉnh tay bản sao. D3c sẽ tuần tự hoá đồng bộ khi push main đổi `deploy/**`
+Không chỉnh tay bản sao. D3c tuần tự hoá đồng bộ khi push main đổi `deploy/**`
 và sau khi ECR có đủ bốn image, với TAG chỉ ở lần sau. CI fetch nhánh môi trường
 trước khi chạy và tự thực hiện bước push riêng. D6 chỉ ghi `gitops/prod` từ
 `promote.yml` sau duyệt, dùng lại digest đã kiểm tra.
@@ -98,7 +100,7 @@ Web và API dùng chung `S3_PUBLIC_BASE_URL`. D5 dùng CloudFront behavior
 
 1. Mọi PR đều tạo bốn check inspect. Nếu không đổi đầu vào image, mỗi lượt chỉ in thông báo. Khi có thay đổi, mỗi app có một job inspect build linux/amd64 và load cục bộ. Trivy chặn CRITICAL đã có bản vá. Artifact CycloneDX và digest amd64 nằm trong run kể cả khi scan phát hiện lỗi. Chưa quét arm64.
 2. Khi cả bốn job đạt, chỉ push main mới có job lấy OIDC bằng `AWS_ECR_PUSH_ROLE_ARN` và đăng nhập ECR Singapore. `DescribeImages` trả digest thì giữ tag cũ. Chỉ `ImageNotFoundException` mới cho phép push.
-3. Buildx dùng lại cache GHA theo app và kiến trúc, cùng SHA và thời gian commit cho hai lượt build. Java biên dịch native trên BUILDPLATFORM, chỉ sao chép layer sang JRE đích. Node chạy QEMU cho arm64 để pnpm chọn đúng binary SWC/sharp trên cùng runner amd64. Đổi lại, build arm64 chậm hơn. Tắt attestations provenance và SBOM trên index. Summary của push ghi digest index để promote nguyên bản qua các môi trường. Bước build multi-arch có thể build lại amd64 nếu mất cache.
+3. Buildx dùng lại cache GHA theo app và kiến trúc, cùng SHA và thời gian commit cho hai lượt build. Java biên dịch native trên BUILDPLATFORM, chỉ sao chép layer sang JRE đích. Node dùng ubuntu-24.04 và ubuntu-24.04-arm native trên repo public. Mỗi build push theo digest, chuyển file digest qua artifact cùng run. Job push ghép hai digest bằng docker buildx imagetools create. Tắt attestations provenance và SBOM trên index. Summary của push ghi digest index để promote nguyên bản qua các môi trường. Bước build multi-arch có thể build lại amd64 nếu mất cache.
 4. Hai app Next standalone dùng `src/proxy.ts` đọc `API_BASE_URL` khi có request. Giữ nguyên `/api/v1/*`, bỏ tiền tố `/api` cho các route khác. Catalog SSR dùng cùng biến server. Root layout của web và checkin render động và chỉ truyền `WEB_TURNSTILE_MODE`, `WEB_TURNSTILE_SITE_KEY` qua React context, thay cách nhúng cấu hình khi build. Secret chỉ ở backend. URL script Cloudflare và font Google cố định, độc lập môi trường. Mount /tmp ghi được cho cache.
 
 Xem [runbook D2](D2-RUNBOOK.md) để kiểm tra bản build và xử lý tag bất biến.

@@ -1,0 +1,46 @@
+name: Staging smoke
+on:
+  workflow_run:
+    workflows: [Images, GitOps staging]
+    branches: [main]
+    types: [completed]
+  workflow_dispatch:
+    inputs:
+      sha:
+        description: Full image commit SHA (blank for health-only version gate)
+        required: false
+        type: string
+permissions:
+  contents: read
+  actions: read
+
+jobs:
+  smoke:
+    if: >-
+      (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main') ||
+      (github.event.workflow_run.conclusion == 'success' &&
+       github.event.workflow_run.event == 'push' &&
+       github.event.workflow_run.head_repository.full_name == github.repository)
+    runs-on: ubuntu-latest
+    timeout-minutes: 13
+    steps:
+      # A mixed push also completes GitOps staging, but skips its sync job.
+      - id: gate
+        if: github.event.workflow_run.name == 'GitOps staging'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN_ID: ${{ github.event.workflow_run.id }}
+        run: |
+          result=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$RUN_ID/jobs" --jq '.jobs[] | select(.name=="sync") | .conclusion')
+          [[ "$result" == success || "$result" == skipped ]]
+          echo "result=$result" >> "$GITHUB_OUTPUT"
+      - uses: actions/checkout@v4
+        if: steps.gate.outputs.result != 'skipped'
+        with:
+          persist-credentials: false
+      - if: steps.gate.outputs.result != 'skipped'
+        env:
+          EXPECTED: ${{ github.event.workflow_run.name == 'Images' && github.event.workflow_run.head_sha || inputs.sha }}
+        run: bash scripts/dev/smoke-staging.sh
+      - if: failure()
+        run: echo 'Staging smoke failed. Review the failed step and D3-RUNBOOK §7.6 before reverting.' >> "$GITHUB_STEP_SUMMARY"
