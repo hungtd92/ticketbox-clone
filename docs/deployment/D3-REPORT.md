@@ -50,4 +50,4 @@ Danh sách dùng no-store. Chi tiết công khai dùng unstable_cache 60 giây t
 
 Local đạt lint FE, Buf, task lint, task test:unit (88 web, 17 check-in và Gradle), task deploy:lint 144/144, tf:fmt, tf:validate, task gen không tạo diff, ShellCheck, parse YAML, kiểm tra cú pháp mục 7.4 bằng Bash và zsh. Giả lập Git bị từ chối hai lần rồi thành công ở lần ba với và không TAG. Giả lập curl với catalog có ảnh, trống và bucket trả 200 bị từ chối.
 
-Chờ actionlint trong Deploy lint do máy thiếu binary. Sau merge ghi link run Images, GitOps staging, Staging smoke, SHA nguồn, revision Argo, kết quả thử deploy giữ tag và xác minh IP sau khi pod đổi địa chỉ. Smoke không gọi OTP, không ghi dữ liệu và không thay thế F1. Xử lý lỗi theo mục 7.6 của runbook.
+[PM-018](../postmortems/PM-018-actionlint.md) · `task actionlint` v1.7.12 đã qua local trên macOS arm64. Chờ xác nhận lại Deploy lint trên GitHub. Sau merge ghi link run Images, GitOps staging, Staging smoke, SHA nguồn, revision Argo, kết quả thử deploy giữ tag và xác minh IP sau khi pod đổi địa chỉ. Smoke không gọi OTP, không ghi dữ liệu và không thay thế F1. Xử lý lỗi theo mục 7.6 của runbook.

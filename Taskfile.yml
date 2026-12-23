@@ -369,6 +369,13 @@ tasks:
     cmds:
       - bash scripts/dev/stg-secrets.sh
 
+  actionlint:
+    desc: Kiểm tra workflow và shell với actionlint và ShellCheck đã xác minh SHA-256
+    cmds:
+      - python3 scripts/dev/platform-deps.py --actionlint
+      - .cache/platform/actionlint -shellcheck .cache/platform/shellcheck
+      - .cache/platform/shellcheck scripts/dev/ci-sync-staging.sh scripts/dev/smoke-staging.sh
+
   deploy:lint:
     desc: Hadolint, ShellCheck, Helm và kubeconform (offline khi đã có cache)
     deps: [deps:platform]

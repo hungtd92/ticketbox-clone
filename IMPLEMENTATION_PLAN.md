@@ -319,6 +319,8 @@ _(Agent ghi vào đây khi gặp điểm không rõ hoặc cần vượt phạm 
 
 ## Nhật ký
 
+- 2026-12-23 · D3c [~] · [PM-018](docs/postmortems/PM-018-actionlint.md) · task actionlint v1.7.12 có SHA-256 và ShellCheck pass local, deploy:lint 144/144 pass, bốn check inspect giữ nguyên. Chờ CI Linux và xác nhận staging.
+
 - 2026-12-23 · D3c [~] · Native Node, GitOps, smoke chỉ đọc, Argo 60s, XFF SSR. Lint FE, Buf, task lint, test:unit (105 Vitest), deploy:lint 144/144, tf:fmt, tf:validate, gen sạch, ShellCheck, fixture smoke và retry pass. Chờ actionlint trên CI, merge thật và xác nhận staging. Không chạy nhóm C.
 
 - 2026-12-23 · D3b · Staging chạy trên k3s qua Argo CD (gitops/staging); F1 OK (mua vé, email QR qua Mailpit); XFF OK (2 mạng, giả mạo bị chặn); PM-017 MinIO → Chainguard

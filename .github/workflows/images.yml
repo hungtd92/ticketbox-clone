@@ -84,7 +84,7 @@ jobs:
           scanners: vuln
       - if: always() && needs.changes.outputs.run == 'true' && steps.local.outcome == 'success'
         run: |
-          echo '### ${{ matrix.app }} amd64 `${{ steps.local.outputs.digest }}`' >> "$GITHUB_STEP_SUMMARY"
+          echo "### ${{ matrix.app }} amd64 \`${{ steps.local.outputs.digest }}\`" >> "$GITHUB_STEP_SUMMARY"
           trivy image --format cyclonedx --output "${{ matrix.app }}.cdx.json" vehub/${{ matrix.app }}:scan
       - uses: actions/upload-artifact@v4
         if: always() && needs.changes.outputs.run == 'true' && steps.local.outcome == 'success'

@@ -70,8 +70,14 @@ def main():
     if key not in manifest["platforms"]:
         sys.exit(f"Unsupported platform: {key}")
     CACHE.mkdir(parents=True, exist_ok=True)
-    for name, asset in manifest["platforms"][key].items():
-        install(name, asset)
+    assets = manifest["platforms"][key]
+    if sys.argv[1:] == ["--actionlint"]:
+        for name in ("actionlint", "shellcheck"):
+            install(name, assets[name])
+        return
+    for name, asset in assets.items():
+        if name != "actionlint":
+            install(name, asset)
     for name, asset in manifest["common"].items():
         verified(asset, CACHE / name)
 
