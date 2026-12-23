@@ -16,3 +16,10 @@ spec:
     - {group: networking.k8s.io, kind: NetworkPolicy}
     - {group: traefik.io, kind: Middleware}
     - {group: traefik.io, kind: IngressRoute}
+    # Cho Argo CD UI hiển thị tài nguyên con do controller tạo và mở log từ Pod.
+    # Chart không khai báo trực tiếp các tài nguyên này. Quyền xem log do RBAC kiểm soát.
+    - {group: apps, kind: ReplicaSet}
+    - {group: "", kind: Pod}
+    - {group: "", kind: PersistentVolumeClaim}
+    - {group: apps, kind: ControllerRevision}
+    - {group: discovery.k8s.io, kind: EndpointSlice}
