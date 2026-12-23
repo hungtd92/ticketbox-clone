@@ -8,7 +8,7 @@
 | File | Nội dung |
 |---|---|
 | [D3-RUNBOOK.md](D3-RUNBOOK.md) | D3a · VPS và platform. [D3b](D3-RUNBOOK.md#7-d3b) · GitOps, SOPS, Helm và kiểm tra F1. D3c · tự đồng bộ và smoke |
-| [D3-REPORT.md](D3-REPORT.md) | Kết quả staging, quyền CI, sự cố và bằng chứng còn chờ |
+| [D3-REPORT.md](D3-REPORT.md) | Hoàn tất 23/12/2026 · Bằng chứng GitOps staging, smoke và việc chuyển tiếp |
 | [ARCHITECTURE.md](ARCHITECTURE.md) | Sơ đồ kiến trúc, vai trò VPS/AWS, chi tiết từng thành phần |
 | [CICD.md](CICD.md) | Luồng GitOps, workflow GitHub Actions, IAM qua OIDC, secret, migration, rollback |
 | [ROADMAP.md](ROADMAP.md) | Lộ trình D1–D9, quyết định đã chốt, tên host, ngân sách và lịch dự kiến |
