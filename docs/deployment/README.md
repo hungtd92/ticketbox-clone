@@ -7,7 +7,8 @@
 
 | File | Nội dung |
 |---|---|
-| [D3-RUNBOOK.md](D3-RUNBOOK.md) | D3a · VPS và platform. [D3b](D3-RUNBOOK.md#7-d3b) · GitOps, SOPS, Helm và kiểm tra F1 |
+| [D3-RUNBOOK.md](D3-RUNBOOK.md) | D3a · VPS và platform. [D3b](D3-RUNBOOK.md#7-d3b) · GitOps, SOPS, Helm và kiểm tra F1. D3c · tự đồng bộ và smoke |
+| [D3-REPORT.md](D3-REPORT.md) | Kết quả staging, quyền CI, sự cố và bằng chứng còn chờ |
 | [ARCHITECTURE.md](ARCHITECTURE.md) | Sơ đồ kiến trúc, vai trò VPS/AWS, chi tiết từng thành phần |
 | [CICD.md](CICD.md) | Luồng GitOps, workflow GitHub Actions, IAM qua OIDC, secret, migration, rollback |
 | [ROADMAP.md](ROADMAP.md) | Lộ trình D1–D9, quyết định đã chốt, tên host, ngân sách và lịch dự kiến |
@@ -24,7 +25,7 @@ Mỗi milestone D có một runbook (người dùng làm theo) và một báo c�
 
 D3b dùng [nhánh môi trường](../adr/ADR-014-staging-branch.md). Sau khi chuẩn bị
 Secret mã hoá và image, chủ dự án chạy `task gitops:sync-staging TAG=sha-<7>`
-trên main rồi review và push riêng. Các lần chỉ đổi chart bỏ TAG.
+trên main rồi review và push riêng. Đây là bước bootstrap. Từ D3c, Images gọi GitOps staging sau khi push đủ bốn image. Push main chỉ đổi deploy tự đồng bộ và giữ tag. Staging smoke kiểm tra chỉ đọc.
 
 ## Nguyên tắc chính
 

@@ -16,6 +16,8 @@ server:
     limits: {cpu: 300m, memory: 192Mi}
 configs:
   cm:
+    timeout.reconciliation: 60s
+    timeout.reconciliation.jitter: 0s
     kustomize.buildOptions: --enable-alpha-plugins --enable-exec
 repoServer:
   env:

@@ -4,7 +4,7 @@ on:
   pull_request:
     branches: [main]
     paths: &lint-paths
-      - '.github/workflows/deploy-lint.yml'
+      - '.github/workflows/*.yml'
       - 'Taskfile.yml'
       - 'scripts/dev/platform-deps.*'
       - 'scripts/dev/hadolint.sh'
@@ -14,6 +14,7 @@ on:
       - '.sops.yaml'
       - 'scripts/dev/stg-secrets.sh'
       - 'scripts/dev/*sync-staging.sh'
+      - 'scripts/dev/smoke-staging.sh'
       - 'scripts/dev/check-staging-secrets.py'
       - '**/Dockerfile'
       - '**/*.Dockerfile'
@@ -26,6 +27,15 @@ permissions:
   contents: read
 
 jobs:
+  actionlint:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: go run github.com/rhysd/actionlint/cmd/actionlint@v1.7.9
+      - run: shellcheck scripts/dev/{ci-sync,smoke}-staging.sh
+
   deploy-lint:
     strategy:
       matrix:

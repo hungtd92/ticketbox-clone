@@ -1,0 +1,43 @@
+name: GitOps staging
+on:
+  push:
+    branches: [main]
+    paths: ['deploy/**']
+  workflow_call:
+    inputs:
+      promote:
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+jobs:
+  changes:
+    if: "!inputs.promote"
+    uses: ./.github/workflows/app-changes.yml
+    with:
+      images: true
+
+  sync:
+    needs: changes
+    if: >-
+      always() && !cancelled() && github.event_name == 'push' && github.ref == 'refs/heads/main' &&
+      (inputs.promote || needs.changes.outputs.run == 'false')
+    permissions:
+      contents: write
+    concurrency:
+      group: gitops-staging
+      cancel-in-progress: false
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 0
+      - uses: arduino/setup-task@v2
+        with:
+          repo-token: ${{ secrets.GITHUB_TOKEN }}
+      - env:
+          PROMOTE: ${{ inputs.promote }}
+        run: bash scripts/dev/ci-sync-staging.sh
