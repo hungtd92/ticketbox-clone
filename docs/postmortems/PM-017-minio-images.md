@@ -1,6 +1,6 @@
 # PM-017 · MinIO ngừng phát hành image cộng đồng
 
-- **Ngày phát hiện:** 2026-12-22 · **Milestone:** D3b · **Mức độ:** Trung bình · **Trạng thái:** Đang sửa
+- **Ngày phát hiện:** 2026-12-22 · **Milestone:** D3b · **Mức độ:** Trung bình · **Trạng thái:** Đã sửa
 - **Phát hiện bằng:** Chủ VPS báo pod `minio-0` bị `ImagePullBackOff` khi bootstrap staging.
 
 ## Tóm tắt
@@ -39,8 +39,7 @@ linux/arm64, UID mặc định 65532. Chỉ ghim digest index trong cấu hình 
 
 Chạy `/usr/bin/minio server /data`, giữ PVC, đặt UID/GID và fsGroup 65532.
 Job dùng `/usr/bin/mc` trực tiếp để tạo bucket và đặt policy. Chỉ cho phép đọc
-ẩn danh object thuộc `covers/event-covers/*`. Chờ xác nhận pod Ready,
-Job Complete và thử tải lên, đọc ảnh qua ingress trên VPS.
+ẩn danh object thuộc `covers/event-covers/*`. Chủ VPS đã xác nhận ảnh hoạt động trên staging trong D3b.
 
 ## Phòng ngừa
 
@@ -56,6 +55,8 @@ Kiểm tra cùng image và policy giúp phát hiện lỗi tích hợp trước 
 Vẫn cần kiểm tra pull từ node đích và quyền ghi trên PVC thật.
 
 ## Liên kết
+
+[Commit 227e298](https://github.com/hungtd92/ticketbox-clone/commit/227e298) sửa MinIO ghi nhầm `(PM-016)` trong tiêu đề. Mã đúng là **PM-017**. [PM-016](PM-016-images-required-checks.md) ghi nhận sự cố bốn check inspect.
 
 [Kiến trúc §3.7](../deployment/ARCHITECTURE.md#37-phía-vps) ·
 [Runbook D3b](../deployment/D3-RUNBOOK.md#76-xác-minh-gỡ-lỗi-và-rollback) ·

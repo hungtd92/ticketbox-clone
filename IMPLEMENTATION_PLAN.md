@@ -242,13 +242,12 @@
 - [x] `.github/workflows/images.yml`: build, Trivy (chặn CRITICAL), push ECR tag `sha-<7>` qua OIDC.
 - **Kiểm tra:** 4 image trên ECR, chạy được bằng `docker run` cục bộ với `.env` dev; CI không dùng access key tĩnh.
 
-### [~] D3 Staging trên VPS (k3s + Argo CD)
+### [x] D3 Staging trên VPS (k3s + Argo CD)
 - [x] D3a · `infra/terraform/staging/` và [runbook](docs/deployment/D3-RUNBOOK.md). `infra/vps/`: script hardening (SSH key, ufw, unattended-upgrades, fail2ban, swap), cài k3s, cert-manager (DNS-01 Route 53, wildcard `*.lab.lukeiscoder.com`), Argo CD tối giản, CronJob làm mới token ECR.
 - [x] D3b · Phần repo gồm hai Helm chart, SOPS + age, KSOPS, Application đọc `gitops/staging`, `task gitops:sync-staging`, Flyway PreSync, ảnh qua MinIO và [runbook](docs/deployment/D3-RUNBOOK.md#7-d3b).
 - [x] D3b · Chủ hạ tầng sinh bản mã, đồng bộ và push nhánh staging, bootstrap Argo CD rồi xác minh F1 và ảnh trên VPS.
 - [x] Chủ VPS xác nhận XFF từ hai mạng và chặn giả mạo.
-- [ ] Kiểm tra lại IP rate limit sau ingress khi pod đổi IP. Giữ `forward-headers-strategy: none`, cấu hình `TICKETBOX_RATELIMIT_TRUSTED_PROXIES` theo CIDR pod thực tế (resolver hỗ trợ IP và CIDR). Ingress phải chuẩn hoá X-Forwarded-For, bảo vệ đường tới backend, kiểm thử hai client khác IP và header giả, kể cả khi pod đổi IP. Ánh xạ riêng `/api/healthz` sang `/healthz`.
-- [~] D3c · [Báo cáo](docs/deployment/D3-REPORT.md) · Chờ CI và xác nhận trên VPS. CI gọi task đồng bộ `gitops/staging` khi main đổi deploy và sau khi Images push; `.github/workflows/smoke.yml`.
+- [x] D3c · [Báo cáo](docs/deployment/D3-REPORT.md) · Images → promote-staging → Argo CD → Staging smoke thành công. CI giữ tag khi chỉ đổi deploy. `/api/healthz` trả SHA khớp main. Quy trình kiểm tra lại XFF khi pod đổi IP nằm trong [runbook](docs/deployment/D3-RUNBOOK.md#76-xác-minh-gỡ-lỗi-và-rollback).
 - **Kiểm tra:** merge `main` → stg tự cập nhật; `https://vehub-stg.lab.lukeiscoder.com` mua được vé (F1); blog `lukeiscoder.com` không đổi.
 
 ### [ ] D4 Mạng AWS
@@ -312,12 +311,12 @@ Thứ tự: Queue → Inventory → Check-in. Mỗi core lặp lại các bướ
 
 ## Câu hỏi mở
 
-- D3c · Máy chưa có actionlint. Chờ kết quả job actionlint trong Deploy lint hoặc đường dẫn binary có sẵn.
-
 _(Agent ghi vào đây khi gặp điểm không rõ hoặc cần vượt phạm vi. Mỗi dòng: ngày · milestone · câu hỏi.)_
 
 
 ## Nhật ký
+
+- 2026-12-23 · D3 · GitOps staging tự động: Images → promote-staging → Argo CD → smoke xanh, X-App-Version khớp main
 
 - 2026-12-23 · D3c [~] · [PM-018](docs/postmortems/PM-018-actionlint.md) · task actionlint v1.7.12 có SHA-256 và ShellCheck pass local, deploy:lint 144/144 pass, bốn check inspect giữ nguyên. Chờ CI Linux và xác nhận staging.
 
