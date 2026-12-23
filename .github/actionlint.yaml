@@ -1,0 +1,5 @@
+self-hosted-runner:
+  # Runner GitHub-hosted của E2E chưa có trong danh sách tích hợp của v1.7.12.
+  # Bỏ khai báo khi actionlint nhận diện được ubuntu-26.04.
+  labels:
+    - ubuntu-26.04

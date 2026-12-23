@@ -15,6 +15,11 @@
         "url": "https://get.helm.sh/helm-v4.3.3-linux-amd64.tar.gz",
         "sha256": "6cdf79e68da335e67f615c89c9ff090ff4733dbfef5ee8fd5f93ffbdd7460656",
         "member": "linux-amd64/helm"
+      },
+      "actionlint": {
+        "url": "https://github.com/rhysd/actionlint/releases/download/v1.7.12/actionlint_1.7.12_linux_amd64.tar.gz",
+        "sha256": "8aca8db96f1b94770f1b0d72b6dddcb1ebb8123cb3712530b08cc387b349a3d8",
+        "member": "actionlint"
       }
     },
     "linux-arm64": {
@@ -32,6 +37,11 @@
         "url": "https://get.helm.sh/helm-v4.3.3-linux-arm64.tar.gz",
         "sha256": "4df87b2eb63600185b960efb3eb16524e4cc50a0165555943639fae4ca462637",
         "member": "linux-arm64/helm"
+      },
+      "actionlint": {
+        "url": "https://github.com/rhysd/actionlint/releases/download/v1.7.12/actionlint_1.7.12_linux_arm64.tar.gz",
+        "sha256": "325e971b6ba9bfa504672e29be93c24981eeb1c07576d730e9f7c8805afff0c6",
+        "member": "actionlint"
       }
     },
     "darwin-arm64": {
@@ -49,6 +59,11 @@
         "url": "https://get.helm.sh/helm-v4.3.3-darwin-arm64.tar.gz",
         "sha256": "f9159afca8952e25e7fd4f9b74b07cb402b11a6c38c5366f930cfd2ef27f5462",
         "member": "darwin-arm64/helm"
+      },
+      "actionlint": {
+        "url": "https://github.com/rhysd/actionlint/releases/download/v1.7.12/actionlint_1.7.12_darwin_arm64.tar.gz",
+        "sha256": "aba9ced2dee8d27fecca3dc7feb1a7f9a52caefa1eb46f3271ea66b6e0e6953f",
+        "member": "actionlint"
       }
     }
   },

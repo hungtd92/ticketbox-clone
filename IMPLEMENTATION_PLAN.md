@@ -312,12 +312,12 @@ Thứ tự: Queue → Inventory → Check-in. Mỗi core lặp lại các bướ
 
 ## Câu hỏi mở
 
-- D3c · Máy chưa có actionlint. Chờ kết quả job actionlint trong Deploy lint hoặc đường dẫn binary có sẵn.
-
 _(Agent ghi vào đây khi gặp điểm không rõ hoặc cần vượt phạm vi. Mỗi dòng: ngày · milestone · câu hỏi.)_
 
 
 ## Nhật ký
+
+- 2026-12-23 · D3c [~] · [PM-018](docs/postmortems/PM-018-actionlint.md) · task actionlint v1.7.12 có SHA-256 và ShellCheck pass local, deploy:lint 144/144 pass, bốn check inspect giữ nguyên. Chờ CI Linux và xác nhận staging.
 
 - 2026-12-23 · D3c [~] · Native Node, GitOps, smoke chỉ đọc, Argo 60s, XFF SSR. Lint FE, Buf, task lint, test:unit (105 Vitest), deploy:lint 144/144, tf:fmt, tf:validate, gen sạch, ShellCheck, fixture smoke và retry pass. Chờ actionlint trên CI, merge thật và xác nhận staging. Không chạy nhóm C.
 
