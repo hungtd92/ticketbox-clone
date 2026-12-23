@@ -312,6 +312,8 @@ Thứ tự: Queue → Inventory → Check-in. Mỗi core lặp lại các bướ
 
 ## Câu hỏi mở
 
+- D3c · Máy chưa có actionlint. Chờ kết quả job actionlint trong Deploy lint hoặc đường dẫn binary có sẵn.
+
 _(Agent ghi vào đây khi gặp điểm không rõ hoặc cần vượt phạm vi. Mỗi dòng: ngày · milestone · câu hỏi.)_
 
 
